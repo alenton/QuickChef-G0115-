@@ -50,11 +50,6 @@ export function createPlayerChef(x = 618, y = 480, designation = 'Chef Guest') {
     heldDish: null,
     stunTimer: 0,
     slipTimer: 0,
-    slowTimer: 0,
-    slowMultiplier: 1,
-    pushVx: 0,
-    pushVy: 0,
-    pushTimer: 0,
     walkCycle: 0,
     interactRange: 84,
     moveTarget: null, // { x, y } world center target for click-to-move
@@ -78,37 +73,12 @@ export function resolveFacingDirection(dx, dy, fallback = 'down') {
 export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt) {
   if (!player) return { arrivedAtTarget: false };
 
-  if (player.slowTimer > 0) {
-    player.slowTimer = Math.max(0, player.slowTimer - dt);
-    if (player.slowTimer === 0) {
-      player.slowMultiplier = 1;
-    }
-  }
-
-  if (player.pushTimer > 0) {
-    player.pushTimer = Math.max(0, player.pushTimer - dt);
-    if (player.pushTimer === 0) {
-      player.pushVx = 0;
-      player.pushVy = 0;
-    }
-  }
-
-  const extPushX = player.pushTimer > 0 ? (player.pushVx || 0) : 0;
-  const extPushY = player.pushTimer > 0 ? (player.pushVy || 0) : 0;
-
   if (player.stunTimer > 0) {
     player.stunTimer = Math.max(0, player.stunTimer - dt);
     player.vx = 0;
     player.vy = 0;
-    if (extPushX !== 0 || extPushY !== 0) {
-      resolveAABBMovement(player, extPushX * dt, extPushY * dt, stations, floorBounds);
-    }
     return { arrivedAtTarget: false };
   }
-
-  const speedFactor =
-    player.slowTimer > 0 ? Math.max(0.25, Math.min(1, player.slowMultiplier || 0.5)) : 1;
-  const effectiveSpeed = player.speed * speedFactor;
 
   let dirX = keyboardVec?.x || 0;
   let dirY = keyboardVec?.y || 0;
@@ -133,9 +103,6 @@ export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt)
       player.vx = 0;
       player.vy = 0;
       player.stallTimer = 0;
-      if (extPushX !== 0 || extPushY !== 0) {
-        resolveAABBMovement(player, extPushX * dt, extPushY * dt, stations, floorBounds);
-      }
       return { arrivedAtTarget: true };
     }
 
@@ -143,7 +110,7 @@ export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt)
     dirY = dy / dist;
 
     // Prevent snapping past target on single frame
-    const maxStep = effectiveSpeed * dt;
+    const maxStep = player.speed * dt;
     if (dist < maxStep && maxStep > 0) {
       const scale = dist / maxStep;
       dirX *= scale;
@@ -151,23 +118,23 @@ export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt)
     }
   }
 
-  player.vx = dirX * effectiveSpeed;
-  player.vy = dirY * effectiveSpeed;
+  player.vx = dirX * player.speed;
+  player.vy = dirY * player.speed;
 
   if (Math.abs(dirX) > 0.01 || Math.abs(dirY) > 0.01) {
     const norm = Math.hypot(dirX, dirY) || 1;
     player.facingX = dirX / norm;
     player.facingY = dirY / norm;
     player.facing = resolveFacingDirection(player.facingX, player.facingY, player.facing);
-    player.walkCycle += dt * (player.slowTimer > 0 ? 8 : 13);
+    player.walkCycle += dt * 13;
   }
 
   const prevX = player.x;
   const prevY = player.y;
   resolveAABBMovement(
     player,
-    (player.vx + extPushX) * dt,
-    (player.vy + extPushY) * dt,
+    player.vx * dt,
+    player.vy * dt,
     stations,
     floorBounds
   );
@@ -175,7 +142,7 @@ export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt)
   // Stop click-to-move gracefully if blocked against a solid kitchen counter
   if (player.moveTarget && !hasKeyboardMove) {
     const moved = Math.hypot(player.x - prevX, player.y - prevY);
-    const minExpectedStep = Math.max(0.05, effectiveSpeed * dt * 0.15);
+    const minExpectedStep = Math.max(0.05, player.speed * dt * 0.15);
     if (moved < minExpectedStep) {
       player.stallTimer += dt;
       if (player.stallTimer >= 0.18) {
@@ -219,9 +186,6 @@ export function createStation(config) {
     servedFlashTimer: 0,
     invalidFlashTimer: 0,
     readyPulseTimer: 0,
-    blockedTimer: 0,
-    blockedKind: null,
-    chilledTimer: 0,
   };
 }
 

@@ -317,7 +317,6 @@ export function findNearestInteractable(player, stations = [], fallbackPadding =
 
 /**
  * Checks whether the player sprite overlaps any currently ACTIVE arena hazards.
- * Supports both circular hazards (vents, frost patches, flares) and directional corridor lanes.
  */
 export function checkHazardCollisions(player, hazards = []) {
   if (!player || !Array.isArray(hazards)) return [];
@@ -325,21 +324,7 @@ export function checkHazardCollisions(player, hazards = []) {
 
   for (const hazard of hazards) {
     if (!hazard || hazard.phase !== 'ACTIVE') continue;
-    if (
-      hazard.shape === 'CORRIDOR' &&
-      typeof hazard.width === 'number' &&
-      typeof hazard.height === 'number'
-    ) {
-      const corridorRect = {
-        x: hazard.x - hazard.width * 0.5,
-        y: hazard.y - hazard.height * 0.5,
-        width: hazard.width,
-        height: hazard.height,
-      };
-      if (rectsOverlap(player, corridorRect)) {
-        hits.push(hazard);
-      }
-    } else if (typeof hazard.radius === 'number') {
+    if (typeof hazard.radius === 'number') {
       const circle = { x: hazard.x, y: hazard.y, radius: hazard.radius };
       if (circleRectOverlap(circle, player)) {
         hits.push(hazard);

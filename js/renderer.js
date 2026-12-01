@@ -930,40 +930,8 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
 
-    // Gentle coral/amber flash outline when invalid combo is attempted, or frost/flare lock
-    if (station.blockedTimer > 0) {
-      const isFlare = station.blockedKind === 'FLARE';
-      drawRoundedRect(ctx, sx + 2, sy + 2, station.width - 4, station.height - 4, 9);
-      ctx.fillStyle = isFlare ? 'rgba(255, 110, 56, 0.28)' : 'rgba(130, 224, 255, 0.34)';
-      ctx.fill();
-      ctx.strokeStyle = isFlare ? '#ff894f' : '#9eeeff';
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-
-      // Diagonal frost shards / heat warning hatch lines
-      ctx.strokeStyle = isFlare ? 'rgba(255, 195, 120, 0.65)' : 'rgba(224, 249, 255, 0.78)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(sx + 10, sy + 12);
-      ctx.lineTo(sx + 24, sy + station.height - 14);
-      ctx.moveTo(sx + station.width - 24, sy + 12);
-      ctx.lineTo(sx + station.width - 10, sy + station.height - 14);
-      ctx.stroke();
-
-      const lockText = `${isFlare ? 'FLARE' : 'CHILL'} ${Math.max(0.1, station.blockedTimer).toFixed(1)}s`;
-      const lockW = Math.max(66, lockText.length * 6.2 + 12);
-      drawRoundedRect(ctx, cx - lockW * 0.5, cy - 11, lockW, 17, 5);
-      ctx.fillStyle = isFlare ? 'rgba(66, 24, 16, 0.92)' : 'rgba(15, 42, 62, 0.92)';
-      ctx.fill();
-      ctx.strokeStyle = isFlare ? '#ff894f' : '#8de8ff';
-      ctx.lineWidth = 1.3;
-      ctx.stroke();
-
-      ctx.fillStyle = isFlare ? '#ffe2c7' : '#dcf8ff';
-      ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(lockText, cx, cy + 1);
-    } else if (station.invalidFlashTimer > 0) {
+    // Gentle coral/amber flash outline when invalid combo is attempted
+    if (station.invalidFlashTimer > 0) {
       drawRoundedRect(ctx, sx - 4, sy - 4, station.width + 8, station.height + 8, 12);
       ctx.fillStyle = 'rgba(235, 110, 82, 0.16)';
       ctx.fill();
@@ -1000,42 +968,28 @@ export function createRenderer(canvas) {
       }
 
       drawRoundedRect(ctx, sx - 3, sy - 3, station.width + 6, station.height + 6, 11);
-      ctx.strokeStyle =
-        station.blockedTimer > 0
-          ? '#8de8ff'
-          : canServeHere
-            ? '#7de09c'
-            : '#ffd56b';
+      ctx.strokeStyle = canServeHere ? '#7de09c' : '#ffd56b';
       ctx.lineWidth = 2.8;
       ctx.stroke();
 
-      const promptText =
-        station.blockedTimer > 0
-          ? station.blockedKind === 'FLARE'
-            ? 'Hot Flare!'
-            : 'Chilled!'
-          : canServeHere
-            ? 'Serve! [E]'
-            : station.platedDish
-              ? 'Take Dish [E]'
-              : station.matchedRecipeId
-                ? 'Plate! [E]'
-                : 'Space / E';
+      const promptText = canServeHere
+        ? 'Serve! [E]'
+        : station.platedDish
+          ? 'Take Dish [E]'
+          : station.matchedRecipeId
+            ? 'Plate! [E]'
+            : 'Space / E';
       const pillW = Math.max(68, promptText.length * 6.5 + 14);
-      const isGreenPrompt =
-        station.blockedTimer <= 0 &&
-        (canServeHere || station.matchedRecipeId || station.platedDish);
+      const isGreenPrompt = canServeHere || station.matchedRecipeId || station.platedDish;
 
       drawRoundedRect(ctx, cx - pillW * 0.5, sy - 21, pillW, 16, 5);
       ctx.fillStyle = 'rgba(24, 34, 46, 0.92)';
       ctx.fill();
-      ctx.strokeStyle =
-        station.blockedTimer > 0 ? '#8de8ff' : isGreenPrompt ? '#7de09c' : '#ffd56b';
+      ctx.strokeStyle = isGreenPrompt ? '#7de09c' : '#ffd56b';
       ctx.lineWidth = 1.2;
       ctx.stroke();
 
-      ctx.fillStyle =
-        station.blockedTimer > 0 ? '#d8f6ff' : isGreenPrompt ? '#9bf2b4' : '#ffd56b';
+      ctx.fillStyle = isGreenPrompt ? '#9bf2b4' : '#ffd56b';
       ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(promptText, cx, sy - 10);
@@ -1050,286 +1004,46 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  function drawGustChevrons(x, y, width, height, dirX, dirY, elapsed, color, animated) {
-    const isHoriz = Math.abs(dirX) >= Math.abs(dirY);
-    const speed = animated ? 110 : 28;
-    const travel = ((elapsed * speed) % 90);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = animated ? 2.6 : 1.8;
-
-    if (isHoriz) {
-      const startX = x - width * 0.5 + 40;
-      const endX = x + width * 0.5 - 40;
-      const step = 90;
-      const sign = dirX >= 0 ? 1 : -1;
-      for (let base = startX; base <= endX; base += step) {
-        const px = startX + (((base - startX + sign * travel) % Math.max(1, endX - startX)) + Math.max(1, endX - startX)) % Math.max(1, endX - startX);
-        ctx.beginPath();
-        ctx.moveTo(px - sign * 8, y - 10);
-        ctx.lineTo(px + sign * 8, y);
-        ctx.lineTo(px - sign * 8, y + 10);
-        ctx.stroke();
-      }
-    } else {
-      const startY = y - height * 0.5 + 32;
-      const endY = y + height * 0.5 - 32;
-      const step = 75;
-      const sign = dirY >= 0 ? 1 : -1;
-      for (let base = startY; base <= endY; base += step) {
-        const py = startY + (((base - startY + sign * travel) % Math.max(1, endY - startY)) + Math.max(1, endY - startY)) % Math.max(1, endY - startY);
-        ctx.beginPath();
-        ctx.moveTo(x - 10, py - sign * 8);
-        ctx.lineTo(x, py + sign * 8);
-        ctx.lineTo(x + 10, py - sign * 8);
-        ctx.stroke();
-      }
-    }
-  }
-
   function renderHazardsAndTelegraphs(hazards = [], elapsed = 0) {
     for (const hazard of hazards) {
-      if (!hazard || hazard.phase === HAZARD_PHASES.IDLE) {
+      if (hazard.phase === HAZARD_PHASES.IDLE || hazard.phase === HAZARD_PHASES.COOLDOWN) {
         continue;
       }
 
       ctx.save();
       const pulse = 0.65 + 0.35 * Math.sin(elapsed * 12);
-      const isCorridor =
-        hazard.shape === 'CORRIDOR' &&
-        typeof hazard.width === 'number' &&
-        typeof hazard.height === 'number';
 
       if (hazard.phase === HAZARD_PHASES.TELEGRAPH) {
-        const total = Math.max(0.1, hazard.telegraphDuration || 1.5);
-        const left = Math.max(0, hazard.phaseTimer || 0);
-        const progress = Math.max(0, Math.min(1, 1 - left / total));
-        const countdownLabel = `${Math.max(0.1, left).toFixed(1)}s`;
-
-        if (isCorridor) {
-          const rx = hazard.x - hazard.width * 0.5;
-          const ry = hazard.y - hazard.height * 0.5;
-          drawRoundedRect(ctx, rx, ry, hazard.width, hazard.height, 14);
-          ctx.fillStyle = `rgba(170, 224, 250, ${0.14 + 0.1 * pulse})`;
-          ctx.fill();
-          ctx.setLineDash([9, 6]);
-          ctx.strokeStyle = '#ffd866';
-          ctx.lineWidth = 2.4;
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          // Inner narrowing charge frame
-          const inset = (1 - progress) * 10;
-          drawRoundedRect(
-            ctx,
-            rx + inset,
-            ry + inset,
-            Math.max(20, hazard.width - inset * 2),
-            Math.max(20, hazard.height - inset * 2),
-            10
-          );
-          ctx.strokeStyle = 'rgba(255, 226, 128, 0.72)';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-
-          drawGustChevrons(
-            hazard.x,
-            hazard.y,
-            hazard.width,
-            hazard.height,
-            hazard.pushDirX || 1,
-            hazard.pushDirY || 0,
-            elapsed,
-            'rgba(255, 224, 130, 0.85)',
-            false
-          );
-
-          const warnText = `${hazard.label || 'MIST GUST'} ${countdownLabel}`;
-          const pillW = Math.max(106, warnText.length * 6.5 + 14);
-          drawRoundedRect(ctx, hazard.x - pillW * 0.5, hazard.y - 11, pillW, 20, 6);
-          ctx.fillStyle = 'rgba(18, 29, 41, 0.9)';
-          ctx.fill();
-          ctx.strokeStyle = '#ffd866';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-          ctx.fillStyle = '#fff0b3';
-          ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(warnText, hazard.x, hazard.y + 3);
-        } else {
-          const strokeColor =
-            hazard.type === HAZARD_TYPES.SLIPPERY_FROST
-              ? '#8ee5ff'
-              : hazard.type === HAZARD_TYPES.HOT_PAN_FLARE
-                ? '#ff9852'
-                : '#ffd24c';
-          const fillRgba =
-            hazard.type === HAZARD_TYPES.SLIPPERY_FROST
-              ? `rgba(116, 212, 248, ${0.16 + 0.12 * pulse})`
-              : hazard.type === HAZARD_TYPES.HOT_PAN_FLARE
-                ? `rgba(255, 132, 62, ${0.16 + 0.14 * pulse})`
-                : `rgba(245, 204, 88, ${0.18 + 0.12 * pulse})`;
-
-          ctx.fillStyle = fillRgba;
-          ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = 2.4;
-          ctx.setLineDash([7, 5]);
-          ctx.beginPath();
-          ctx.arc(hazard.x, hazard.y, hazard.radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          // Inner shrinking telegraph ring + outer countdown sweep arc
-          const innerR = Math.max(8, hazard.radius * (1 - progress * 0.65));
-          ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.arc(hazard.x, hazard.y, innerR, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.strokeStyle = '#ffffff';
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(
-            hazard.x,
-            hazard.y,
-            hazard.radius + 3,
-            -Math.PI * 0.5,
-            -Math.PI * 0.5 + progress * Math.PI * 2
-          );
-          ctx.stroke();
-
-          const tagLabel =
-            hazard.type === HAZARD_TYPES.SLIPPERY_FROST
-              ? `CHILL ${countdownLabel}`
-              : hazard.type === HAZARD_TYPES.HOT_PAN_FLARE
-                ? `FLARE ${countdownLabel}`
-                : `STEAM ${countdownLabel}`;
-          const pillW = Math.max(76, tagLabel.length * 6.4 + 12);
-          drawRoundedRect(ctx, hazard.x - pillW * 0.5, hazard.y - 10, pillW, 18, 5);
-          ctx.fillStyle = 'rgba(20, 29, 40, 0.9)';
-          ctx.fill();
-          ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
-          ctx.fillStyle = '#fff9e6';
-          ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(tagLabel, hazard.x, hazard.y + 3);
-        }
+        ctx.fillStyle = `rgba(245, 194, 75, ${0.18 + 0.14 * pulse})`;
+        ctx.strokeStyle = '#ffd24c';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(hazard.x, hazard.y, hazard.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       } else if (hazard.phase === HAZARD_PHASES.ACTIVE) {
-        if (isCorridor) {
-          const rx = hazard.x - hazard.width * 0.5;
-          const ry = hazard.y - hazard.height * 0.5;
-          drawRoundedRect(ctx, rx, ry, hazard.width, hazard.height, 14);
-          ctx.fillStyle = `rgba(176, 229, 255, ${0.32 + 0.1 * pulse})`;
-          ctx.fill();
-          ctx.strokeStyle = '#dcf5ff';
-          ctx.lineWidth = 2.6;
-          ctx.stroke();
+        let fill = 'rgba(229, 98, 52, 0.42)';
+        let stroke = '#ff7b47';
 
-          drawGustChevrons(
-            hazard.x,
-            hazard.y,
-            hazard.width,
-            hazard.height,
-            hazard.pushDirX || 1,
-            hazard.pushDirY || 0,
-            elapsed,
-            '#ffffff',
-            true
-          );
-
-          const gustLabel = hazard.label || 'MIST GUST!';
-          const pillW = Math.max(92, gustLabel.length * 6.5 + 14);
-          drawRoundedRect(ctx, hazard.x - pillW * 0.5, hazard.y - 11, pillW, 19, 6);
-          ctx.fillStyle = 'rgba(20, 44, 62, 0.92)';
-          ctx.fill();
-          ctx.strokeStyle = '#aee9ff';
-          ctx.lineWidth = 1.4;
-          ctx.stroke();
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(gustLabel, hazard.x, hazard.y + 2);
-        } else {
-          let fill = 'rgba(229, 98, 52, 0.42)';
-          let stroke = '#ff7b47';
-
-          if (hazard.type === HAZARD_TYPES.SLIPPERY_FROST) {
-            fill = 'rgba(104, 206, 245, 0.36)';
-            stroke = '#aee9ff';
-          } else if (hazard.type === HAZARD_TYPES.STEAM_VENT) {
-            fill = 'rgba(226, 240, 250, 0.42)';
-            stroke = '#ffffff';
-          }
-
-          ctx.fillStyle = fill;
-          ctx.strokeStyle = stroke;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(hazard.x, hazard.y, hazard.radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-
-          if (hazard.type === HAZARD_TYPES.STEAM_VENT) {
-            // Billowing steam puffs inside vent radius
-            for (let i = 0; i < 3; i += 1) {
-              const ang = elapsed * 2.4 + (i * Math.PI * 2) / 3;
-              const px = hazard.x + Math.cos(ang) * (hazard.radius * 0.34);
-              const py = hazard.y + Math.sin(ang) * (hazard.radius * 0.28) - 4;
-              ctx.fillStyle = 'rgba(255, 255, 255, 0.62)';
-              ctx.beginPath();
-              ctx.arc(px, py, 12 + 3 * pulse, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          } else if (hazard.type === HAZARD_TYPES.SLIPPERY_FROST) {
-            // Icy crystal star lines
-            ctx.strokeStyle = '#e0f9ff';
-            ctx.lineWidth = 2;
-            const cr = hazard.radius * 0.68;
-            ctx.beginPath();
-            ctx.moveTo(hazard.x - cr, hazard.y);
-            ctx.lineTo(hazard.x + cr, hazard.y);
-            ctx.moveTo(hazard.x, hazard.y - cr);
-            ctx.lineTo(hazard.x, hazard.y + cr);
-            ctx.moveTo(hazard.x - cr * 0.65, hazard.y - cr * 0.65);
-            ctx.lineTo(hazard.x + cr * 0.65, hazard.y + cr * 0.65);
-            ctx.moveTo(hazard.x + cr * 0.65, hazard.y - cr * 0.65);
-            ctx.lineTo(hazard.x - cr * 0.65, hazard.y + cr * 0.65);
-            ctx.stroke();
-          } else if (hazard.type === HAZARD_TYPES.HOT_PAN_FLARE) {
-            ctx.strokeStyle = '#ffd16b';
-            ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            ctx.arc(hazard.x, hazard.y, hazard.radius * (0.58 + 0.1 * pulse), 0, Math.PI * 2);
-            ctx.stroke();
-          }
+        if (hazard.type === HAZARD_TYPES.SLIPPERY_FROST) {
+          fill = 'rgba(104, 206, 245, 0.42)';
+          stroke = '#aee9ff';
+        } else if (hazard.type === HAZARD_TYPES.STEAM_VENT) {
+          fill = 'rgba(232, 242, 250, 0.46)';
+          stroke = '#ffffff';
+        } else if (hazard.type === HAZARD_TYPES.GUST_DRAFT) {
+          fill = 'rgba(143, 198, 232, 0.36)';
+          stroke = '#c5ecff';
         }
-      } else if (hazard.phase === HAZARD_PHASES.COOLDOWN) {
-        const cooldownTotal = Math.max(0.1, hazard.cooldownDuration || 1.4);
-        const fade = Math.max(0.1, Math.min(0.85, (hazard.phaseTimer || 0) / cooldownTotal));
-        ctx.globalAlpha = fade * 0.55;
-        ctx.setLineDash([4, 6]);
-        ctx.strokeStyle = '#c8dde8';
-        ctx.lineWidth = 1.8;
 
-        if (isCorridor) {
-          drawRoundedRect(
-            ctx,
-            hazard.x - hazard.width * 0.5,
-            hazard.y - hazard.height * 0.5,
-            hazard.width,
-            hazard.height,
-            14
-          );
-          ctx.stroke();
-        } else {
-          ctx.beginPath();
-          ctx.arc(hazard.x, hazard.y, hazard.radius, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.setLineDash([]);
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(hazard.x, hazard.y, hazard.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       }
       ctx.restore();
     }
@@ -1365,31 +1079,11 @@ export function createRenderer(canvas) {
     const fy = player.facingY ?? 1;
 
     ctx.save();
-    // Drop shadow (plus icy/steam puddle cue when slowed)
-    ctx.fillStyle = player.slowTimer > 0 ? 'rgba(130, 215, 255, 0.55)' : 'rgba(16, 20, 26, 0.3)';
+    // Drop shadow
+    ctx.fillStyle = 'rgba(16, 20, 26, 0.3)';
     ctx.beginPath();
-    ctx.ellipse(
-      cx,
-      player.y + player.height - 2,
-      player.slowTimer > 0 ? 22 : 18,
-      player.slowTimer > 0 ? 9 : 7,
-      0,
-      0,
-      Math.PI * 2
-    );
+    ctx.ellipse(cx, player.y + player.height - 2, 18, 7, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    // Gust push streaks around player
-    if (player.pushTimer > 0) {
-      ctx.strokeStyle = 'rgba(210, 245, 255, 0.85)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(player.x - 10, player.y + 14);
-      ctx.lineTo(player.x + 6, player.y + 14);
-      ctx.moveTo(player.x - 14, player.y + 26);
-      ctx.lineTo(player.x + 2, player.y + 26);
-      ctx.stroke();
-    }
 
     // Animated stepping shoes
     ctx.fillStyle = '#2d1c13';
@@ -1813,7 +1507,7 @@ export function createRenderer(canvas) {
       const tipY = station.y + station.height + 6 + Math.abs(bounce);
       const pillY = tipY + 10;
 
-      ctx.fillStyle = '#216440';
+      ctx.fillStyle = '#74f2ae';
       ctx.beginPath();
       ctx.moveTo(cx, tipY);
       ctx.lineTo(cx - 7, tipY + 9);
