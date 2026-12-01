@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickChef(G0115)</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b2c3b'/%3E%3Cpath d='M8 52 L26 24 L38 40 L48 28 L58 52 Z' fill='%23dce8f2'/%3E%3Ccircle cx='32' cy='18' r='9' fill='%23fff8ee'/%3E%3Crect x='24' y='24' width='16' height='7' rx='2' fill='%23d9822b'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Top Mountain Hotel HUD Bar -->
+    <header id="hud-bar" class="hud-bar" aria-label="Game Status HUD">
+      <div class="hud-row hud-row--primary">
+        <div class="hud-group hud-group--brand">
+          <div class="hud-title-badge">
+            <span class="brand-emblem" aria-hidden="true">&#9968;</span>
+            <div class="brand-copy">
+              <span class="brand-name">QuickChef(G0115)</span>
+              <span id="hud-chef-identity" class="brand-sub">
+                <span id="hud-chef-title">Chef Guest</span>
+                <span class="dot-sep">&bull;</span>
+                <span id="hud-chef-name">Guest</span>
+                <span class="dot-sep">&bull;</span>
+                <span id="hud-chef-tier">Levels 1-6</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-group hud-group--metrics">
+          <div class="hud-badge hud-badge--level" title="Current Kitchen Shift">
+            <span class="hud-label">LEVEL</span>
+            <span class="hud-value">
+              Level <span id="hud-level">1</span>/12
+            </span>
+            <span id="hud-level-name" class="hud-subvalue">Misty Morning Kaapi Bar</span>
+          </div>
+
+          <div class="hud-badge hud-badge--orders" title="Orders Served vs Target & Waiting Guests">
+            <span class="hud-label">CUSTOMERS</span>
+            <span id="hud-orders" class="hud-value">Served: 0/2</span>
+            <span class="dot-sep">&bull;</span>
+            <span id="hud-waiting" class="hud-waiting">Waiting: 1</span>
+          </div>
+
+          <div class="hud-badge hud-badge--timer" id="hud-timer-badge" title="Remaining Shift Timer">
+            <span class="hud-label">TIME</span>
+            <span id="hud-timer" class="hud-value">02:00</span>
+          </div>
+
+          <div class="hud-badge hud-badge--score" title="Current Score">
+            <span class="hud-label">SCORE</span>
+            <span id="hud-score" class="hud-value">0</span>
+          </div>
+
+          <div class="hud-badge hud-badge--combo" id="hud-combo-badge" title="Active Service Combo Streak">
+            <span class="hud-label">COMBO</span>
+            <span id="hud-combo" class="hud-value">x1</span>
+            <span id="hud-streak" class="hud-streak">0 streak</span>
+          </div>
+        </div>
+
+        <div class="hud-group hud-group--controls">
+          <span id="hud-phase-pill" class="phase-pill">WELCOME</span>
+          <button id="btn-levels" class="hud-btn" type="button" title="Select Level (1-12)">
+            Shifts
+          </button>
+          <button id="btn-restart" class="hud-btn" type="button" title="Restart Current Shift">
+            Restart
+          </button>
+          <button id="btn-pause" class="hud-btn" type="button" title="Pause / Resume (P)">
+            Pause
+          </button>
+          <button
+            id="btn-mute"
+            class="hud-btn hud-btn--icon"
+            type="button"
+            aria-pressed="false"
+            title="Toggle Sound (M)"
+          >
+            Sound: On
+          </button>
+        </div>
+      </div>
+
+      <!-- Head Chef Live Callout Banner -->
+      <div id="hud-callout-banner" class="hud-callout-banner" role="status" aria-live="polite">
+        <span id="hud-callout-tag" class="hud-callout-tag">HEAD CHEF</span>
+        <span id="hud-callout-text" class="hud-callout-text">
+          Welcome to the Grand Alpine Lodge Kitchen! Enter your name to start Shift 1.
+        </span>
+      </div>
+    </header>
+
+    <!-- Single-Screen Canvas Stage & Overlays -->
+    <main id="stage-container" class="stage-container">
+      <div id="canvas-frame" class="canvas-frame" data-aspect="16:9">
+        <canvas
+          id="game-canvas"
+          width="1280"
+          height="720"
+          data-logical-width="1280"
+          data-logical-height="720"
+          aria-label="QuickChef(G0115) 2D Alpine Kitchen Arena"
+        ></canvas>
+
+        <!-- Head Chef Interactive Speech Bubble Overlay -->
+        <aside
+          id="headchef-bubble"
+          class="headchef-bubble is-hidden"
+          role="status"
+          aria-live="polite"
+        >
+          <div class="headchef-content">
+            <div class="headchef-header">
+              <span id="headchef-speaker" class="headchef-speaker">Head Chef Gusteau-Peak</span>
+              <span id="headchef-tag" class="headchef-tag">HOWDY!</span>
+              <span id="headchef-step" class="headchef-step is-hidden">1 / 4</span>
+            </div>
+            <p id="headchef-text" class="headchef-text">
+              Welcome to the Grand Alpine Lodge kitchen!
+            </p>
+            <div class="headchef-actions">
+              <button
+                id="headchef-next"
+                class="headchef-next-btn is-hidden"
+                type="button"
+              >
+                Next Tip &rarr;
+              </button>
+            </div>
+          </div>
+          <button
+            id="headchef-dismiss"
+            class="headchef-dismiss"
+            type="button"
+            aria-label="Dismiss Head Chef message"
+            title="Skip / Close"
+          >
+            &times;
+          </button>
+        </aside>
+
+        <!-- Live Customer Queue Strip Hook -->
+        <section
+          id="hud-customers"
+          class="hud-customers"
+          aria-label="Active Lodge Guests"
+        ></section>
+
+        <!-- Welcome & Chef Name Modal -->
+        <div
+          id="welcome-modal"
+          class="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="welcome-modal-title"
+        >
+          <div class="modal-card modal-card--welcome">
+            <div class="modal-crest" aria-hidden="true">&#9968; GRAND ALPINE LODGE &bull; MOUNTAIN KITCHEN &#9968;</div>
+            <h1 id="welcome-modal-title" class="modal-title">QuickChef(G0115)</h1>
+            <p id="welcome-greeting" class="welcome-greeting">
+              Welcome to the Grand Alpine Lodge! Fresh snow is falling outside, the hearth is lit,
+              and hungry mountain guests are gathering at the counter.
+            </p>
+
+            <form id="welcome-form" class="welcome-form" autocomplete="off" novalidate>
+              <label class="form-field" for="chef-name-input">
+                <span class="field-label">Your Chef Name <span class="field-hint">(optional &mdash; defaults to Guest)</span></span>
+                <input
+                  id="chef-name-input"
+                  name="chefName"
+                  type="text"
+                  maxlength="18"
+                  placeholder="Type your name (e.g. Maya)..."
+                  autofocus
+                />
+              </label>
+
+              <div class="designation-card" aria-live="polite">
+                <span class="field-label">Your Lodge Kitchen Badge</span>
+                <div class="designation-preview">
+                  <span id="chef-designation-preview" class="designation-value">Chef Guest</span>
+                  <span id="chef-tier-badge" class="designation-tier">Levels 1-6</span>
+                </div>
+                <span class="designation-note">
+                  Shifts 1&ndash;6: <strong>Chef [Name]</strong> &bull; Shifts 7&ndash;12: <strong>Sous Chef [Name]</strong>
+                </span>
+              </div>
+
+              <div class="welcome-meta">
+                <span id="welcome-progress-summary">Unlocked Shifts: 1 / 12</span>
+              </div>
+
+              <div class="modal-actions">
+                <button id="btn-open-levels" class="btn-secondary" type="button">
+                  Choose Shift
+                </button>
+                <button id="btn-start-game" class="btn-primary" type="submit">
+                  Start Shift 1
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Level / Shift Select & Status Overlay Hook -->
+        <div
+          id="overlay-modal"
+          class="modal-backdrop is-hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="overlay-modal-title"
+        >
+          <div class="modal-card modal-card--overlay">
+            <h2 id="overlay-modal-title" class="modal-title">Select Kitchen Shift</h2>
+            <p id="overlay-modal-subtitle" class="modal-subtitle">
+              Choose an unlocked alpine kitchen shift (1–12).
+            </p>
+            <div id="overlay-modal-body" class="overlay-body"></div>
+            <div id="overlay-modal-actions" class="modal-actions">
+              <button id="btn-close-overlay" class="btn-secondary" type="button">Close</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Compact Single-Screen Control Legend Footer -->
+    <footer class="hud-footer" aria-label="Controls Legend">
+      <div class="controls-legend">
+        <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+        <span><kbd>Space</kbd> / <kbd>E</kbd> Pick &bull; Combine &bull; Serve</span>
+        <span><kbd>Click</kbd> Move / Use Station</span>
+        <span><kbd>Q</kbd> / <kbd>R</kbd> Clear</span>
+        <span><kbd>P</kbd> Pause</span>
+        <span><kbd>M</kbd> Mute</span>
+      </div>
+      <div id="hud-status-note" class="status-note">
+        Grand Alpine Lodge &bull; Single-Screen 2D Canvas
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

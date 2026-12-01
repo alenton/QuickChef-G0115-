@@ -1,0 +1,1599 @@
+/**
+ * QuickChef(G0115) — Multi-Layer 2D HTML5 Canvas Renderer
+ * Layers:
+ *  1. Alpine mountain backdrop & chalet timber frame
+ *  2. Drifting mountain mist & soft snow particles
+ *  3. Kitchen arena floor, counters, and stations
+ *  4. Competing hazard telegraphs & active hazard visuals
+ *  5. Customer queue, plated dishes, player chef sprite, and Head Chef badge
+ *  6. Foreground FX & phase banners
+ */
+
+import { ARENA_CONFIG, STATION_TYPES } from './entities.js';
+import { getStationInteractionZone } from './collision.js';
+import { HAZARD_PHASES, HAZARD_TYPES } from './hazards.js';
+import { renderHeadChefSprite } from './headchef.js';
+import { getIngredientById, getRecipeById } from './recipes.js';
+
+function drawRoundedRect(ctx, x, y, width, height, radius = 8) {
+  const r = Math.min(radius, width * 0.5, height * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+const PANORAMIC_WINDOWS = Object.freeze([
+  { x: 30, y: 12, width: 268, height: 148, mullions: [164] },
+  { x: 324, y: 12, width: 632, height: 148, mullions: [534, 746] },
+  { x: 982, y: 12, width: 268, height: 148, mullions: [1116] },
+]);
+
+const VISTA_TREES = Object.freeze([
+  { x: 56, y: 158, h: 68, w: 28, kind: 'pine', phase: 0.2, shade: '#1b4738' },
+  { x: 92, y: 158, h: 86, w: 34, kind: 'cedar', phase: 0.9, shade: '#245842' },
+  { x: 138, y: 160, h: 58, w: 24, kind: 'pine', phase: 1.7, shade: '#173e31' },
+  { x: 192, y: 158, h: 78, w: 31, kind: 'pine', phase: 2.3, shade: '#21503c' },
+  { x: 242, y: 159, h: 64, w: 26, kind: 'cedar', phase: 3.1, shade: '#2a6248' },
+  { x: 282, y: 160, h: 52, w: 22, kind: 'pine', phase: 0.6, shade: '#1b4738' },
+
+  { x: 354, y: 159, h: 66, w: 28, kind: 'cedar', phase: 1.2, shade: '#21523d' },
+  { x: 404, y: 158, h: 82, w: 33, kind: 'pine', phase: 2.1, shade: '#184032' },
+  { x: 452, y: 160, h: 56, w: 24, kind: 'pine', phase: 2.9, shade: '#286047' },
+  { x: 510, y: 159, h: 72, w: 29, kind: 'cedar', phase: 0.4, shade: '#1d4a39' },
+  { x: 588, y: 160, h: 60, w: 25, kind: 'pine', phase: 1.5, shade: '#245842' },
+  { x: 646, y: 158, h: 76, w: 32, kind: 'cedar', phase: 2.7, shade: '#1a4335' },
+  { x: 716, y: 159, h: 62, w: 26, kind: 'pine', phase: 3.6, shade: '#2b664b' },
+  { x: 784, y: 158, h: 80, w: 32, kind: 'pine', phase: 0.8, shade: '#1d4a39' },
+  { x: 846, y: 160, h: 58, w: 24, kind: 'cedar', phase: 1.9, shade: '#265c45' },
+  { x: 912, y: 158, h: 72, w: 30, kind: 'pine', phase: 2.5, shade: '#173e31' },
+
+  { x: 1006, y: 159, h: 74, w: 30, kind: 'pine', phase: 0.5, shade: '#1f4f3c' },
+  { x: 1054, y: 158, h: 88, w: 35, kind: 'cedar', phase: 1.6, shade: '#275d45' },
+  { x: 1106, y: 160, h: 62, w: 26, kind: 'pine', phase: 2.4, shade: '#184032' },
+  { x: 1158, y: 158, h: 78, w: 32, kind: 'cedar', phase: 3.3, shade: '#2b664b' },
+  { x: 1212, y: 159, h: 68, w: 28, kind: 'pine', phase: 1.1, shade: '#1d4a39' },
+]);
+
+const MIST_BANDS = Object.freeze([
+  { y: 74, rx: 230, ry: 22, speed: 12, offset: 0, fadeFreq: 0.24, fadePhase: 0.3, maxAlpha: 0.19 },
+  { y: 100, rx: 270, ry: 26, speed: 18, offset: 410, fadeFreq: 0.31, fadePhase: 1.7, maxAlpha: 0.24 },
+  { y: 126, rx: 250, ry: 24, speed: -14, offset: 820, fadeFreq: 0.21, fadePhase: 2.9, maxAlpha: 0.21 },
+  { y: 146, rx: 310, ry: 22, speed: 22, offset: 220, fadeFreq: 0.28, fadePhase: 4.1, maxAlpha: 0.26 },
+  { y: 112, rx: 210, ry: 20, speed: -19, offset: 1080, fadeFreq: 0.35, fadePhase: 0.9, maxAlpha: 0.17 },
+]);
+
+export function createRenderer(canvas) {
+  const ctx = canvas.getContext('2d');
+  const width = ARENA_CONFIG.canvasWidth;
+  const height = ARENA_CONFIG.canvasHeight;
+  let scaleX = 1;
+  let scaleY = 1;
+
+  /**
+   * Keeps the physical canvas buffer sharp across desktop DPIs while preserving
+   * exact 1280x720 logical coordinates.
+   */
+  function resizeCanvas() {
+    if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
+      scaleX = 1;
+      scaleY = 1;
+      return { width, height, dpr: 1 };
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      return { width: canvas.width || width, height: canvas.height || height, dpr: 1 };
+    }
+
+    const rawDpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+    const dpr = Math.max(1, Math.min(rawDpr, 2.5));
+    const targetW = Math.max(width, Math.round(rect.width * dpr));
+    const targetH = Math.max(height, Math.round(rect.height * dpr));
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    scaleX = canvas.width / width;
+    scaleY = canvas.height / height;
+    return { width: canvas.width, height: canvas.height, dpr };
+  }
+
+  /**
+   * Maps browser client coordinates (e.g. pointer clicks) into logical 1280x720 arena space.
+   */
+  function screenToWorld(clientX, clientY) {
+    if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
+      return { x: clientX, y: clientY };
+    }
+    const rect = canvas.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      return { x: 0, y: 0 };
+    }
+    return {
+      x: ((clientX - rect.left) / rect.width) * width,
+      y: ((clientY - rect.top) / rect.height) * height,
+    };
+  }
+
+  function drawSwayingEvergreen(tree, elapsed) {
+    const swayTop = Math.sin(elapsed * 1.45 + tree.phase) * 3.4;
+    const swayMid = swayTop * 0.55;
+    const swayLow = swayTop * 0.25;
+    const baseY = tree.y;
+    const x = tree.x;
+    const h = tree.h;
+    const w = tree.w;
+
+    // Trunk
+    ctx.fillStyle = '#2d1c14';
+    ctx.fillRect(x - 2.5, baseY - h * 0.22, 5, h * 0.24);
+
+    ctx.fillStyle = tree.shade;
+    if (tree.kind === 'cedar') {
+      // Broad, feathered alpine cedar tiers
+      const tiers = [
+        { yBot: baseY - h * 0.14, yTop: baseY - h * 0.48, halfW: w * 0.62, sway: swayLow },
+        { yBot: baseY - h * 0.36, yTop: baseY - h * 0.72, halfW: w * 0.48, sway: swayMid },
+        { yBot: baseY - h * 0.58, yTop: baseY - h, halfW: w * 0.34, sway: swayTop },
+      ];
+      for (const tier of tiers) {
+        ctx.beginPath();
+        ctx.moveTo(x + tier.sway, tier.yTop);
+        ctx.quadraticCurveTo(x + tier.halfW * 0.65 + tier.sway * 0.5, tier.yBot - 6, x + tier.halfW, tier.yBot);
+        ctx.quadraticCurveTo(x, tier.yBot + 4, x - tier.halfW, tier.yBot);
+        ctx.quadraticCurveTo(x - tier.halfW * 0.65 + tier.sway * 0.5, tier.yBot - 6, x + tier.sway, tier.yTop);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else {
+      // Crisp layered alpine pine silhouette
+      const tiers = [
+        { yBot: baseY - h * 0.12, yTop: baseY - h * 0.46, halfW: w * 0.54, sway: swayLow },
+        { yBot: baseY - h * 0.35, yTop: baseY - h * 0.73, halfW: w * 0.42, sway: swayMid },
+        { yBot: baseY - h * 0.6, yTop: baseY - h, halfW: w * 0.3, sway: swayTop },
+      ];
+      for (const tier of tiers) {
+        ctx.beginPath();
+        ctx.moveTo(x + tier.sway, tier.yTop);
+        ctx.lineTo(x + tier.halfW + tier.sway * 0.2, tier.yBot);
+        ctx.lineTo(x - tier.halfW + tier.sway * 0.2, tier.yBot);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  function renderExteriorGreenery(elapsed) {
+    // Lush mountain shrubbery & fern bank outside the panoramic windows
+    const mounds = [
+      [58, 160, 44, 20, '#23593a'], [118, 161, 56, 22, '#2f7249'], [196, 160, 48, 19, '#3d8654'],
+      [268, 161, 46, 18, '#286441'], [360, 160, 52, 22, '#2d6e46'], [438, 161, 56, 20, '#3a8252'],
+      [518, 160, 48, 21, '#255d3c'], [604, 161, 60, 22, '#34784d'], [688, 160, 52, 19, '#438d59'],
+      [768, 161, 54, 21, '#2b6a44'], [852, 160, 58, 20, '#387e50'], [928, 161, 44, 18, '#23593a'],
+      [1018, 160, 50, 21, '#2e7047'], [1092, 161, 54, 22, '#3c8554'], [1174, 160, 52, 20, '#27613f'],
+      [1238, 161, 44, 19, '#35794d'],
+    ];
+
+    for (const [mx, my, rx, ry, color] of mounds) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(mx, my, rx, ry, 0, Math.PI, 0);
+      ctx.fill();
+    }
+
+    // Swaying alpine fern tufts & wildflower accents along exterior window ledge
+    for (let i = 0; i < 18; i += 1) {
+      const fx = 48 + i * 68;
+      const sway = Math.sin(elapsed * 1.9 + i * 0.7) * 2.4;
+      ctx.strokeStyle = i % 2 === 0 ? '#58a869' : '#439157';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(fx, 160);
+      ctx.quadraticCurveTo(fx - 6 + sway, 146, fx - 10 + sway, 140);
+      ctx.moveTo(fx, 160);
+      ctx.quadraticCurveTo(fx + 5 + sway, 145, fx + 9 + sway, 139);
+      ctx.stroke();
+
+      if (i % 3 === 0) {
+        ctx.fillStyle = i % 2 === 0 ? '#f6d678' : '#ec8f7b';
+        ctx.beginPath();
+        ctx.arc(fx + sway * 0.5, 147, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function renderMountainBackdrop(elapsed) {
+    // Crisp alpine morning sky gradient warming toward the misty valley horizon
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, 178);
+    skyGrad.addColorStop(0, '#1c3e5f');
+    skyGrad.addColorStop(0.52, '#43779b');
+    skyGrad.addColorStop(0.84, '#92bac9');
+    skyGrad.addColorStop(1, '#e4dec7');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, 182);
+
+    // Lower interior timber lodge wall backing
+    ctx.fillStyle = '#2a1b14';
+    ctx.fillRect(0, 174, width, height - 174);
+
+    // Soft morning sun & alpine atmospheric glow
+    const sunGrad = ctx.createRadialGradient(1018, 56, 8, 1018, 56, 125);
+    sunGrad.addColorStop(0, 'rgba(255, 246, 214, 0.92)');
+    sunGrad.addColorStop(0.3, 'rgba(255, 224, 166, 0.45)');
+    sunGrad.addColorStop(1, 'rgba(255, 224, 166, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(1018, 56, 125, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Layer 1: Far alpine mountain ridge
+    ctx.fillStyle = '#557b98';
+    ctx.beginPath();
+    ctx.moveTo(0, 168);
+    ctx.lineTo(120, 62);
+    ctx.lineTo(240, 118);
+    ctx.lineTo(395, 38);
+    ctx.lineTo(548, 112);
+    ctx.lineTo(710, 44);
+    ctx.lineTo(860, 114);
+    ctx.lineTo(1045, 36);
+    ctx.lineTo(1185, 105);
+    ctx.lineTo(1280, 58);
+    ctx.lineTo(1280, 175);
+    ctx.lineTo(0, 175);
+    ctx.closePath();
+    ctx.fill();
+
+    // Far snow caps
+    ctx.fillStyle = '#e7f1f8';
+    const farCaps = [
+      [120, 62, 92, 87, 152, 90],
+      [395, 38, 356, 72, 434, 75],
+      [710, 44, 672, 76, 748, 78],
+      [1045, 36, 1004, 70, 1084, 73],
+    ];
+    for (const [px, py, lx, ly, rx, ry] of farCaps) {
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(lx, ly);
+      ctx.lineTo(px, py + 19);
+      ctx.lineTo(rx, ry);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Layer 2: Mid alpine mountain ridge
+    ctx.fillStyle = '#335870';
+    ctx.beginPath();
+    ctx.moveTo(0, 172);
+    ctx.lineTo(85, 108);
+    ctx.lineTo(210, 74);
+    ctx.lineTo(340, 134);
+    ctx.lineTo(500, 70);
+    ctx.lineTo(638, 132);
+    ctx.lineTo(805, 68);
+    ctx.lineTo(955, 128);
+    ctx.lineTo(1120, 78);
+    ctx.lineTo(1280, 122);
+    ctx.lineTo(1280, 176);
+    ctx.lineTo(0, 176);
+    ctx.closePath();
+    ctx.fill();
+
+    // Mid ridge snow highlights
+    ctx.fillStyle = 'rgba(235, 244, 252, 0.72)';
+    const midCaps = [
+      [210, 74, 178, 96, 236, 100],
+      [500, 70, 466, 95, 530, 98],
+      [805, 68, 772, 94, 836, 97],
+      [1120, 78, 1088, 101, 1148, 104],
+    ];
+    for (const [px, py, lx, ly, rx, ry] of midCaps) {
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(lx, ly);
+      ctx.lineTo(px + 2, py + 15);
+      ctx.lineTo(rx, ry);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Layer 3: Near forested foothills
+    ctx.fillStyle = '#204248';
+    ctx.beginPath();
+    ctx.moveTo(0, 175);
+    ctx.quadraticCurveTo(160, 120, 320, 146);
+    ctx.quadraticCurveTo(490, 118, 650, 145);
+    ctx.quadraticCurveTo(840, 116, 1020, 146);
+    ctx.quadraticCurveTo(1160, 124, 1280, 148);
+    ctx.lineTo(1280, 176);
+    ctx.lineTo(0, 176);
+    ctx.closePath();
+    ctx.fill();
+
+    // Swaying pine & cedar tree silhouettes along the vista slopes
+    for (const tree of VISTA_TREES) {
+      drawSwayingEvergreen(tree, elapsed);
+    }
+
+    // Lush alpine greenery along the window terrace
+    renderExteriorGreenery(elapsed);
+  }
+
+  function renderMistLayer(elapsed) {
+    ctx.save();
+    // Clip drifting morning mist bands to the mountain vista outside the lodge windows
+    ctx.beginPath();
+    ctx.rect(0, 10, width, 152);
+    ctx.clip();
+
+    for (const band of MIST_BANDS) {
+      const span = width + band.rx * 2;
+      let driftX = (band.offset + elapsed * band.speed) % span;
+      if (driftX < 0) driftX += span;
+      driftX -= band.rx;
+
+      // Smoothly fade mist bands in and out over time
+      const fadeWave = 0.5 + 0.5 * Math.sin(elapsed * band.fadeFreq + band.fadePhase);
+      const alpha = band.maxAlpha * (0.22 + 0.78 * fadeWave);
+
+      const grad = ctx.createRadialGradient(driftX, band.y, 10, driftX, band.y, band.rx);
+      grad.addColorStop(0, `rgba(238, 246, 252, ${alpha.toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(222, 236, 246, ${(alpha * 0.55).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(222, 236, 246, 0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(driftX, band.y, band.rx, band.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle soft horizon mist veil pulsing gently at valley base
+    const veilAlpha = 0.09 + 0.08 * (0.5 + 0.5 * Math.sin(elapsed * 0.32));
+    const veilGrad = ctx.createLinearGradient(0, 114, 0, 162);
+    veilGrad.addColorStop(0, 'rgba(232, 243, 250, 0)');
+    veilGrad.addColorStop(0.55, `rgba(232, 243, 250, ${veilAlpha.toFixed(3)})`);
+    veilGrad.addColorStop(1, 'rgba(232, 243, 250, 0)');
+    ctx.fillStyle = veilGrad;
+    ctx.fillRect(0, 114, width, 48);
+
+    ctx.restore();
+  }
+
+  function renderLodgeArchitecture(elapsed) {
+    // Timber wall fascia above & between panoramic lodge windows
+    ctx.fillStyle = '#3b2418';
+    ctx.fillRect(0, 0, width, 14);
+    ctx.fillRect(0, 158, width, 20);
+
+    // Left, middle-left, middle-right, and right heavy cedar pillars
+    const pillars = [
+      [0, 30],
+      [298, 26],
+      [956, 26],
+      [1250, 30],
+    ];
+    for (const [px, pw] of pillars) {
+      ctx.fillStyle = '#472c1d';
+      ctx.fillRect(px, 0, pw, 174);
+      ctx.fillStyle = '#68422c';
+      ctx.fillRect(px + 3, 0, 4, 174);
+    }
+
+    // Panoramic window frames, mullions, subtle morning glass glint, and sill beams
+    for (const win of PANORAMIC_WINDOWS) {
+      ctx.save();
+      // Subtle angled morning glass reflection
+      const glassGrad = ctx.createLinearGradient(win.x, win.y, win.x + win.width * 0.6, win.y + win.height);
+      glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+      glassGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.015)');
+      glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = glassGrad;
+      ctx.fillRect(win.x, win.y, win.width, win.height);
+
+      // Vertical timber mullions
+      ctx.fillStyle = '#533422';
+      for (const mx of win.mullions) {
+        ctx.fillRect(mx - 4, win.y, 8, win.height);
+        ctx.fillStyle = '#734a32';
+        ctx.fillRect(mx - 2, win.y, 2, win.height);
+        ctx.fillStyle = '#533422';
+      }
+
+      // Outer timber window casing
+      ctx.strokeStyle = '#5a3825';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.rect(win.x, win.y, win.width, win.height);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Warm brass window-sill trim separating panoramic vista from kitchen hall
+    ctx.fillStyle = '#5a3925';
+    ctx.fillRect(0, 158, width, 13);
+    ctx.fillStyle = '#d49b4b';
+    ctx.fillRect(0, 171, width, 3);
+
+    // Side lodge planter greenery & cedar boughs inside the chalet flanks
+    const sideGreenery = [
+      { x: 46, y: 215, phase: 0.4 },
+      { x: 46, y: 560, phase: 1.8 },
+      { x: 1234, y: 215, phase: 1.1 },
+      { x: 1234, y: 560, phase: 2.6 },
+    ];
+    for (const planter of sideGreenery) {
+      drawRoundedRect(ctx, planter.x - 22, planter.y + 8, 44, 24, 6);
+      ctx.fillStyle = '#593724';
+      ctx.fill();
+      ctx.strokeStyle = '#d49b4b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const sway = Math.sin(elapsed * 1.7 + planter.phase) * 2.2;
+      ctx.fillStyle = '#2c6c46';
+      ctx.beginPath();
+      ctx.ellipse(planter.x - 9 + sway, planter.y + 2, 13, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(planter.x + 9 + sway, planter.y + 3, 13, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#47945d';
+      ctx.beginPath();
+      ctx.ellipse(planter.x + sway, planter.y - 4, 14, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function renderTimberAndStoneFloor(fb) {
+    // Outer heavy timber border around kitchen floor
+    drawRoundedRect(ctx, fb.x - 16, fb.y - 16, fb.width + 32, fb.height + 32, 18);
+    ctx.fillStyle = '#3c2519';
+    ctx.fill();
+    ctx.strokeStyle = '#9c6a41';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Brass corner brackets on timber frame
+    const corners = [
+      [fb.x - 12, fb.y - 12],
+      [fb.x + fb.width + 2, fb.y - 12],
+      [fb.x - 12, fb.y + fb.height + 2],
+      [fb.x + fb.width + 2, fb.y + fb.height + 2],
+    ];
+    ctx.fillStyle = '#d49b4b';
+    for (const [cx, cy] of corners) {
+      ctx.fillRect(cx, cy, 10, 10);
+    }
+
+    // Clip all timber planks and flagstones inside playable floor bounds
+    ctx.save();
+    drawRoundedRect(ctx, fb.x, fb.y, fb.width, fb.height, 10);
+    ctx.clip();
+
+    // Base warm timber planking across the kitchen perimeter
+    ctx.fillStyle = '#9e6b40';
+    ctx.fillRect(fb.x, fb.y, fb.width, fb.height);
+
+    const plankH = 30;
+    const plankW = 118;
+    for (let row = 0; row * plankH < fb.height; row += 1) {
+      const py = fb.y + row * plankH;
+      const rowOffset = (row % 2) * (plankW * 0.5);
+      for (let col = -1; col * plankW < fb.width + plankW; col += 1) {
+        const px = fb.x + col * plankW + rowOffset;
+        const tone = (row + col) % 3;
+        ctx.fillStyle = tone === 0 ? '#9e6b40' : tone === 1 ? '#916038' : '#a77447';
+        ctx.fillRect(px, py, plankW - 2, plankH - 2);
+
+        // Subtle wood-grain highlight
+        ctx.strokeStyle = 'rgba(248, 224, 188, 0.1)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px + 10, py + 9);
+        ctx.lineTo(px + plankW - 14, py + 9);
+        ctx.moveTo(px + 20, py + 19);
+        ctx.lineTo(px + plankW - 24, py + 19);
+        ctx.stroke();
+      }
+    }
+
+    // Center alpine stone hearth floor inlay
+    const stoneInsetX = 88;
+    const stoneInsetY = 58;
+    const stoneX = fb.x + stoneInsetX;
+    const stoneY = fb.y + stoneInsetY;
+    const stoneW = fb.width - stoneInsetX * 2;
+    const stoneH = fb.height - stoneInsetY * 2;
+
+    drawRoundedRect(ctx, stoneX - 5, stoneY - 5, stoneW + 10, stoneH + 10, 12);
+    ctx.fillStyle = '#5e422e';
+    ctx.fill();
+
+    drawRoundedRect(ctx, stoneX, stoneY, stoneW, stoneH, 9);
+    ctx.fillStyle = '#bba88e';
+    ctx.fill();
+
+    ctx.save();
+    drawRoundedRect(ctx, stoneX, stoneY, stoneW, stoneH, 9);
+    ctx.clip();
+
+    const tileW = 64;
+    const tileH = 54;
+    const stonePalette = ['#dfd0b8', '#d5c3a6', '#cbb697', '#e4d6bf'];
+    for (let r = 0; r * tileH < stoneH; r += 1) {
+      const ty = stoneY + r * tileH;
+      const stagger = (r % 2) * (tileW * 0.5);
+      for (let c = -1; c * tileW < stoneW + tileW; c += 1) {
+        const tx = stoneX + c * tileW + stagger;
+        const idx = Math.abs(r * 5 + c * 3) % stonePalette.length;
+        drawRoundedRect(ctx, tx + 2, ty + 2, tileW - 4, tileH - 4, 5);
+        ctx.fillStyle = stonePalette[idx];
+        ctx.fill();
+
+        // Top-left bevel sheen on each stone tile
+        ctx.strokeStyle = 'rgba(255, 250, 240, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(tx + 6, ty + 4);
+        ctx.lineTo(tx + tileW - 8, ty + 4);
+        ctx.stroke();
+      }
+    }
+
+    // Subtle warm hearth glow beneath center cooking island
+    const hearthGlow = ctx.createRadialGradient(
+      fb.x + fb.width * 0.5,
+      fb.y + fb.height * 0.48,
+      20,
+      fb.x + fb.width * 0.5,
+      fb.y + fb.height * 0.48,
+      250
+    );
+    hearthGlow.addColorStop(0, 'rgba(255, 178, 92, 0.16)');
+    hearthGlow.addColorStop(1, 'rgba(255, 178, 92, 0)');
+    ctx.fillStyle = hearthGlow;
+    ctx.fillRect(stoneX, stoneY, stoneW, stoneH);
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function renderKitchenArena(floorBounds, stations = [], highlightedStationId = null, elapsed = 0, state = null) {
+    const fb = floorBounds || ARENA_CONFIG.floorBounds;
+
+    renderLodgeArchitecture(elapsed);
+    renderTimberAndStoneFloor(fb);
+
+    const heldRecipeId = state?.player?.heldDish?.recipeId || null;
+    const customers = state?.activeCustomers || [];
+
+    // Render kitchen stations
+    for (const station of stations) {
+      let canServeHere = false;
+      if (heldRecipeId && station.type === STATION_TYPES.SERVING_COUNTER) {
+        const bayGuest = customers.find(
+          (c) => c.slotIndex === station.slotIndex && c.state !== 'LEAVING'
+        );
+        canServeHere = Boolean(bayGuest && bayGuest.recipeId === heldRecipeId);
+      }
+      renderStation(station, station.id === highlightedStationId, canServeHere);
+    }
+  }
+
+  function drawBananaLeaf(cx, cy, leafW = 48, leafH = 26) {
+    const hw = leafW * 0.5;
+    const hh = leafH * 0.5;
+
+    ctx.save();
+    // Main banana leaf blade
+    ctx.fillStyle = '#2d843f';
+    ctx.beginPath();
+    ctx.moveTo(cx - hw, cy);
+    ctx.quadraticCurveTo(cx - hw * 0.35, cy - hh * 1.15, cx + hw * 0.85, cy - hh * 0.45);
+    ctx.quadraticCurveTo(cx + hw * 1.05, cy, cx + hw * 0.85, cy + hh * 0.45);
+    ctx.quadraticCurveTo(cx - hw * 0.35, cy + hh * 1.15, cx - hw, cy);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sunlit upper leaf half
+    ctx.fillStyle = '#4cb35b';
+    ctx.beginPath();
+    ctx.moveTo(cx - hw + 2, cy);
+    ctx.quadraticCurveTo(cx - hw * 0.3, cy - hh * 1.02, cx + hw * 0.82, cy - hh * 0.36);
+    ctx.lineTo(cx + hw * 0.9, cy);
+    ctx.closePath();
+    ctx.fill();
+
+    // Central leaf midrib & delicate veins
+    ctx.strokeStyle = '#9fe37d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - hw + 2, cy);
+    ctx.lineTo(cx + hw * 0.9, cy);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(180, 240, 142, 0.55)';
+    ctx.lineWidth = 1;
+    for (let v = -2; v <= 2; v += 1) {
+      const vx = cx + v * (hw * 0.3);
+      ctx.beginPath();
+      ctx.moveTo(vx, cy);
+      ctx.lineTo(vx + 5, cy - hh * 0.58);
+      ctx.moveTo(vx, cy);
+      ctx.lineTo(vx + 5, cy + hh * 0.58);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBananaLeafDish(recipeId, cx, cy, scale = 1) {
+    const recipe = getRecipeById(recipeId);
+    const style = recipe?.dishStyle || 'dosa';
+
+    ctx.save();
+    drawBananaLeaf(cx, cy, 42 * scale, 24 * scale);
+
+    if (style === 'kaapi') {
+      // Brass Davara & Tumbler with frothy Madras Filter Kaapi
+      ctx.fillStyle = '#d49535';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 3 * scale, 10 * scale, 5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawRoundedRect(ctx, cx - 6 * scale, cy - 9 * scale, 12 * scale, 12 * scale, 3 * scale);
+      ctx.fillStyle = '#eab24b';
+      ctx.fill();
+
+      ctx.fillStyle = '#5c3119';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 8 * scale, 5 * scale, 2.5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f8f0dc';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 8.5 * scale, 3.3 * scale, 1.5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (style === 'idli' || style === 'thali') {
+      // Fluffy Idlis + copper sambar katori + chutney dollop
+      ctx.fillStyle = '#faf6ea';
+      ctx.beginPath();
+      ctx.arc(cx - 7 * scale, cy + 1 * scale, 5.2 * scale, 0, Math.PI * 2);
+      ctx.arc(cx - 2 * scale, cy - 4 * scale, 5.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#c95622';
+      ctx.beginPath();
+      ctx.arc(cx + 8 * scale, cy - 1 * scale, 4.8 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ebf3e0';
+      ctx.beginPath();
+      ctx.arc(cx + 5 * scale, cy + 5 * scale, 3.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (style === 'upma' || style === 'kesari') {
+      // Saffron Kesari / Rava Upma mound with ghee sheen
+      ctx.fillStyle = recipe ? recipe.color : '#e8a232';
+      ctx.beginPath();
+      ctx.arc(cx - 2 * scale, cy, 8 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fff3b8';
+      ctx.beginPath();
+      ctx.arc(cx - 4 * scale, cy - 2 * scale, 2.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#e6f0dc';
+      ctx.beginPath();
+      ctx.arc(cx + 9 * scale, cy + 2 * scale, 3.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Golden folded Masala Dosa + chutney & sambar katoris
+      ctx.fillStyle = recipe ? recipe.color : '#da9632';
+      ctx.beginPath();
+      ctx.moveTo(cx - 14 * scale, cy + 4 * scale);
+      ctx.lineTo(cx + 2 * scale, cy - 8 * scale);
+      ctx.lineTo(cx + 6 * scale, cy + 6 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#9e5d19';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#c95622';
+      ctx.beginPath();
+      ctx.arc(cx + 10 * scale, cy - 3 * scale, 3.5 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#eef5e4';
+      ctx.beginPath();
+      ctx.arc(cx + 10 * scale, cy + 4 * scale, 3.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function renderStation(station, isHighlighted, canServeHere = false) {
+    const wobbleX = station.invalidFlashTimer > 0
+      ? Math.sin(station.invalidFlashTimer * 44) * 3.5
+      : 0;
+    const sx = station.x + wobbleX;
+    const sy = station.y;
+    const cx = sx + station.width * 0.5;
+    const cy = sy + station.height * 0.5;
+    let labelText = station.label;
+
+    ctx.save();
+    if (station.type === STATION_TYPES.INGREDIENT_BIN && station.activeInLevel === false) {
+      ctx.globalAlpha = 0.72;
+    }
+
+    if (station.type === STATION_TYPES.SERVING_COUNTER) {
+      // Teak & Brass Customer Service Counter Bay with fresh Banana Leaf mat
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 8);
+      ctx.fillStyle = '#53321f';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 3, sy + 3, station.width - 6, station.height - 10, 6);
+      ctx.fillStyle = '#8b5734';
+      ctx.fill();
+      ctx.strokeStyle = '#d49b4b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Fresh green banana leaf mat on the service counter
+      drawBananaLeaf(cx - 6, cy - 3, 66, 28);
+
+      // Brass service bell accent
+      ctx.fillStyle = '#f2c15a';
+      ctx.beginPath();
+      ctx.arc(sx + station.width - 20, sy + 18, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#8f5a18';
+      ctx.beginPath();
+      ctx.arc(sx + station.width - 20, sy + 15, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (station.servedDish) {
+        drawBananaLeafDish(station.servedDish.recipeId, cx - 6, cy - 3, 0.95);
+      }
+    } else if (station.type === STATION_TYPES.INGREDIENT_BIN) {
+      const ing = getIngredientById(station.ingredientId);
+      const isCopper = (station.vesselType || ing?.vesselType) === 'copper';
+      labelText = ing ? ing.shortLabel : station.label;
+
+      // Stone or Copper Station Pedestal
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
+      ctx.fillStyle = isCopper ? '#4a2617' : '#3f474e';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 13, 6);
+      ctx.fillStyle = isCopper ? '#9b552f' : '#6f7982';
+      ctx.fill();
+
+      // Hammered Copper Handi or Carved Stone Mortar Vessel
+      ctx.fillStyle = isCopper ? '#d9884e' : '#96a0a8';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 5, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isCopper ? '#f4c089' : '#cfd7de';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Ingredient fill inside vessel
+      ctx.fillStyle = ing ? ing.color : '#e2d2b5';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 5, 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (ing?.accent) {
+        ctx.fillStyle = ing.accent;
+        ctx.beginPath();
+        ctx.arc(cx - 4, cy - 8, 3.2, 0, Math.PI * 2);
+        ctx.arc(cx + 4, cy - 3, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (station.type === STATION_TYPES.PREP_COUNTER) {
+      // Central Prep Counter: Timber base + Granite prep top + copper corner studs
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 10);
+      ctx.fillStyle = '#472d1e';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 5, sy + 5, station.width - 10, station.height - 15, 7);
+      ctx.fillStyle = '#b9c0c4';
+      ctx.fill();
+      ctx.strokeStyle = '#d49b4b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Teak chopping block inlay on the central prep counter
+      drawRoundedRect(ctx, cx - 54, sy + 11, 108, 40, 5);
+      ctx.fillStyle = '#b57b46';
+      ctx.fill();
+      ctx.strokeStyle = '#734723';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      if (station.platedDish) {
+        drawBananaLeafDish(station.platedDish.recipeId, cx, sy + 30, 1.05);
+        const dishRecipe = getRecipeById(station.platedDish.recipeId);
+        if (dishRecipe) {
+          labelText = dishRecipe.name;
+        }
+      } else if (Array.isArray(station.ingredients) && station.ingredients.length > 0) {
+        const count = station.ingredients.length;
+        const step = 32;
+        const startIx = cx - ((count - 1) * step) * 0.5;
+        station.ingredients.forEach((ingId, idx) => {
+          const ing = getIngredientById(ingId);
+          const ix = startIx + idx * step;
+          const iy = sy + 28;
+          // Miniature katori bowl
+          ctx.fillStyle = '#d9884e';
+          ctx.beginPath();
+          ctx.arc(ix, iy, 11, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = ing ? ing.color : '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ix, iy, 8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#fff8ea';
+          ctx.font = 'bold 8.5px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ing ? ing.shortLabel : ingId, ix, iy + 18);
+        });
+      }
+    } else if (station.type === STATION_TYPES.STOVE) {
+      // Cast-iron Dosa Tawa / Hearth Stove
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
+      ctx.fillStyle = '#2d333d';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 14, 6);
+      ctx.fillStyle = '#434c59';
+      ctx.fill();
+
+      ctx.fillStyle = '#1f252e';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 4, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = station.status === 'COOKING' ? '#ff7d3b' : '#b86c36';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 4, 15, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (station.platedDish) {
+        drawBananaLeafDish(station.platedDish.recipeId, cx, cy - 4, 0.9);
+      } else if (Array.isArray(station.ingredients) && station.ingredients.length > 0) {
+        const count = station.ingredients.length;
+        const startIx = cx - ((count - 1) * 16) * 0.5;
+        station.ingredients.forEach((ingId, idx) => {
+          const ing = getIngredientById(ingId);
+          ctx.fillStyle = ing ? ing.color : '#ffffff';
+          ctx.beginPath();
+          ctx.arc(startIx + idx * 16, cy - 4, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#2a1d14';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        });
+      }
+    } else if (station.type === STATION_TYPES.PLATING_COUNTER) {
+      // Banana-Leaf Plating Pass with fresh stacked leaves
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
+      ctx.fillStyle = '#3c4a55';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 14, 6);
+      ctx.fillStyle = '#9aa8b3';
+      ctx.fill();
+
+      drawBananaLeaf(cx - 5, cy - 6, 54, 24);
+      drawBananaLeaf(cx + 4, cy - 3, 54, 24);
+
+      if (station.platedDish) {
+        drawBananaLeafDish(station.platedDish.recipeId, cx, cy - 4, 0.95);
+      }
+    } else if (station.type === STATION_TYPES.TRASH_BIN) {
+      // Timber & Copper Compost / Trash Bin with organic leaf emblem
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
+      ctx.fillStyle = '#3b241c';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 5, sy + 5, station.width - 10, station.height - 16, 6);
+      ctx.fillStyle = '#2b4730';
+      ctx.fill();
+      ctx.strokeStyle = '#c87e42';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Organic compost leaf emblem
+      ctx.fillStyle = '#6ec274';
+      ctx.beginPath();
+      ctx.ellipse(cx - 4, cy - 5, 9, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 5, cy - 7, 8, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Gentle coral/amber flash outline when invalid combo is attempted
+    if (station.invalidFlashTimer > 0) {
+      drawRoundedRect(ctx, sx - 4, sy - 4, station.width + 8, station.height + 8, 12);
+      ctx.fillStyle = 'rgba(235, 110, 82, 0.16)';
+      ctx.fill();
+      ctx.strokeStyle = '#f07154';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    } else if (station.platedDish) {
+      drawRoundedRect(ctx, sx - 2, sy - 2, station.width + 4, station.height + 4, 11);
+      ctx.strokeStyle = '#69d48b';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    } else if (canServeHere) {
+      drawRoundedRect(ctx, sx - 2, sy - 2, station.width + 4, station.height + 4, 11);
+      ctx.strokeStyle = '#5ee39a';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    }
+
+    if (isHighlighted) {
+      const zone = getStationInteractionZone(station);
+      if (zone) {
+        drawRoundedRect(ctx, zone.x, zone.y, zone.width, zone.height, 14);
+        ctx.fillStyle = canServeHere
+          ? 'rgba(94, 227, 154, 0.14)'
+          : 'rgba(255, 213, 107, 0.08)';
+        ctx.fill();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = canServeHere
+          ? 'rgba(94, 227, 154, 0.85)'
+          : 'rgba(255, 213, 107, 0.65)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      drawRoundedRect(ctx, sx - 3, sy - 3, station.width + 6, station.height + 6, 11);
+      ctx.strokeStyle = canServeHere ? '#7de09c' : '#ffd56b';
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+
+      const promptText = canServeHere
+        ? 'Serve! [E]'
+        : station.platedDish
+          ? 'Take Dish [E]'
+          : station.matchedRecipeId
+            ? 'Plate! [E]'
+            : 'Space / E';
+      const pillW = Math.max(68, promptText.length * 6.5 + 14);
+      const isGreenPrompt = canServeHere || station.matchedRecipeId || station.platedDish;
+
+      drawRoundedRect(ctx, cx - pillW * 0.5, sy - 21, pillW, 16, 5);
+      ctx.fillStyle = 'rgba(24, 34, 46, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = isGreenPrompt ? '#7de09c' : '#ffd56b';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = isGreenPrompt ? '#9bf2b4' : '#ffd56b';
+      ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(promptText, cx, sy - 10);
+    }
+
+    // Crisp high-contrast station label
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fff9f0';
+    ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(labelText, cx, sy + station.height - 5);
+    ctx.restore();
+  }
+
+  function renderHazardsAndTelegraphs(hazards = [], elapsed = 0) {
+    for (const hazard of hazards) {
+      if (hazard.phase === HAZARD_PHASES.IDLE || hazard.phase === HAZARD_PHASES.COOLDOWN) {
+        continue;
+      }
+
+      ctx.save();
+      const pulse = 0.65 + 0.35 * Math.sin(elapsed * 12);
+
+      if (hazard.phase === HAZARD_PHASES.TELEGRAPH) {
+        ctx.fillStyle = `rgba(245, 194, 75, ${0.18 + 0.14 * pulse})`;
+        ctx.strokeStyle = '#ffd24c';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.arc(hazard.x, hazard.y, hazard.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (hazard.phase === HAZARD_PHASES.ACTIVE) {
+        let fill = 'rgba(229, 98, 52, 0.42)';
+        let stroke = '#ff7b47';
+
+        if (hazard.type === HAZARD_TYPES.SLIPPERY_FROST) {
+          fill = 'rgba(104, 206, 245, 0.42)';
+          stroke = '#aee9ff';
+        } else if (hazard.type === HAZARD_TYPES.STEAM_VENT) {
+          fill = 'rgba(232, 242, 250, 0.46)';
+          stroke = '#ffffff';
+        } else if (hazard.type === HAZARD_TYPES.GUST_DRAFT) {
+          fill = 'rgba(143, 198, 232, 0.36)';
+          stroke = '#c5ecff';
+        }
+
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(hazard.x, hazard.y, hazard.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function renderMoveTargetIndicator(player, elapsed) {
+    if (!player?.moveTarget) return;
+    const { x, y } = player.moveTarget;
+    const pulse = 1 + 0.16 * Math.sin(elapsed * 8);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 213, 107, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(x, y, 14 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 213, 107, 0.25)';
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function renderPlayerChef(player, elapsed, chefTitle = '') {
+    if (!player) return;
+    const cx = player.x + player.width * 0.5;
+    const isMoving = Math.abs(player.vx) > 2 || Math.abs(player.vy) > 2;
+    const stride = isMoving ? Math.sin(player.walkCycle || elapsed * 14) : 0;
+    const bob = isMoving ? Math.abs(stride) * -2.6 : 0;
+    const fx = player.facingX ?? 0;
+    const fy = player.facingY ?? 1;
+
+    ctx.save();
+    // Drop shadow
+    ctx.fillStyle = 'rgba(16, 20, 26, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(cx, player.y + player.height - 2, 18, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated stepping shoes
+    ctx.fillStyle = '#2d1c13';
+    ctx.beginPath();
+    ctx.ellipse(cx - 7, player.y + player.height - 3 + stride * 3, 5, 3.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 7, player.y + player.height - 3 - stride * 3, 5, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Chef coat / body
+    drawRoundedRect(ctx, player.x + 6, player.y + 12 + bob, player.width - 12, player.height - 15, 10);
+    ctx.fillStyle = player.stunTimer > 0 ? '#e36b6b' : '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#332419';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Alpine saffron-copper apron accent
+    drawRoundedRect(ctx, player.x + 11, player.y + 22 + bob, player.width - 22, 15, 4);
+    ctx.fillStyle = '#c95c2b';
+    ctx.fill();
+
+    // Chef head & directional gaze
+    const headY = player.y + 13 + bob;
+    ctx.fillStyle = '#f3c6a0';
+    ctx.beginPath();
+    ctx.arc(cx, headY, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#5a3a26';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    if (fy > -0.45) {
+      const lookX = fx * 3;
+      const lookY = Math.max(-1.5, fy * 2);
+      ctx.fillStyle = '#241810';
+      ctx.beginPath();
+      ctx.arc(cx - 3.6 + lookX, headY + lookY, 1.5, 0, Math.PI * 2);
+      ctx.arc(cx + 3.6 + lookX, headY + lookY, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Chef Toque Hat
+    drawRoundedRect(ctx, cx - 10, player.y - 6 + bob, 20, 12, 5);
+    ctx.fillStyle = '#fffdf9';
+    ctx.fill();
+    ctx.strokeStyle = '#c8b8a2';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Held ingredient / banana-leaf dish offset in facing direction
+    const holdX = cx + fx * 18;
+    const holdY = player.y + 22 + bob + fy * 14;
+    if (player.heldIngredientId) {
+      const ing = getIngredientById(player.heldIngredientId);
+      ctx.fillStyle = ing ? ing.color : '#f5c26b';
+      ctx.beginPath();
+      ctx.arc(holdX, holdY, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (ing) {
+        ctx.fillStyle = '#fff8ea';
+        ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(ing.shortLabel, holdX, holdY + 17);
+      }
+    } else if (player.heldDish) {
+      drawBananaLeafDish(player.heldDish.recipeId, holdX, holdY, 0.78);
+      const heldRecipe = getRecipeById(player.heldDish.recipeId);
+      if (heldRecipe) {
+        ctx.fillStyle = '#d4f5bd';
+        ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(heldRecipe.name, holdX, holdY + 18);
+      }
+    }
+
+    // Overhead Chef [Name] designation nameplate
+    const tagLabel = chefTitle || player.designation || 'Chef Guest';
+    const pillW = Math.max(70, Math.min(144, tagLabel.length * 6.8 + 18));
+    drawRoundedRect(ctx, cx - pillW * 0.5, player.y - 27 + bob, pillW, 17, 6);
+    ctx.fillStyle = 'rgba(18, 29, 41, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = '#d49b4b';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8ead6';
+    ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(tagLabel, cx, player.y - 15 + bob);
+
+    ctx.restore();
+  }
+
+  const GUEST_COAT_COLORS = ['#3c6e8f', '#4e784a', '#6c4c7e', '#8d4c3c'];
+  const GUEST_BEANIE_COLORS = ['#d96b38', '#e3aa38', '#56aed4', '#c94c63'];
+
+  function renderCustomers(customers = [], elapsed = 0) {
+    for (const customer of customers) {
+      const slot = customer.slotIndex ?? 0;
+      const ratio = customer.maxPatience > 0
+        ? Math.max(0, Math.min(1, customer.patience / customer.maxPatience))
+        : 1;
+      const isUrgent = customer.state === 'WAITING' && ratio < 0.25;
+      const urgentShake = isUrgent ? Math.sin(elapsed * 26) * 2.2 : 0;
+      const bob = Math.sin(elapsed * 2.5 + (customer.bobOffset || 0)) * 2;
+      const cx = customer.x + customer.width * 0.5 + urgentShake;
+      const cy = customer.y + customer.height * 0.5 + bob;
+
+      ctx.save();
+      if (customer.state === 'LEAVING') {
+        ctx.globalAlpha = Math.max(0.15, Math.min(1, customer.leaveTimer || 0.5));
+      }
+
+      // Guest coat
+      drawRoundedRect(ctx, customer.x + 4 + urgentShake, customer.y + 18 + bob, customer.width - 8, 28, 8);
+      ctx.fillStyle = GUEST_COAT_COLORS[slot % GUEST_COAT_COLORS.length];
+      ctx.fill();
+      ctx.strokeStyle = '#dce8f2';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Head
+      ctx.fillStyle = '#f2c8a8';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 12, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ski beanie
+      ctx.fillStyle = GUEST_BEANIE_COLORS[slot % GUEST_BEANIE_COLORS.length];
+      ctx.beginPath();
+      ctx.arc(cx, cy - 16, 11, Math.PI, 0);
+      ctx.fill();
+
+      // Visual Order Bubble (target dish icon + name + required ingredient icons + patience bar)
+      const recipe = getRecipeById(customer.recipeId);
+      if (customer.state === 'LEAVING') {
+        drawRoundedRect(ctx, cx - 36, customer.y - 46 + bob, 72, 22, 7);
+        ctx.fillStyle = 'rgba(74, 24, 24, 0.94)';
+        ctx.fill();
+        ctx.strokeStyle = '#ef6969';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffd6d6';
+        ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Left!', cx, customer.y - 31 + bob);
+      } else if (recipe) {
+        const bubbleW = 144;
+        const bubbleH = 66;
+        const bubbleX = cx - bubbleW * 0.5;
+        const bubbleY = Math.max(12, customer.y - 96 + bob);
+        const borderCol = ratio < 0.25 ? '#df4747' : ratio < 0.55 ? '#e59d24' : '#d49b4b';
+
+        // Speech bubble card
+        drawRoundedRect(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 9);
+        ctx.fillStyle = 'rgba(253, 248, 238, 0.97)';
+        ctx.fill();
+        ctx.strokeStyle = borderCol;
+        ctx.lineWidth = isUrgent ? 2.4 : 1.7;
+        ctx.stroke();
+
+        // Pointer triangle down toward guest
+        ctx.fillStyle = 'rgba(253, 248, 238, 0.97)';
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, bubbleY + bubbleH - 1);
+        ctx.lineTo(cx + 6, bubbleY + bubbleH - 1);
+        ctx.lineTo(cx, bubbleY + bubbleH + 7);
+        ctx.closePath();
+        ctx.fill();
+
+        // Target banana-leaf dish mini icon + dish name
+        drawBananaLeafDish(recipe.id, bubbleX + 20, bubbleY + 15, 0.45);
+        ctx.fillStyle = '#2a1c12';
+        ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(recipe.name, bubbleX + 38, bubbleY + 18);
+
+        // Required ingredient icons row
+        const ingList = recipe.ingredients || [];
+        const spacing = ingList.length >= 3 ? 42 : 52;
+        const startIx = cx - ((ingList.length - 1) * spacing) * 0.5;
+        const ingY = bubbleY + 35;
+
+        ingList.forEach((ingId, idx) => {
+          const ing = getIngredientById(ingId);
+          const ix = startIx + idx * spacing;
+
+          if (idx > 0) {
+            ctx.fillStyle = '#8b6a4e';
+            ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('+', ix - spacing * 0.5, ingY + 3);
+          }
+
+          ctx.fillStyle = ing ? ing.color : '#e2d2b5';
+          ctx.beginPath();
+          ctx.arc(ix, ingY, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#5c3c24';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          if (ing?.accent) {
+            ctx.fillStyle = ing.accent;
+            ctx.beginPath();
+            ctx.arc(ix - 2, ingY - 2, 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.fillStyle = '#4f3522';
+          ctx.font = 'bold 8px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ing ? ing.shortLabel : ingId, ix, ingY + 14);
+        });
+
+        // Customer Patience indicator bar inside bottom of order bubble
+        const barX = bubbleX + 8;
+        const barY = bubbleY + bubbleH - 9;
+        const barW = bubbleW - 16;
+        const barH = 5;
+        drawRoundedRect(ctx, barX, barY, barW, barH, 2.5);
+        ctx.fillStyle = '#dccbb2';
+        ctx.fill();
+
+        if (ratio > 0) {
+          const fillW = Math.max(4, barW * ratio);
+          drawRoundedRect(ctx, barX, barY, fillW, barH, 2.5);
+          ctx.fillStyle = ratio > 0.55 ? '#3ab06d' : ratio > 0.25 ? '#e59d24' : '#df4747';
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+  }
+
+  function renderLevelTimerBanner(state, elapsed = 0) {
+    const x = 38;
+    const y = 20;
+    const w = 224;
+    const h = 66;
+    const safeSec = Math.max(0, Math.ceil(state.timer || 0));
+    const mins = Math.floor(safeSec / 60);
+    const secs = safeSec % 60;
+    const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    const maxTimer = Math.max(1, state.maxTimer || 90);
+    const ratio = Math.max(0, Math.min(1, (state.timer || 0) / maxTimer));
+    const isUrgent = state.gamePhase === 'PLAYING' && (state.timer || 0) > 0 && (state.timer || 0) < 10;
+    const urgentAlpha = isUrgent ? (0.55 + 0.45 * Math.sin(elapsed * 8)) : 1;
+
+    ctx.save();
+    drawRoundedRect(ctx, x, y, w, h, 11);
+    ctx.fillStyle = isUrgent ? 'rgba(66, 22, 22, 0.92)' : 'rgba(20, 31, 44, 0.9)';
+    ctx.fill();
+    ctx.strokeStyle = isUrgent ? `rgba(242, 92, 92, ${urgentAlpha})` : '#d49b4b';
+    ctx.lineWidth = isUrgent ? 2.4 : 1.8;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f5c26b';
+    ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`SHIFT ${state.currentLevel || 1} CLOCK`, x + 12, y + 18);
+
+    ctx.fillStyle = isUrgent ? '#ffd1d1' : '#fffaf0';
+    ctx.font = 'bold 24px "Cascadia Mono", Consolas, monospace';
+    ctx.fillText(formatted, x + 12, y + 45);
+
+    // Orders progress pill on the right of the timer plaque
+    drawRoundedRect(ctx, x + 118, y + 14, 94, 32, 7);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(212, 155, 75, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#a9bfd4';
+    ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('ORDERS', x + 165, y + 26);
+
+    ctx.fillStyle = '#f8ead6';
+    ctx.font = 'bold 13px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(`${state.ordersServed || 0} / ${state.ordersTarget || 4}`, x + 165, y + 41);
+
+    // Bottom countdown progress track
+    const barX = x + 12;
+    const barY = y + h - 10;
+    const barW = w - 24;
+    drawRoundedRect(ctx, barX, barY, barW, 5, 2.5);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fill();
+
+    if (ratio > 0) {
+      drawRoundedRect(ctx, barX, barY, Math.max(4, barW * ratio), 5, 2.5);
+      ctx.fillStyle = isUrgent ? '#ef5d5d' : ratio > 0.35 ? '#48b878' : '#e59d24';
+      ctx.fill();
+    }
+
+    // Active Combo multiplier pill tucked neatly below the timer plaque
+    if ((state.combo || 1) >= 2) {
+      drawRoundedRect(ctx, x, y + h + 6, 98, 22, 7);
+      ctx.fillStyle = 'rgba(84, 52, 16, 0.94)';
+      ctx.fill();
+      ctx.strokeStyle = '#f5c26b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffe594';
+      ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`COMBO x${state.combo}`, x + 49, y + h + 21);
+    }
+
+    ctx.restore();
+  }
+
+  function renderHeadChefBadge(headChefState) {
+    if (!headChefState) return;
+    const bob = Math.sin(headChefState.bobPhase || 0) * 2.4;
+    renderHeadChefSprite(ctx, headChefState, { x: 60, y: 656 + bob });
+  }
+
+  function renderFXLayer(state) {
+    // Render spark / steam particles
+    if (Array.isArray(state.fxParticles) && state.fxParticles.length > 0) {
+      ctx.save();
+      for (const p of state.fxParticles) {
+        const alpha = Math.max(0, Math.min(1, p.life / (p.maxLife || 0.6)));
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color || '#ffd56b';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius || 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Render gentle rising floating feedback callouts
+    if (Array.isArray(state.floatingTexts) && state.floatingTexts.length > 0) {
+      ctx.save();
+      ctx.font = 'bold 12px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      for (const ft of state.floatingTexts) {
+        const alpha = Math.max(0, Math.min(1, ft.life / (ft.maxLife || 1.2)));
+        const textW = Math.max(70, ft.text.length * 6.8 + 18);
+        ctx.globalAlpha = alpha;
+        drawRoundedRect(ctx, ft.x - textW * 0.5, ft.y - 14, textW, 22, 8);
+        ctx.fillStyle = ft.bgColor || 'rgba(20, 30, 42, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = ft.borderColor || '#d49b4b';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = ft.color || '#fff8ea';
+        ctx.fillText(ft.text, ft.x, ft.y + 1);
+      }
+      ctx.restore();
+    }
+
+    if (state.gamePhase === 'PAUSED') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 17, 26, 0.55)';
+      ctx.fillRect(0, 0, width, height);
+      drawRoundedRect(ctx, width * 0.5 - 150, height * 0.5 - 48, 300, 96, 14);
+      ctx.fillStyle = 'rgba(34, 24, 19, 0.96)';
+      ctx.fill();
+      ctx.strokeStyle = '#d49b4b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8ead6';
+      ctx.font = 'bold 24px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SHIFT PAUSED', width * 0.5, height * 0.5 - 4);
+      ctx.fillStyle = '#a9bfd4';
+      ctx.font = '13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('Press P or Pause to resume kitchen service', width * 0.5, height * 0.5 + 24);
+      ctx.restore();
+    }
+  }
+
+  function renderTutorialBeacon(stations = [], tutorialGuide = null, elapsed = 0) {
+    if (!tutorialGuide?.targetStationId) return;
+    const station = stations.find((s) => s.id === tutorialGuide.targetStationId);
+    if (!station) return;
+
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 6.5);
+    const pad = 4 + pulse * 5;
+    const cx = station.x + station.width * 0.5;
+    const isTopCounter = station.type === STATION_TYPES.SERVING_COUNTER;
+    const bounce = Math.sin(elapsed * 7) * 4;
+
+    ctx.save();
+
+    // Pulsing outer glow ring around target tutorial station
+    drawRoundedRect(
+      ctx,
+      station.x - pad,
+      station.y - pad,
+      station.width + pad * 2,
+      station.height + pad * 2,
+      13
+    );
+    ctx.fillStyle = `rgba(94, 227, 154, ${(0.08 + pulse * 0.12).toFixed(3)})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(116, 242, 174, ${(0.6 + pulse * 0.4).toFixed(3)})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Floating step pill + pointing triangle (placed below top counters so customer bubbles stay clear)
+    const label = tutorialGuide.badgeText || 'NEXT STEP';
+    const pillW = Math.max(92, label.length * 6.6 + 18);
+    const pillH = 20;
+
+    if (isTopCounter) {
+      const tipY = station.y + station.height + 6 + Math.abs(bounce);
+      const pillY = tipY + 10;
+
+      ctx.fillStyle = '#74f2ae';
+      ctx.beginPath();
+      ctx.moveTo(cx, tipY);
+      ctx.lineTo(cx - 7, tipY + 9);
+      ctx.lineTo(cx + 7, tipY + 9);
+      ctx.closePath();
+      ctx.fill();
+
+      drawRoundedRect(ctx, cx - pillW * 0.5, pillY, pillW, pillH, 6);
+      ctx.fillStyle = 'rgba(15, 36, 28, 0.94)';
+      ctx.fill();
+      ctx.strokeStyle = '#74f2ae';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = '#d9ffe8';
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, cx, pillY + 13.5);
+    } else {
+      const tipY = station.y - 23 - Math.abs(bounce);
+      const pillY = tipY - pillH - 8;
+
+      ctx.fillStyle = '#74f2ae';
+      ctx.beginPath();
+      ctx.moveTo(cx, tipY);
+      ctx.lineTo(cx - 7, tipY - 9);
+      ctx.lineTo(cx + 7, tipY - 9);
+      ctx.closePath();
+      ctx.fill();
+
+      drawRoundedRect(ctx, cx - pillW * 0.5, pillY, pillW, pillH, 6);
+      ctx.fillStyle = 'rgba(15, 36, 28, 0.94)';
+      ctx.fill();
+      ctx.strokeStyle = '#74f2ae';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = '#d9ffe8';
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, cx, pillY + 13.5);
+    }
+
+    ctx.restore();
+  }
+
+  function renderFrame(state, context = {}) {
+    const elapsed = state.elapsedTime || 0;
+    const backingW = canvas.width || width;
+    const backingH = canvas.height || height;
+
+    if (typeof ctx.setTransform === 'function') {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, backingW, backingH);
+      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    } else {
+      ctx.clearRect(0, 0, width, height);
+    }
+
+    renderMountainBackdrop(elapsed);
+    renderMistLayer(elapsed);
+    renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state);
+    renderTutorialBeacon(state.stations, context.tutorialGuide, elapsed);
+    renderMoveTargetIndicator(state.player, elapsed);
+    renderHazardsAndTelegraphs(state.activeHazards, elapsed);
+    renderCustomers(state.activeCustomers, elapsed);
+    renderLevelTimerBanner(state, elapsed);
+    renderPlayerChef(state.player, elapsed, state.chefTitle);
+    renderHeadChefBadge(context.headChefVisualState);
+    renderFXLayer(state);
+  }
+
+  return {
+    resizeCanvas,
+    screenToWorld,
+    renderFrame,
+    renderMountainBackdrop,
+    renderMistLayer,
+    renderLodgeArchitecture,
+    renderTimberAndStoneFloor,
+    renderKitchenArena,
+    renderTutorialBeacon,
+    renderHazardsAndTelegraphs,
+    renderPlayerChef,
+    renderCustomers,
+    renderLevelTimerBanner,
+    renderFXLayer,
+  };
+}
