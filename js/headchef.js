@@ -522,6 +522,14 @@ export function createHeadChefController(bubbleEls = {}) {
     state.announcedMilestones = new Set();
     state.announcedCombos = new Set();
     state.lastTutorialStepKey = null;
+    state.queue = [];
+    state.stepIndex = 0;
+    state.totalSteps = 0;
+    state.isBriefing = false;
+    state.gestureTimer = 0;
+    state.visible = false;
+    state.remainingTime = 0;
+    syncDOM();
   }
 
   function syncTutorialStep(guide, chefDesignation = 'Chef Guest') {

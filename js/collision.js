@@ -205,11 +205,13 @@ function resolveSingleStepAABB(entity, dx, dy, solidRects = [], bounds = null) {
  */
 export function resolveAABBMovement(entity, dx, dy, solidRects = [], bounds = null) {
   if (!entity) return { x: 0, y: 0 };
+  const safeDx = Number.isFinite(dx) ? dx : 0;
+  const safeDy = Number.isFinite(dy) ? dy : 0;
   const maxStep = Math.max(8, Math.min(entity.width || 44, entity.height || 44) * 0.35);
-  const travel = Math.max(Math.abs(dx), Math.abs(dy));
+  const travel = Math.max(Math.abs(safeDx), Math.abs(safeDy));
   const substeps = Math.max(1, Math.ceil(travel / maxStep));
-  const stepX = dx / substeps;
-  const stepY = dy / substeps;
+  const stepX = safeDx / substeps;
+  const stepY = safeDy / substeps;
 
   for (let i = 0; i < substeps; i += 1) {
     resolveSingleStepAABB(entity, stepX, stepY, solidRects, bounds);

@@ -60,7 +60,14 @@ import {
 import { createRenderer } from './renderer.js';
 import { createAudioEngine } from './audio.js';
 
-const MAX_DELTA_SECONDS = 0.05;
+export const MAX_DELTA_SECONDS = 0.05;
+
+export function clampDeltaSeconds(nowMs, prevMs, maxDelta = MAX_DELTA_SECONDS) {
+  if (!Number.isFinite(nowMs) || !Number.isFinite(prevMs)) return 0;
+  const rawDt = (nowMs - prevMs) / 1000;
+  if (!Number.isFinite(rawDt) || rawDt <= 0) return 0;
+  return Math.min(rawDt, maxDelta);
+}
 
 function formatTime(seconds) {
   const safe = Math.max(0, Math.ceil(seconds));
@@ -152,6 +159,7 @@ function bootstrap() {
   let tutorialGuide = null;
   let lastWholeSecond = Math.ceil(gameState.timer);
   let lastEarnedStars = 0;
+  let lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
   function resolveChefName(rawInput) {
     const cleaned = sanitizeChefName(rawInput || '');
@@ -380,6 +388,10 @@ function bootstrap() {
 
   function loadShiftArena(levelNumber, targetPhase = GAME_PHASES.PLAYING, options = {}) {
     const levelCfg = getLevelConfig(levelNumber);
+    inputState.keys.clear();
+    highlightedStationId = null;
+    lastEarnedStars = 0;
+    lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
     layout = createDefaultKitchenLayout(levelCfg);
     const designation = getChefDesignation(
       gameState.chefName,
@@ -553,6 +565,12 @@ function bootstrap() {
   }
 
   function finishShift(won) {
+    if (
+      gameState.gamePhase === GAME_PHASES.LEVEL_COMPLETE ||
+      gameState.gamePhase === GAME_PHASES.GAME_OVER
+    ) {
+      return;
+    }
     const currentLvl = gameState.currentLevel || 1;
     const cfg = getLevelConfig(currentLvl);
     tutorialGuide = null;
@@ -1162,8 +1180,10 @@ function bootstrap() {
 
   function togglePause() {
     if (gameState.gamePhase === GAME_PHASES.PLAYING) {
+      inputState.keys.clear();
       setGamePhase(GAME_PHASES.PAUSED, 'pause');
     } else if (gameState.gamePhase === GAME_PHASES.PAUSED) {
+      lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
       setGamePhase(GAME_PHASES.PLAYING, 'resume');
     }
   }
@@ -1190,8 +1210,13 @@ function bootstrap() {
 
       if (code === 'KeyP' || code === 'Escape') {
         if (els.overlayModal && !els.overlayModal.classList.contains('is-hidden')) {
-          els.overlayModal.classList.add('is-hidden');
-          focusWelcomeInput(false);
+          const isEndModal =
+            gameState.gamePhase === GAME_PHASES.LEVEL_COMPLETE ||
+            gameState.gamePhase === GAME_PHASES.GAME_OVER;
+          if (!isEndModal) {
+            els.overlayModal.classList.add('is-hidden');
+            focusWelcomeInput(false);
+          }
         } else {
           togglePause();
         }
@@ -1254,6 +1279,18 @@ function bootstrap() {
 
     window.addEventListener('blur', () => {
       inputState.keys.clear();
+    });
+
+    window.addEventListener('focus', () => {
+      lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      inputState.keys.clear();
+      lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (document.hidden && gameState.gamePhase === GAME_PHASES.PLAYING) {
+        setGamePhase(GAME_PHASES.PAUSED, 'tabHidden');
+      }
     });
 
     els.chefNameInput?.addEventListener('input', (event) => {
@@ -1596,13 +1633,12 @@ function bootstrap() {
     window.requestAnimationFrame(() => focusWelcomeInput(true));
   }
 
-  // Master requestAnimationFrame loop with clamped deltaTime
-  let lastFrameTime = performance.now();
+  // Master requestAnimationFrame loop with clamped deltaTime (max 0.05s)
+  lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
   function gameLoop(now) {
-    const rawDt = (now - lastFrameTime) / 1000;
+    const dt = clampDeltaSeconds(now, lastFrameTime, MAX_DELTA_SECONDS);
     lastFrameTime = now;
-    const dt = Math.max(0, Math.min(rawDt, MAX_DELTA_SECONDS));
 
     gameState.elapsedTime += dt;
     headChef.update(dt);
@@ -1626,8 +1662,10 @@ function bootstrap() {
   window.requestAnimationFrame(gameLoop);
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bootstrap);
-} else {
-  bootstrap();
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootstrap);
+  } else {
+    bootstrap();
+  }
 }
