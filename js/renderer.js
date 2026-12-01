@@ -70,6 +70,19 @@ const MIST_BANDS = Object.freeze([
   { y: 112, rx: 210, ry: 20, speed: -19, offset: 1080, fadeFreq: 0.35, fadePhase: 0.9, maxAlpha: 0.17 },
 ]);
 
+const MIST_MOTES = Object.freeze(
+  Array.from({ length: 24 }, (_, idx) => ({
+    x: (idx * 137) % 1280,
+    y: idx < 10 ? 22 + (idx * 29) % 130 : 196 + ((idx - 10) * 67) % 440,
+    radius: idx < 10 ? 1.8 + (idx % 3) * 0.7 : 2.2 + (idx % 4) * 0.9,
+    driftX: (idx % 2 === 0 ? 1 : -1) * (8 + (idx % 5) * 3.2),
+    riseY: 5 + (idx % 4) * 2.4,
+    phase: idx * 0.78,
+    alpha: idx < 10 ? 0.38 : 0.14 + (idx % 3) * 0.04,
+    warm: idx >= 10 && idx % 3 === 0,
+  }))
+);
+
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   const width = ARENA_CONFIG.canvasWidth;
@@ -371,6 +384,48 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
+  function renderFloatingMistMotes(elapsed = 0) {
+    ctx.save();
+    for (const mote of MIST_MOTES) {
+      let mx = (mote.x + elapsed * mote.driftX) % width;
+      if (mx < 0) mx += width;
+      const shimmer = 0.55 + 0.45 * Math.sin(elapsed * 1.4 + mote.phase);
+      const bobY = mote.y + Math.sin(elapsed * (0.45 + mote.riseY * 0.04) + mote.phase) * 9;
+      ctx.globalAlpha = mote.alpha * shimmer;
+      ctx.fillStyle = mote.warm ? '#ffe5b0' : '#e6f5ff';
+      ctx.beginPath();
+      ctx.arc(mx, bobY, mote.radius * (0.85 + 0.2 * shimmer), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawRisingDishSteam(cx, cy, elapsed = 0, scale = 1) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i += 1) {
+      const cycle = ((elapsed * 0.85 + i * 0.33) % 1);
+      const baseX = cx + (i - 1) * 9 * scale;
+      const startY = cy - 6 * scale - cycle * 12 * scale;
+      const sway = Math.sin(elapsed * 4.2 + i * 1.7) * 4 * scale;
+      const alpha = 0.44 * Math.sin(cycle * Math.PI);
+      if (alpha <= 0.02) continue;
+
+      ctx.strokeStyle = `rgba(246, 251, 255, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = Math.max(1.2, 2.0 * scale);
+      ctx.beginPath();
+      ctx.moveTo(baseX, startY);
+      ctx.quadraticCurveTo(
+        baseX + sway,
+        startY - 7 * scale,
+        baseX - sway * 0.6,
+        startY - 14 * scale
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function renderLodgeArchitecture(elapsed) {
     // Timber wall fascia above & between panoramic lodge windows
     ctx.fillStyle = '#3b2418';
@@ -587,7 +642,7 @@ export function createRenderer(canvas) {
         );
         canServeHere = Boolean(bayGuest && bayGuest.recipeId === heldRecipeId);
       }
-      renderStation(station, station.id === highlightedStationId, canServeHere);
+      renderStation(station, station.id === highlightedStationId, canServeHere, elapsed);
     }
   }
 
@@ -724,7 +779,7 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  function renderStation(station, isHighlighted, canServeHere = false) {
+  function renderStation(station, isHighlighted, canServeHere = false, elapsed = 0) {
     const wobbleX = station.invalidFlashTimer > 0
       ? Math.sin(station.invalidFlashTimer * 44) * 3.5
       : 0;
@@ -767,6 +822,7 @@ export function createRenderer(canvas) {
 
       if (station.servedDish) {
         drawBananaLeafDish(station.servedDish.recipeId, cx - 6, cy - 3, 0.95);
+        drawRisingDishSteam(cx - 6, cy - 8, elapsed, 0.95);
       }
     } else if (station.type === STATION_TYPES.INGREDIENT_BIN) {
       const ing = getIngredientById(station.ingredientId);
@@ -827,6 +883,7 @@ export function createRenderer(canvas) {
 
       if (station.platedDish) {
         drawBananaLeafDish(station.platedDish.recipeId, cx, sy + 30, 1.05);
+        drawRisingDishSteam(cx, sy + 24, elapsed, 1.0);
         const dishRecipe = getRecipeById(station.platedDish.recipeId);
         if (dishRecipe) {
           labelText = dishRecipe.name;
@@ -879,6 +936,7 @@ export function createRenderer(canvas) {
 
       if (station.platedDish) {
         drawBananaLeafDish(station.platedDish.recipeId, cx, cy - 4, 0.9);
+        drawRisingDishSteam(cx, cy - 9, elapsed, 0.88);
       } else if (Array.isArray(station.ingredients) && station.ingredients.length > 0) {
         const count = station.ingredients.length;
         const startIx = cx - ((count - 1) * 16) * 0.5;
@@ -908,6 +966,7 @@ export function createRenderer(canvas) {
 
       if (station.platedDish) {
         drawBananaLeafDish(station.platedDish.recipeId, cx, cy - 4, 0.95);
+        drawRisingDishSteam(cx, cy - 9, elapsed, 0.92);
       }
     } else if (station.type === STATION_TYPES.TRASH_BIN) {
       // Timber & Copper Compost / Trash Bin with organic leaf emblem
@@ -1462,6 +1521,7 @@ export function createRenderer(canvas) {
       }
     } else if (player.heldDish) {
       drawBananaLeafDish(player.heldDish.recipeId, holdX, holdY, 0.78);
+      drawRisingDishSteam(holdX, holdY - 6, elapsed, 0.78);
       const heldRecipe = getRecipeById(player.heldDish.recipeId);
       if (heldRecipe) {
         ctx.fillStyle = '#d4f5bd';
@@ -1720,17 +1780,68 @@ export function createRenderer(canvas) {
     renderHeadChefSprite(ctx, headChefState, { x: 60, y: 656 + bob });
   }
 
+  function drawSparkleShape(x, y, r) {
+    const inner = r * 0.34;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + inner, y - inner);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x + inner, y + inner);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - inner, y + inner);
+    ctx.lineTo(x - r, y);
+    ctx.lineTo(x - inner, y - inner);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawStarShape(x, y, outerR) {
+    const innerR = outerR * 0.45;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const ang = -Math.PI * 0.5 + (i * Math.PI) / 5;
+      const rad = i % 2 === 0 ? outerR : innerR;
+      const px = x + Math.cos(ang) * rad;
+      const py = y + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawHeartShape(x, y, r) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + r * 0.55);
+    ctx.quadraticCurveTo(x - r * 1.15, y - r * 0.1, x - r * 0.55, y - r * 0.72);
+    ctx.quadraticCurveTo(x - r * 0.05, y - r * 1.05, x, y - r * 0.35);
+    ctx.quadraticCurveTo(x + r * 0.05, y - r * 1.05, x + r * 0.55, y - r * 0.72);
+    ctx.quadraticCurveTo(x + r * 1.15, y - r * 0.1, x, y + r * 0.55);
+    ctx.closePath();
+    ctx.fill();
+  }
+
   function renderFXLayer(state) {
-    // Render spark / steam particles
+    // Render sparkle bursts, customer satisfaction hearts/stars, and ember/mist particles
     if (Array.isArray(state.fxParticles) && state.fxParticles.length > 0) {
       ctx.save();
       for (const p of state.fxParticles) {
         const alpha = Math.max(0, Math.min(1, p.life / (p.maxLife || 0.6)));
+        const r = p.radius || 3.5;
         ctx.globalAlpha = alpha;
         ctx.fillStyle = p.color || '#ffd56b';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius || 3.5, 0, Math.PI * 2);
-        ctx.fill();
+
+        if (p.shape === 'sparkle') {
+          drawSparkleShape(p.x, p.y, r * 1.35);
+        } else if (p.shape === 'star') {
+          drawStarShape(p.x, p.y, r * 1.25);
+        } else if (p.shape === 'heart') {
+          drawHeartShape(p.x, p.y, r);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
       ctx.restore();
     }
@@ -1863,15 +1974,42 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
+  function renderScreenFlash(state) {
+    if (!(state?.screenFlashTimer > 0)) return;
+    const duration = Math.max(0.05, state.screenFlashDuration || 0.2);
+    const ratio = Math.max(0, Math.min(1, state.screenFlashTimer / duration));
+    const alpha = (state.screenFlashAlpha || 0.14) * ratio;
+    if (alpha <= 0.005) return;
+
+    ctx.save();
+    if (typeof ctx.setTransform === 'function') {
+      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    }
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = state.screenFlashColor || '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
   function renderFrame(state, context = {}) {
     const elapsed = state.elapsedTime || 0;
     const backingW = canvas.width || width;
     const backingH = canvas.height || height;
 
+    let shakeX = 0;
+    let shakeY = 0;
+    if (state.screenShakeTimer > 0 && state.screenShakeMagnitude > 0) {
+      const shakeDur = Math.max(0.05, state.screenShakeDuration || 0.2);
+      const decay = Math.max(0, Math.min(1, state.screenShakeTimer / shakeDur));
+      const amp = state.screenShakeMagnitude * decay;
+      shakeX = Math.sin(elapsed * 68) * amp;
+      shakeY = Math.cos(elapsed * 55) * amp * 0.75;
+    }
+
     if (typeof ctx.setTransform === 'function') {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, backingW, backingH);
-      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+      ctx.setTransform(scaleX, 0, 0, scaleY, shakeX * scaleX, shakeY * scaleY);
     } else {
       ctx.clearRect(0, 0, width, height);
     }
@@ -1879,6 +2017,7 @@ export function createRenderer(canvas) {
     renderMountainBackdrop(elapsed);
     renderMistLayer(elapsed);
     renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state);
+    renderFloatingMistMotes(elapsed);
     renderTutorialBeacon(state.stations, context.tutorialGuide, elapsed);
     renderMoveTargetIndicator(state.player, elapsed);
     renderHazardsAndTelegraphs(state.activeHazards, elapsed);
@@ -1887,6 +2026,7 @@ export function createRenderer(canvas) {
     renderPlayerChef(state.player, elapsed, state.chefTitle);
     renderHeadChefBadge(context.headChefVisualState);
     renderFXLayer(state);
+    renderScreenFlash(state);
   }
 
   return {
@@ -1895,6 +2035,8 @@ export function createRenderer(canvas) {
     renderFrame,
     renderMountainBackdrop,
     renderMistLayer,
+    renderFloatingMistMotes,
+    drawRisingDishSteam,
     renderLodgeArchitecture,
     renderTimberAndStoneFloor,
     renderKitchenArena,
@@ -1904,5 +2046,6 @@ export function createRenderer(canvas) {
     renderCustomers,
     renderLevelTimerBanner,
     renderFXLayer,
+    renderScreenFlash,
   };
 }

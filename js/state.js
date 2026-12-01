@@ -125,6 +125,15 @@ export function createInitialState(savedProgress = {}) {
     fxParticles: [],
     floatingTexts: [],
 
+    // Subtle screen feedback (shake / flash)
+    screenShakeTimer: 0,
+    screenShakeDuration: 0.2,
+    screenShakeMagnitude: 0,
+    screenFlashTimer: 0,
+    screenFlashDuration: 0.2,
+    screenFlashAlpha: 0,
+    screenFlashColor: '#ffffff',
+
     // Meta runtime diagnostics
     elapsedTime: 0,
     lastEndReason: '',
@@ -255,6 +264,10 @@ export function resetForLevel(levelConfig, nextPhase = GAME_PHASES.PLAYING) {
   gameState.activeHazards = [];
   gameState.fxParticles = [];
   gameState.floatingTexts = [];
+  gameState.screenShakeTimer = 0;
+  gameState.screenShakeMagnitude = 0;
+  gameState.screenFlashTimer = 0;
+  gameState.screenFlashAlpha = 0;
   gameState.lastEndReason = '';
   gameState.gamePhase = nextPhase;
 

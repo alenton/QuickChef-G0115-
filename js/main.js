@@ -696,20 +696,78 @@ function bootstrap() {
     });
   }
 
-  function spawnSparkParticles(x, y, color = '#ffd56b', count = 10) {
+  function spawnSparkParticles(x, y, color = '#ffd56b', count = 10, options = {}) {
+    const shape = options.shape || 'circle';
+    const minSpeed = options.minSpeed ?? 42;
+    const speedSpan = options.speedSpan ?? 58;
+    const baseRadius = options.radius ?? 3.2;
+    const duration = options.duration ?? 0.65;
+    const gravity = options.gravity ?? 0;
+
     for (let i = 0; i < count; i += 1) {
-      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
-      const speed = 42 + Math.random() * 58;
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.35;
+      const speed = minSpeed + Math.random() * speedSpan;
       gameState.fxParticles.push({
         x,
         y,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed,
-        radius: 2.5 + Math.random() * 2,
+        vy: Math.sin(angle) * speed + (options.vyOffset ?? 0),
+        gravity,
+        shape,
+        radius: baseRadius + Math.random() * 2.2,
         color,
-        life: 0.45 + Math.random() * 0.25,
-        maxLife: 0.7,
+        life: duration * 0.72 + Math.random() * (duration * 0.35),
+        maxLife: duration,
       });
+    }
+  }
+
+  function spawnSatisfactionBurst(x, y, multiplier = 1) {
+    const heartCount = multiplier >= 2 ? 5 : 3;
+    const starCount = multiplier >= 2 ? 7 : 5;
+    for (let i = 0; i < heartCount; i += 1) {
+      const spreadX = (i - (heartCount - 1) * 0.5) * 18;
+      gameState.fxParticles.push({
+        x: x + spreadX,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: spreadX * 0.65,
+        vy: -36 - Math.random() * 24,
+        gravity: -6,
+        shape: 'heart',
+        radius: 6 + Math.random() * 1.8,
+        color: i % 2 === 0 ? '#ff6f94' : '#ff9cb5',
+        life: 0.95 + Math.random() * 0.35,
+        maxLife: 1.25,
+      });
+    }
+    spawnSparkParticles(x, y - 6, '#ffd56b', starCount, {
+      shape: 'star',
+      radius: 5.5,
+      minSpeed: 38,
+      speedSpan: 48,
+      vyOffset: -22,
+      gravity: 18,
+      duration: 0.9,
+    });
+  }
+
+  function triggerScreenFeedback({
+    shakeDuration = 0.16,
+    shakeMagnitude = 3.2,
+    flashDuration = 0.2,
+    flashColor = '#ffffff',
+    flashAlpha = 0.14,
+  } = {}) {
+    if (shakeMagnitude > 0 && shakeDuration > 0) {
+      gameState.screenShakeDuration = shakeDuration;
+      gameState.screenShakeTimer = Math.max(gameState.screenShakeTimer || 0, shakeDuration);
+      gameState.screenShakeMagnitude = Math.max(gameState.screenShakeMagnitude || 0, shakeMagnitude);
+    }
+    if (flashAlpha > 0 && flashDuration > 0) {
+      gameState.screenFlashDuration = flashDuration;
+      gameState.screenFlashTimer = flashDuration;
+      gameState.screenFlashAlpha = flashAlpha;
+      gameState.screenFlashColor = flashColor;
     }
   }
 
@@ -838,7 +896,11 @@ function bootstrap() {
           if (evaluation.canAutoComplete) {
             station.platedDish = createPlatedDish(evaluation.matchedRecipe.id, station.x, station.y);
             station.status = 'READY';
-            spawnSparkParticles(stCenterX, station.y + station.height * 0.5, '#7de09c', 12);
+            spawnSparkParticles(stCenterX, station.y + station.height * 0.5, '#ffe875', 14, {
+              shape: 'sparkle',
+              radius: 5.2,
+              duration: 0.8,
+            });
             spawnFloatingText(
               `${evaluation.matchedRecipe.name} Ready!`,
               stCenterX,
@@ -873,7 +935,11 @@ function bootstrap() {
           station.matchedRecipeId = null;
           station.status = 'IDLE';
           audio.playChime();
-          spawnSparkParticles(stCenterX, station.y + station.height * 0.5, '#7de09c', 10);
+          spawnSparkParticles(stCenterX, station.y + station.height * 0.5, '#ffe875', 12, {
+            shape: 'sparkle',
+            radius: 5.0,
+            duration: 0.78,
+          });
           spawnFloatingText(`Plated ${combined.dishName}!`, stCenterX, stTopY, {
             duration: 1.1,
             color: '#d4f5bd',
@@ -1009,7 +1075,14 @@ function bootstrap() {
         dishName: recipe?.name || '',
       });
 
-      spawnSparkParticles(stCenterX, station.y + 20, '#ffd56b', 14);
+      spawnSatisfactionBurst(stCenterX, station.y - 16, scoreInfo.multiplier);
+      triggerScreenFeedback({
+        shakeDuration: 0.14,
+        shakeMagnitude: scoreInfo.multiplier >= 2 ? 3.2 : 2.0,
+        flashDuration: 0.22,
+        flashColor: scoreInfo.multiplier >= 2 ? '#ffd56b' : '#7de09c',
+        flashAlpha: scoreInfo.multiplier >= 2 ? 0.15 : 0.11,
+      });
       const pointsLabel = scoreInfo.multiplier >= 2
         ? `+${scoreInfo.totalPoints} pts (x${scoreInfo.multiplier}!)`
         : `+${scoreInfo.totalPoints} pts!`;
@@ -1261,9 +1334,22 @@ function bootstrap() {
       }
     }
 
-    // Update spark particles and floating feedback callouts
+    // Update spark particles, floating feedback callouts, and subtle screen shake/flash
+    if (gameState.screenShakeTimer > 0) {
+      gameState.screenShakeTimer = Math.max(0, gameState.screenShakeTimer - dt);
+      if (gameState.screenShakeTimer === 0) {
+        gameState.screenShakeMagnitude = 0;
+      }
+    }
+    if (gameState.screenFlashTimer > 0) {
+      gameState.screenFlashTimer = Math.max(0, gameState.screenFlashTimer - dt);
+    }
+
     if (gameState.fxParticles.length > 0) {
       for (const p of gameState.fxParticles) {
+        if (p.gravity) {
+          p.vy += p.gravity * dt;
+        }
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         p.life -= dt;
@@ -1356,6 +1442,22 @@ function bootstrap() {
         headChef.reportHazardAlert(hz?.type, true, gameState.chefTitle, hz?.label);
         const px = player.x + player.width * 0.5;
         const py = player.y - 18;
+        const isFrostOrGust =
+          hz?.type === HAZARD_TYPES.GUST_DRAFT || hz?.type === HAZARD_TYPES.SLIPPERY_FROST;
+        spawnSparkParticles(
+          px,
+          player.y + player.height * 0.5,
+          isFrostOrGust ? '#9be8ff' : '#ff985c',
+          10,
+          { shape: 'sparkle', radius: 4.0, duration: 0.55 }
+        );
+        triggerScreenFeedback({
+          shakeDuration: 0.24,
+          shakeMagnitude: 4.8,
+          flashDuration: 0.22,
+          flashColor: isFrostOrGust ? '#7de0ff' : '#ff6f4c',
+          flashAlpha: 0.16,
+        });
         if (hz?.type === HAZARD_TYPES.GUST_DRAFT) {
           spawnFloatingText('Mist Gust!', px, py, {
             duration: 0.95,
