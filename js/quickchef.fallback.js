@@ -1,0 +1,8151 @@
+/**
+ * QuickChef(G0115) — Auto-generated file:// fallback bundle of ES modules.
+ * Used only when index.html is opened directly from local filesystem where browsers block ES modules.
+ */
+(function () {
+  'use strict';
+  if (typeof window !== 'undefined' && window.__QUICKCHEF_BOOTED__) return;
+
+  const __mod_storage = (() => {
+/**
+ * QuickChef(G0115) — Safe Persistent LocalStorage Wrapper
+ * Stores and loads player name, chef designation, unlocked level progress (1-12),
+ * best scores, and mute preference without ever throwing in restricted browser contexts.
+ */
+
+const STORAGE_KEY = 'quickchef_g0115_progress_v1';
+const MIN_LEVEL = 1;
+const MAX_LEVEL = 12;
+const SOUS_CHEF_LEVEL_THRESHOLD = 7;
+const MASTER_CHEF_TITLE = 'Master Mountain Chef';
+
+const DEFAULT_SAVE_DATA = Object.freeze({
+  chefName: '',
+  chefTitle: 'Chef Guest',
+  unlockedLevel: 1,
+  masterChefEarned: false,
+  highScores: {},
+  bestStars: {},
+  muted: false,
+});
+
+let memoryFallback = cloneDefaults();
+
+function cloneDefaults() {
+  return {
+    chefName: DEFAULT_SAVE_DATA.chefName,
+    chefTitle: DEFAULT_SAVE_DATA.chefTitle,
+    unlockedLevel: DEFAULT_SAVE_DATA.unlockedLevel,
+    masterChefEarned: DEFAULT_SAVE_DATA.masterChefEarned,
+    highScores: {},
+    bestStars: {},
+    muted: DEFAULT_SAVE_DATA.muted,
+  };
+}
+
+function clampLevel(level) {
+  const numeric = Number.parseInt(level, 10);
+  if (Number.isNaN(numeric)) return MIN_LEVEL;
+  return Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, numeric));
+}
+
+function sanitizeChefName(rawName) {
+  if (typeof rawName !== 'string') return '';
+  return rawName.replace(/\s+/g, ' ').trim().slice(0, 18);
+}
+
+/**
+ * Computes the chef designation for a level:
+ *  - After clearing Level 12: "Master Mountain Chef [Name]"
+ *  - Levels 1..6:  "Chef [Name]"
+ *  - Levels 7..12: "Sous Chef [Name]"
+ */
+function formatChefDesignation(chefName, level = MIN_LEVEL, masterEarned = false) {
+  const normalized = typeof chefName === 'string'
+    ? chefName.replace(/\s+/g, ' ').trim()
+    : '';
+  const stripped = normalized
+    .replace(/^(?:master\s+mountain\s+chef|sous\s+chef|chef)\s+/i, '')
+    .trim();
+  const displayName = sanitizeChefName(stripped || normalized) || 'Guest';
+  if (masterEarned) {
+    return `${MASTER_CHEF_TITLE} ${displayName}`;
+  }
+  const lvl = clampLevel(level);
+  return lvl >= SOUS_CHEF_LEVEL_THRESHOLD
+    ? `Sous Chef ${displayName}`
+    : `Chef ${displayName}`;
+}
+
+function getSafeStorage() {
+  try {
+    if (typeof window === 'undefined') return null;
+    const store = window.localStorage;
+    if (!store || typeof store.getItem !== 'function' || typeof store.setItem !== 'function') {
+      return null;
+    }
+    return store;
+  } catch (_err) {
+    return null;
+  }
+}
+
+function isStorageAvailable() {
+  try {
+    const store = getSafeStorage();
+    if (!store) return false;
+    const probeKey = `${STORAGE_KEY}_probe`;
+    store.setItem(probeKey, '1');
+    if (typeof store.removeItem === 'function') {
+      store.removeItem(probeKey);
+    }
+    return true;
+  } catch (_err) {
+    return false;
+  }
+}
+
+function sanitizeSaveData(raw) {
+  const safe = cloneDefaults();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    safe.chefTitle = formatChefDesignation(safe.chefName, safe.unlockedLevel, safe.masterChefEarned);
+    return safe;
+  }
+
+  safe.chefName = sanitizeChefName(raw.chefName);
+  safe.unlockedLevel = clampLevel(raw.unlockedLevel ?? MIN_LEVEL);
+  safe.masterChefEarned = Boolean(raw.masterChefEarned);
+  safe.muted = Boolean(raw.muted);
+
+  const rawScores = raw.highScores && typeof raw.highScores === 'object' && !Array.isArray(raw.highScores)
+    ? raw.highScores
+    : raw.bestScores && typeof raw.bestScores === 'object' && !Array.isArray(raw.bestScores)
+      ? raw.bestScores
+      : null;
+
+  if (rawScores) {
+    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
+      const val = Number(rawScores[lvl]);
+      if (Number.isFinite(val) && val > 0) {
+        safe.highScores[lvl] = Math.floor(val);
+      }
+    }
+  }
+
+  const rawStars = raw.bestStars && typeof raw.bestStars === 'object' && !Array.isArray(raw.bestStars)
+    ? raw.bestStars
+    : null;
+  if (rawStars) {
+    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
+      const starsVal = Number(rawStars[lvl]);
+      if (Number.isFinite(starsVal) && starsVal > 0) {
+        safe.bestStars[lvl] = Math.max(1, Math.min(3, Math.floor(starsVal)));
+      }
+    }
+  }
+
+  safe.chefTitle = formatChefDesignation(safe.chefName, safe.unlockedLevel, safe.masterChefEarned);
+  return safe;
+}
+
+function writeStorage(data) {
+  const sanitized = sanitizeSaveData(data);
+  memoryFallback = sanitized;
+  try {
+    const store = getSafeStorage();
+    if (!store) return false;
+    store.setItem(STORAGE_KEY, JSON.stringify(sanitized));
+    return true;
+  } catch (_err) {
+    return false;
+  }
+}
+
+function loadProgress() {
+  try {
+    const store = getSafeStorage();
+    if (store) {
+      const raw = store.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        memoryFallback = sanitizeSaveData(parsed);
+        return sanitizeSaveData(memoryFallback);
+      }
+    }
+  } catch (_err) {
+    return sanitizeSaveData(memoryFallback);
+  }
+  return sanitizeSaveData(memoryFallback);
+}
+
+function saveProgress(partial = {}) {
+  const current = loadProgress();
+  const mergedScores = { ...current.highScores };
+  const incomingScores = partial.highScores || partial.bestScores;
+  if (incomingScores && typeof incomingScores === 'object' && !Array.isArray(incomingScores)) {
+    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
+      if (Object.prototype.hasOwnProperty.call(incomingScores, lvl)) {
+        mergedScores[lvl] = incomingScores[lvl];
+      }
+    }
+  }
+
+  const mergedStars = { ...current.bestStars };
+  if (partial.bestStars && typeof partial.bestStars === 'object' && !Array.isArray(partial.bestStars)) {
+    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
+      if (Object.prototype.hasOwnProperty.call(partial.bestStars, lvl)) {
+        mergedStars[lvl] = partial.bestStars[lvl];
+      }
+    }
+  }
+
+  const next = sanitizeSaveData({
+    ...current,
+    ...partial,
+    highScores: mergedScores,
+    bestStars: mergedStars,
+  });
+  writeStorage(next);
+  return next;
+}
+
+function saveChefProfile(chefName, levelForTitle = null) {
+  const current = loadProgress();
+  const cleanName = sanitizeChefName(chefName);
+  const titleLevel = levelForTitle !== null ? clampLevel(levelForTitle) : current.unlockedLevel;
+  return saveProgress({
+    chefName: cleanName,
+    chefTitle: formatChefDesignation(cleanName, titleLevel, current.masterChefEarned),
+  });
+}
+
+function unlockLevel(levelNumber) {
+  const current = loadProgress();
+  const target = clampLevel(levelNumber);
+  if (target > current.unlockedLevel) {
+    return saveProgress({
+      unlockedLevel: target,
+      chefTitle: formatChefDesignation(current.chefName, target, current.masterChefEarned),
+    });
+  }
+  return current;
+}
+
+function markMasterChefEarned() {
+  const current = loadProgress();
+  return saveProgress({
+    unlockedLevel: MAX_LEVEL,
+    masterChefEarned: true,
+    chefTitle: formatChefDesignation(current.chefName, MAX_LEVEL, true),
+  });
+}
+
+function recordLevelHighScore(levelNumber, score) {
+  const lvl = clampLevel(levelNumber);
+  const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
+  const current = loadProgress();
+  const prevBest = current.highScores[lvl] || 0;
+  if (cleanScore > prevBest) {
+    return saveProgress({
+      highScores: {
+        ...current.highScores,
+        [lvl]: cleanScore,
+      },
+    });
+  }
+  return current;
+}
+
+function getBestScore(levelNumber) {
+  const lvl = clampLevel(levelNumber);
+  const current = loadProgress();
+  return current.highScores[lvl] || 0;
+}
+
+function recordLevelStars(levelNumber, stars) {
+  const lvl = clampLevel(levelNumber);
+  const cleanStars = Math.max(1, Math.min(3, Math.floor(Number(stars) || 1)));
+  const current = loadProgress();
+  const prevBest = current.bestStars[lvl] || 0;
+  if (cleanStars > prevBest) {
+    return saveProgress({
+      bestStars: {
+        ...current.bestStars,
+        [lvl]: cleanStars,
+      },
+    });
+  }
+  return current;
+}
+
+function getBestStars(levelNumber) {
+  const lvl = clampLevel(levelNumber);
+  const current = loadProgress();
+  return current.bestStars[lvl] || 0;
+}
+
+const recordBestScore = recordLevelHighScore;
+
+function setMutedPreference(muted) {
+  return saveProgress({ muted: Boolean(muted) });
+}
+
+function resetProgress() {
+  const fresh = cloneDefaults();
+  writeStorage(fresh);
+  return fresh;
+}
+
+    return { STORAGE_KEY, MIN_LEVEL, MAX_LEVEL, SOUS_CHEF_LEVEL_THRESHOLD, MASTER_CHEF_TITLE, DEFAULT_SAVE_DATA, recordBestScore, clampLevel, sanitizeChefName, formatChefDesignation, isStorageAvailable, loadProgress, saveProgress, saveChefProfile, unlockLevel, markMasterChefEarned, recordLevelHighScore, getBestScore, recordLevelStars, getBestStars, setMutedPreference, resetProgress };
+  })();
+
+  const __mod_level = (() => {
+/**
+ * QuickChef(G0115) — 12-Level Mountain Lodge South Indian Campaign Configuration
+ * Each level defines customer targets, timers, South Indian recipe pools, and hazard patterns.
+ */
+
+const TOTAL_LEVELS = 12;
+
+const LEVELS = Object.freeze([
+  {
+    level: 1,
+    name: 'Misty Morning Kaapi Bar',
+    isTutorial: true,
+    customerCount: 2,
+    maxConcurrentCustomers: 2,
+    timerSeconds: 120,
+    customerPatienceSeconds: 75,
+    recipePool: ['filter_kaapi', 'coconut_dosa'],
+    hazardPatterns: [],
+    targetScore: 350,
+    headChefIntro: 'Tutorial Shift! Follow my glowing highlights: pick two ingredients, combine at the Prep Counter, and serve both guests on banana leaves!',
+  },
+  {
+    level: 2,
+    name: 'Misty Pass & Hot-Stone Rush',
+    customerCount: 5,
+    maxConcurrentCustomers: 2,
+    timerSeconds: 105,
+    customerPatienceSeconds: 42,
+    recipePool: ['coconut_dosa', 'idli_sambar', 'filter_kaapi'],
+    hazardPatterns: [
+      {
+        type: 'GUST_DRAFT',
+        shape: 'CORRIDOR',
+        label: 'Alpine Mist Gust',
+        interval: 8.2,
+        telegraph: 1.7,
+        active: 2.4,
+        cooldown: 1.2,
+        initialDelay: 2.0,
+        pushForce: 175,
+        count: 1,
+        sequence: [
+          { cx: 640, cy: 310, width: 520, height: 82, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Upper Aisle' },
+          { cx: 640, cy: 506, width: 520, height: 82, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Lower Aisle' },
+          { cx: 640, cy: 310, width: 520, height: 82, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Upper Aisle' },
+          { cx: 640, cy: 506, width: 520, height: 82, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Lower Aisle' },
+        ],
+      },
+      {
+        type: 'HOT_PAN_FLARE',
+        shape: 'TILE',
+        label: 'Hot-Stone Tile',
+        interval: 8.2,
+        telegraph: 1.8,
+        active: 2.3,
+        cooldown: 1.2,
+        initialDelay: 6.1,
+        slowMultiplier: 0.48,
+        slowDuration: 1.3,
+        pushForce: 90,
+        count: 1,
+        sequence: [
+          { cx: 297, cy: 310, width: 88, height: 88, laneName: 'West Upper Tile' },
+          { cx: 983, cy: 506, width: 88, height: 88, laneName: 'East Lower Tile' },
+          { cx: 297, cy: 506, width: 88, height: 88, laneName: 'West Lower Tile' },
+          { cx: 983, cy: 310, width: 88, height: 88, laneName: 'East Upper Tile' },
+        ],
+      },
+    ],
+    targetScore: 700,
+    headChefIntro: 'Read the rhythm, Chef! Alpine Mist Gusts sweep alternating aisles while timed Hot-Stone Tiles heat the crossroads — adapt your lane while plating Coconut Dosa & Idli Sambar!',
+  },
+  {
+    level: 3,
+    name: 'Pine Ridge Tiffin Hour',
+    customerCount: 4,
+    maxConcurrentCustomers: 2,
+    timerSeconds: 98,
+    customerPatienceSeconds: 38,
+    recipePool: ['masala_dosa', 'idli_sambar', 'ghee_rava_upma'],
+    hazardPatterns: [
+      {
+        type: 'STEAM_VENT',
+        label: 'Pine Steam Vent',
+        interval: 8.0,
+        telegraph: 1.65,
+        active: 2.4,
+        cooldown: 1.2,
+        initialDelay: 1.6,
+        slowMultiplier: 0.45,
+        count: 1,
+        sequence: [
+          { cx: 470, cy: 310, radius: 44, laneName: 'Upper West Lane' },
+          { cx: 810, cy: 506, radius: 44, laneName: 'Lower East Lane' },
+          { cx: 810, cy: 310, radius: 44, laneName: 'Upper East Lane' },
+          { cx: 470, cy: 506, radius: 44, laneName: 'Lower West Lane' },
+        ],
+      },
+      {
+        type: 'HOT_PAN_FLARE',
+        shape: 'TILE',
+        label: 'Ridge Hot-Stone Tile',
+        interval: 8.0,
+        telegraph: 1.65,
+        active: 2.3,
+        cooldown: 1.2,
+        initialDelay: 5.6,
+        slowMultiplier: 0.48,
+        pushForce: 95,
+        count: 1,
+        sequence: [
+          { cx: 297, cy: 395, width: 88, height: 88, laneName: 'West Crossroad Tile' },
+          { cx: 983, cy: 395, width: 88, height: 88, laneName: 'East Crossroad Tile' },
+          { cx: 297, cy: 310, width: 88, height: 88, laneName: 'West Upper Tile' },
+          { cx: 983, cy: 506, width: 88, height: 88, laneName: 'East Lower Tile' },
+        ],
+      },
+    ],
+    targetScore: 800,
+    headChefIntro: 'First 3-ingredient specialty arrives: Crispy Masala Dosa! Combine Batter, Potato Masala, and Chutney while alternating lanes past Pine Steam & Hot-Stone Zones!',
+  },
+  {
+    level: 4,
+    name: 'Masala Dosa Hearth',
+    customerCount: 5,
+    maxConcurrentCustomers: 3,
+    timerSeconds: 94,
+    customerPatienceSeconds: 36,
+    recipePool: ['masala_dosa', 'coconut_dosa', 'filter_kaapi'],
+    hazardPatterns: [
+      {
+        type: 'HOT_PAN_FLARE',
+        shape: 'TILE',
+        label: 'Hearth Stone Tile',
+        interval: 7.6,
+        telegraph: 1.55,
+        active: 2.3,
+        cooldown: 1.15,
+        initialDelay: 1.5,
+        slowMultiplier: 0.46,
+        pushForce: 105,
+        count: 1,
+        sequence: [
+          { cx: 470, cy: 310, width: 88, height: 88, laneName: 'North-West Tile' },
+          { cx: 810, cy: 506, width: 88, height: 88, laneName: 'South-East Tile' },
+          { cx: 810, cy: 310, width: 88, height: 88, laneName: 'North-East Tile' },
+          { cx: 470, cy: 506, width: 88, height: 88, laneName: 'South-West Tile' },
+        ],
+      },
+      {
+        type: 'SLIPPERY_FROST',
+        label: 'Wing Frost Chill',
+        interval: 7.6,
+        telegraph: 1.55,
+        active: 2.6,
+        cooldown: 1.2,
+        initialDelay: 5.3,
+        slowMultiplier: 0.5,
+        count: 1,
+        sequence: [
+          { stationId: 'stove_1', cx: 432, cy: 420, laneName: 'West Tawa Wing' },
+          { stationId: 'stove_2', cx: 848, cy: 420, laneName: 'East Hearth Wing' },
+          { stationId: 'bin_masala', cx: 165, cy: 345, laneName: 'West Pantry Wing' },
+          { stationId: 'bin_chutney', cx: 1115, cy: 345, laneName: 'East Pantry Wing' },
+        ],
+      },
+    ],
+    targetScore: 1050,
+    headChefIntro: 'Five hungry skiers at three bays! Sidestep alternating Hearth Tiles and wing-chilling Frost zones while plating Masala Dosas!',
+  },
+  {
+    level: 5,
+    name: 'Gondola Tiffin Rush',
+    customerCount: 6,
+    maxConcurrentCustomers: 3,
+    timerSeconds: 90,
+    customerPatienceSeconds: 34,
+    recipePool: ['masala_dosa', 'rava_masala_dosa', 'idli_sambar'],
+    hazardPatterns: [
+      {
+        type: 'GUST_DRAFT',
+        shape: 'CORRIDOR',
+        label: 'Gondola Crosswind',
+        interval: 7.2,
+        telegraph: 1.5,
+        active: 2.4,
+        cooldown: 1.1,
+        initialDelay: 1.4,
+        pushForce: 195,
+        count: 1,
+        sequence: [
+          { cx: 640, cy: 310, width: 520, height: 82, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Upper Aisle' },
+          { cx: 983, cy: 405, width: 88, height: 215, pushX: 0, pushY: -1, dirLabel: 'NORTH', laneName: 'East Pass' },
+          { cx: 640, cy: 506, width: 520, height: 82, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Lower Aisle' },
+          { cx: 297, cy: 405, width: 88, height: 215, pushX: 0, pushY: 1, dirLabel: 'SOUTH', laneName: 'West Pass' },
+        ],
+      },
+      {
+        type: 'STEAM_VENT',
+        label: 'Alpine Steam Plume',
+        interval: 7.2,
+        telegraph: 1.5,
+        active: 2.4,
+        cooldown: 1.1,
+        initialDelay: 5.0,
+        slowMultiplier: 0.42,
+        count: 1,
+        sequence: [
+          { cx: 810, cy: 506, radius: 44, laneName: 'Lower East Pocket' },
+          { cx: 297, cy: 310, radius: 44, laneName: 'Upper West Pocket' },
+          { cx: 470, cy: 310, radius: 44, laneName: 'Upper Center Pocket' },
+          { cx: 983, cy: 506, radius: 44, laneName: 'Lower East Corner' },
+        ],
+      },
+    ],
+    targetScore: 1300,
+    headChefIntro: 'Tighter clock & crisp Rava Masala Dosa orders! Read rotating Crosswind lanes alternating against Alpine Steam Plumes!',
+  },
+  {
+    level: 6,
+    name: 'Snowstorm Ghee Roast',
+    customerCount: 7,
+    maxConcurrentCustomers: 3,
+    timerSeconds: 86,
+    customerPatienceSeconds: 32,
+    recipePool: ['ghee_roast_thali', 'rava_masala_dosa', 'masala_dosa'],
+    hazardPatterns: [
+      {
+        type: 'GUST_DRAFT',
+        shape: 'CORRIDOR',
+        label: 'Blizzard Gale',
+        interval: 6.8,
+        telegraph: 1.4,
+        active: 2.4,
+        cooldown: 1.0,
+        initialDelay: 1.2,
+        pushForce: 205,
+        count: 1,
+        sequence: [
+          { cx: 640, cy: 310, width: 520, height: 82, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Upper Aisle' },
+          { cx: 640, cy: 506, width: 520, height: 82, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Lower Aisle' },
+          { cx: 297, cy: 405, width: 88, height: 215, pushX: 0, pushY: 1, dirLabel: 'SOUTH', laneName: 'West Pass' },
+          { cx: 983, cy: 405, width: 88, height: 215, pushX: 0, pushY: -1, dirLabel: 'NORTH', laneName: 'East Pass' },
+        ],
+      },
+      {
+        type: 'SLIPPERY_FROST',
+        label: 'Glacier Frost Zone',
+        interval: 6.8,
+        telegraph: 1.4,
+        active: 2.5,
+        cooldown: 1.0,
+        initialDelay: 4.6,
+        slowMultiplier: 0.44,
+        count: 1,
+        sequence: [
+          { stationId: 'bin_ghee', cx: 1115, cy: 267, laneName: 'East Ghee Vessel' },
+          { stationId: 'bin_sambar', cx: 165, cy: 423, laneName: 'West Sambar Vessel' },
+          { stationId: 'stove_2', cx: 848, cy: 420, laneName: 'East Hearth Zone' },
+          { stationId: 'stove_1', cx: 432, cy: 420, laneName: 'West Tawa Zone' },
+        ],
+      },
+    ],
+    targetScore: 1550,
+    headChefIntro: 'Seven 3-ingredient orders under blizzard pressure! Route around alternating Blizzard Gales and Glacier Frost zones for Ghee Roast Sambar!',
+  },
+  {
+    level: 7,
+    name: 'Sous Chef Sweet Kesari',
+    customerCount: 8,
+    maxConcurrentCustomers: 3,
+    timerSeconds: 84,
+    customerPatienceSeconds: 30,
+    recipePool: ['rava_kesari', 'masala_dosa', 'filter_kaapi'],
+    hazardPatterns: [
+      {
+        type: 'GUST_DRAFT',
+        shape: 'CORRIDOR',
+        label: 'Moving Mist Wave',
+        interval: 6.4,
+        telegraph: 1.35,
+        active: 2.3,
+        cooldown: 0.9,
+        initialDelay: 1.2,
+        pushForce: 205,
+        count: 1,
+        sequence: [
+          { startCx: 380, endCx: 900, cy: 310, width: 170, height: 80, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Upper Aisle Sweep' },
+          { startCx: 900, endCx: 380, cy: 506, width: 170, height: 80, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Lower Aisle Sweep' },
+        ],
+      },
+      {
+        type: 'HOT_PAN_FLARE',
+        shape: 'TILE',
+        label: 'Kesari Hearth Tile',
+        interval: 6.4,
+        telegraph: 1.35,
+        active: 2.2,
+        cooldown: 0.9,
+        initialDelay: 4.4,
+        slowMultiplier: 0.44,
+        pushForce: 110,
+        count: 1,
+        sequence: [
+          { cx: 297, cy: 395, width: 88, height: 88, laneName: 'West Crossroad Tile' },
+          { cx: 983, cy: 395, width: 88, height: 88, laneName: 'East Crossroad Tile' },
+          { cx: 470, cy: 506, width: 88, height: 88, laneName: 'Lower West Tile' },
+          { cx: 810, cy: 310, width: 88, height: 88, laneName: 'Upper East Tile' },
+        ],
+      },
+    ],
+    targetScore: 1750,
+    headChefIntro: 'Sous Chef rush begins! Plate Saffron Rava Kesari while dodging Moving Mist Waves sweeping across alternating kitchen aisles!',
+  },
+  {
+    level: 8,
+    name: 'Alpine Udupi Express',
+    customerCount: 9,
+    maxConcurrentCustomers: 4,
+    timerSeconds: 82,
+    customerPatienceSeconds: 29,
+    recipePool: ['masala_dosa', 'ghee_roast_thali', 'rava_kesari'],
+    hazardPatterns: [
+      {
+        type: 'GUST_DRAFT',
+        shape: 'CORRIDOR',
+        label: 'Udupi Gale Corridor',
+        interval: 6.0,
+        telegraph: 1.3,
+        active: 2.3,
+        cooldown: 0.85,
+        initialDelay: 1.1,
+        pushForce: 215,
+        count: 1,
+        sequence: [
+          { startCx: 380, endCx: 900, cy: 310, width: 170, height: 80, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Upper Sweep East' },
+          { cx: 983, startCy: 495, endCy: 310, width: 88, height: 100, pushX: 0, pushY: -1, dirLabel: 'NORTH', laneName: 'East Pass North' },
+          { startCx: 900, endCx: 380, cy: 506, width: 170, height: 80, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Lower Sweep West' },
+          { cx: 297, startCy: 310, endCy: 495, width: 88, height: 100, pushX: 0, pushY: 1, dirLabel: 'SOUTH', laneName: 'West Pass South' },
+        ],
+      },
+      {
+        type: 'STEAM_VENT',
+        label: 'Rush Steam Plume',
+        interval: 6.0,
+        telegraph: 1.3,
+        active: 2.2,
+        cooldown: 0.85,
+        initialDelay: 4.1,
+        slowMultiplier: 0.42,
+        count: 1,
+        sequence: [
+          { cx: 470, cy: 310, radius: 44, laneName: 'Upper West Lane' },
+          { cx: 810, cy: 506, radius: 44, laneName: 'Lower East Lane' },
+          { cx: 810, cy: 310, radius: 44, laneName: 'Upper East Lane' },
+          { cx: 470, cy: 506, radius: 44, laneName: 'Lower West Lane' },
+        ],
+      },
+      {
+        type: 'SLIPPERY_FROST',
+        label: 'Pantry Chill',
+        interval: 7.4,
+        telegraph: 1.3,
+        active: 2.2,
+        cooldown: 0.9,
+        initialDelay: 2.7,
+        slowMultiplier: 0.46,
+        count: 1,
+        sequence: [
+          { stationId: 'bin_rava', cx: 1115, cy: 423, laneName: 'East Rava Vessel' },
+          { stationId: 'bin_masala', cx: 165, cy: 345, laneName: 'West Masala Vessel' },
+          { stationId: 'stove_2', cx: 848, cy: 420, laneName: 'East Hearth' },
+          { stationId: 'stove_1', cx: 432, cy: 420, laneName: 'West Tawa' },
+        ],
+      },
+    ],
+    targetScore: 2050,
+    headChefIntro: 'All four bays packed! Track sweeping Udupi Gale Corridors and rapid Rush Steam Plumes while keeping combos hot!',
+  },
+  {
+    level: 9,
+    name: 'Aurora Terrace Darshini',
+    customerCount: 10,
+    maxConcurrentCustomers: 4,
+    timerSeconds: 80,
+    customerPatienceSeconds: 28,
+    recipePool: ['rava_masala_dosa', 'ghee_roast_thali', 'rava_kesari', 'idli_sambar'],
+    hazardPatterns: [
+      {
+        type: 'GUST_DRAFT',
+        shape: 'CORRIDOR',
+        label: 'Aurora Sweep Gust',
+        interval: 5.6,
+        telegraph: 1.25,
+        active: 2.25,
+        cooldown: 0.8,
+        initialDelay: 1.0,
+        pushForce: 222,
+        count: 1,
+        sequence: [
+          { startCx: 900, endCx: 380, cy: 310, width: 175, height: 80, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Upper Sweep West' },
+          { cx: 297, startCy: 495, endCy: 310, width: 88, height: 100, pushX: 0, pushY: -1, dirLabel: 'NORTH', laneName: 'West Pass Up' },
+          { startCx: 380, endCx: 900, cy: 506, width: 175, height: 80, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Lower Sweep East' },
+          { cx: 983, startCy: 310, endCy: 495, width: 88, height: 100, pushX: 0, pushY: 1, dirLabel: 'SOUTH', laneName: 'East Pass Down' },
+        ],
+      },
+      {
+        type: 'HOT_PAN_FLARE',
+        shape: 'TILE',
+        label: 'Aurora Stone Tile',
+        interval: 5.6,
+        telegraph: 1.25,
+        active: 2.1,
+        cooldown: 0.8,
+        initialDelay: 3.8,
+        slowMultiplier: 0.42,
+        pushForce: 115,
+        count: 1,
+        sequence: [
+          { cx: 470, cy: 310, width: 88, height: 88, laneName: 'Upper West Tile' },
+          { cx: 810, cy: 506, width: 88, height: 88, laneName: 'Lower East Tile' },
+          { cx: 810, cy: 310, width: 88, height: 88, laneName: 'Upper East Tile' },
+          { cx: 470, cy: 506, width: 88, height: 88, laneName: 'Lower West Tile' },
+        ],
+      },
+      {
+        type: 'SLIPPERY_FROST',
+        label: 'Terrace Frost',
+        interval: 6.8,
+        telegraph: 1.25,
+        active: 2.2,
+        cooldown: 0.85,
+        initialDelay: 2.3,
+        slowMultiplier: 0.45,
+        count: 1,
+        sequence: [
+          { stationId: 'stove_1', cx: 432, cy: 420, laneName: 'West Tawa Chill' },
+          { stationId: 'bin_ghee', cx: 1115, cy: 267, laneName: 'East Ghee Chill' },
+          { stationId: 'bin_sambar', cx: 165, cy: 423, laneName: 'West Sambar Chill' },
+          { stationId: 'stove_2', cx: 848, cy: 420, laneName: 'East Hearth Chill' },
+        ],
+      },
+    ],
+    targetScore: 2350,
+    headChefIntro: 'Ten alpine orders under Aurora skies! Fast Aurora Sweep Gusts & Stone Tiles demand snappy routing!',
+  },
+  {
+    level: 10,
+    name: 'Summit Chettinad Kitchen',
+    customerCount: 11,
+    maxConcurrentCustomers: 4,
+    timerSeconds: 78,
+    customerPatienceSeconds: 26,
+    recipePool: ['ghee_roast_thali', 'masala_dosa', 'rava_masala_dosa', 'filter_kaapi'],
+    hazardPatterns: [
+      {
+        type: 'GUST_DRAFT',
+        shape: 'CORRIDOR',
+        label: 'Summit Jetstream',
+        interval: 5.2,
+        telegraph: 1.2,
+        active: 2.2,
+        cooldown: 0.75,
+        initialDelay: 0.9,
+        pushForce: 230,
+        count: 2,
+        sequence: [
+          { startCx: 380, endCx: 900, cy: 310, width: 175, height: 80, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Upper Jetstream' },
+          { startCx: 900, endCx: 380, cy: 506, width: 175, height: 80, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Lower Jetstream' },
+          { cx: 983, startCy: 495, endCy: 310, width: 88, height: 100, pushX: 0, pushY: -1, dirLabel: 'NORTH', laneName: 'East Jetstream' },
+          { cx: 297, startCy: 310, endCy: 495, width: 88, height: 100, pushX: 0, pushY: 1, dirLabel: 'SOUTH', laneName: 'West Jetstream' },
+        ],
+      },
+      {
+        type: 'STEAM_VENT',
+        label: 'Summit Steam Burst',
+        interval: 5.2,
+        telegraph: 1.2,
+        active: 2.1,
+        cooldown: 0.75,
+        initialDelay: 3.5,
+        slowMultiplier: 0.4,
+        count: 1,
+        sequence: [
+          { cx: 297, cy: 395, radius: 44, laneName: 'West Crossroads' },
+          { cx: 983, cy: 395, radius: 44, laneName: 'East Crossroads' },
+          { cx: 640, cy: 310, radius: 44, laneName: 'Upper Center' },
+          { cx: 470, cy: 506, radius: 44, laneName: 'Lower West' },
+        ],
+      },
+      {
+        type: 'HOT_PAN_FLARE',
+        shape: 'TILE',
+        label: 'Summit Ember Tile',
+        interval: 6.0,
+        telegraph: 1.2,
+        active: 2.0,
+        cooldown: 0.75,
+        initialDelay: 2.1,
+        slowMultiplier: 0.42,
+        pushForce: 120,
+        count: 1,
+        sequence: [
+          { cx: 810, cy: 310, width: 88, height: 88, laneName: 'Upper East Tile' },
+          { cx: 470, cy: 506, width: 88, height: 88, laneName: 'Lower West Tile' },
+          { cx: 470, cy: 310, width: 88, height: 88, laneName: 'Upper West Tile' },
+          { cx: 810, cy: 506, width: 88, height: 88, laneName: 'Lower East Tile' },
+        ],
+      },
+    ],
+    targetScore: 2650,
+    headChefIntro: 'Eleven peak rush-hour guests! Twin Moving Jetstream Corridors & Summit Ember Tiles fire at rapid tempo — plate fast!',
+  },
+  {
+    level: 11,
+    name: 'Glacier Dakshin Gala',
+    customerCount: 12,
+    maxConcurrentCustomers: 4,
+    timerSeconds: 80,
+    customerPatienceSeconds: 25,
+    recipePool: [
+      'masala_dosa',
+      'rava_masala_dosa',
+      'ghee_roast_thali',
+      'rava_kesari',
+      'ghee_rava_upma',
+      'filter_kaapi',
+    ],
+    hazardPatterns: [
+      {
+        type: 'GUST_DRAFT',
+        shape: 'CORRIDOR',
+        label: 'Glacier Twin Gale',
+        interval: 5.0,
+        telegraph: 1.15,
+        active: 2.15,
+        cooldown: 0.7,
+        initialDelay: 0.8,
+        pushForce: 235,
+        count: 2,
+        syncGroup: true,
+        sequence: [
+          { startCx: 380, endCx: 900, cy: 310, width: 175, height: 80, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Upper Twin Sweep' },
+          { startCx: 900, endCx: 380, cy: 506, width: 175, height: 80, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Lower Twin Sweep' },
+          { cx: 983, startCy: 495, endCy: 310, width: 88, height: 100, pushX: 0, pushY: -1, dirLabel: 'NORTH', laneName: 'East Pass Sweep' },
+          { cx: 297, startCy: 310, endCy: 495, width: 88, height: 100, pushX: 0, pushY: 1, dirLabel: 'SOUTH', laneName: 'West Pass Sweep' },
+        ],
+      },
+      {
+        type: 'HOT_PAN_FLARE',
+        shape: 'TILE',
+        label: 'Gala Ember Slabs',
+        interval: 5.0,
+        telegraph: 1.15,
+        active: 2.0,
+        cooldown: 0.7,
+        initialDelay: 2.05,
+        slowMultiplier: 0.4,
+        pushForce: 125,
+        count: 2,
+        syncGroup: true,
+        sequence: [
+          { cx: 297, cy: 395, width: 88, height: 88, laneName: 'West Crossroad Tile' },
+          { cx: 983, cy: 395, width: 88, height: 88, laneName: 'East Crossroad Tile' },
+          { cx: 470, cy: 310, width: 88, height: 88, laneName: 'Upper West Tile' },
+          { cx: 810, cy: 506, width: 88, height: 88, laneName: 'Lower East Tile' },
+        ],
+      },
+      {
+        type: 'SLIPPERY_FROST',
+        label: 'Summit Deep Freeze',
+        interval: 5.0,
+        telegraph: 1.15,
+        active: 2.2,
+        cooldown: 0.7,
+        initialDelay: 3.3,
+        slowMultiplier: 0.44,
+        count: 1,
+        sequence: [
+          { stationId: 'bin_sambar', cx: 165, cy: 423, laneName: 'West Sambar Chill' },
+          { stationId: 'bin_ghee', cx: 1115, cy: 267, laneName: 'East Ghee Chill' },
+          { stationId: 'stove_1', cx: 432, cy: 420, laneName: 'West Tawa Chill' },
+          { stationId: 'stove_2', cx: 848, cy: 420, laneName: 'East Hearth Chill' },
+        ],
+      },
+    ],
+    targetScore: 3050,
+    headChefIntro: 'Summit eve Gala — 12 orders with full gourmet variety! Twin Glacier Gales & synchronized Ember Slabs test your footwork!',
+  },
+  {
+    level: 12,
+    name: 'Grand Banana-Leaf Sadya',
+    customerCount: 14,
+    maxConcurrentCustomers: 4,
+    timerSeconds: 86,
+    customerPatienceSeconds: 24,
+    rewardTitle: 'Master Mountain Chef',
+    recipePool: [
+      'masala_dosa',
+      'rava_masala_dosa',
+      'ghee_roast_thali',
+      'rava_kesari',
+      'idli_sambar',
+      'ghee_rava_upma',
+      'coconut_dosa',
+      'filter_kaapi',
+    ],
+    hazardPatterns: [
+      {
+        type: 'GUST_DRAFT',
+        shape: 'CORRIDOR',
+        label: 'Summit Apex Jets',
+        interval: 4.6,
+        telegraph: 1.1,
+        active: 2.1,
+        cooldown: 0.65,
+        initialDelay: 0.7,
+        pushForce: 245,
+        count: 2,
+        syncGroup: true,
+        sequence: [
+          { startCx: 380, endCx: 900, cy: 310, width: 175, height: 80, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Upper Apex Jet' },
+          { startCx: 900, endCx: 380, cy: 506, width: 175, height: 80, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Lower Apex Jet' },
+          { cx: 983, startCy: 495, endCy: 310, width: 88, height: 100, pushX: 0, pushY: -1, dirLabel: 'NORTH', laneName: 'East Apex Jet' },
+          { cx: 297, startCy: 310, endCy: 495, width: 88, height: 100, pushX: 0, pushY: 1, dirLabel: 'SOUTH', laneName: 'West Apex Jet' },
+        ],
+      },
+      {
+        type: 'HOT_PAN_FLARE',
+        shape: 'TILE',
+        label: 'Volcanic Hearth Slabs',
+        interval: 4.6,
+        telegraph: 1.1,
+        active: 1.95,
+        cooldown: 0.65,
+        initialDelay: 1.85,
+        slowMultiplier: 0.4,
+        pushForce: 130,
+        count: 2,
+        syncGroup: true,
+        sequence: [
+          { cx: 297, cy: 395, width: 88, height: 88, laneName: 'West Slab' },
+          { cx: 983, cy: 395, width: 88, height: 88, laneName: 'East Slab' },
+          { cx: 297, cy: 310, width: 88, height: 88, laneName: 'North-West Slab' },
+          { cx: 983, cy: 506, width: 88, height: 88, laneName: 'South-East Slab' },
+        ],
+      },
+      {
+        type: 'STEAM_VENT',
+        label: 'Sadya Steam Choir',
+        interval: 4.6,
+        telegraph: 1.1,
+        active: 2.0,
+        cooldown: 0.65,
+        initialDelay: 3.0,
+        slowMultiplier: 0.38,
+        count: 2,
+        syncGroup: true,
+        sequence: [
+          { cx: 470, cy: 310, radius: 44, laneName: 'Upper West Steam' },
+          { cx: 810, cy: 506, radius: 44, laneName: 'Lower East Steam' },
+          { cx: 810, cy: 310, radius: 44, laneName: 'Upper East Steam' },
+          { cx: 470, cy: 506, radius: 44, laneName: 'Lower West Steam' },
+        ],
+      },
+      {
+        type: 'SLIPPERY_FROST',
+        label: 'Crown Frost Shift',
+        interval: 5.8,
+        telegraph: 1.15,
+        active: 2.2,
+        cooldown: 0.7,
+        initialDelay: 2.4,
+        slowMultiplier: 0.42,
+        count: 1,
+        sequence: [
+          { stationId: 'bin_ghee', cx: 1115, cy: 267, laneName: 'East Ghee Crown' },
+          { stationId: 'bin_masala', cx: 165, cy: 345, laneName: 'West Masala Crown' },
+          { stationId: 'bin_chutney', cx: 1115, cy: 345, laneName: 'East Chutney Crown' },
+          { stationId: 'bin_sambar', cx: 165, cy: 423, laneName: 'West Sambar Crown' },
+        ],
+      },
+    ],
+    targetScore: 3600,
+    headChefIntro: 'Grand Summit Finale! Serve all 8 dishes to 14 guests across synchronized Summit Hazards to claim the Master Mountain Chef title!',
+  },
+]);
+
+function isValidLevel(levelNumber) {
+  const num = Number(levelNumber);
+  return Number.isInteger(num) && num >= 1 && num <= TOTAL_LEVELS;
+}
+
+function getLevelConfig(levelNumber) {
+  const num = Number.parseInt(levelNumber, 10);
+  if (!Number.isFinite(num)) return LEVELS[0];
+  const clamped = Math.max(1, Math.min(TOTAL_LEVELS, num));
+  return LEVELS[clamped - 1];
+}
+
+    return { TOTAL_LEVELS, LEVELS, isValidLevel, getLevelConfig };
+  })();
+
+  const __mod_recipes = (() => {
+/**
+ * QuickChef(G0115) — South Indian Ingredient Catalog & 2-/3-Ingredient Recipe Engine
+ * Handles order-independent South Indian ingredient combinations and banana-leaf dish matching.
+ */
+
+const INGREDIENTS = Object.freeze({
+  batter: {
+    id: 'batter',
+    name: 'Dosa & Idli Batter',
+    shortLabel: 'Batter',
+    color: '#f4edd8',
+    accent: '#d6c59c',
+    vesselType: 'copper',
+    category: 'staple',
+  },
+  ghee: {
+    id: 'ghee',
+    name: 'Golden Desi Ghee',
+    shortLabel: 'Ghee',
+    color: '#f2b830',
+    accent: '#ffe588',
+    vesselType: 'copper',
+    category: 'fat',
+  },
+  masala: {
+    id: 'masala',
+    name: 'Spiced Potato Masala',
+    shortLabel: 'Masala',
+    color: '#e59a24',
+    accent: '#ffd166',
+    vesselType: 'stone',
+    category: 'filling',
+  },
+  chutney: {
+    id: 'chutney',
+    name: 'Coconut Chutney',
+    shortLabel: 'Chutney',
+    color: '#e6f0dc',
+    accent: '#6db05e',
+    vesselType: 'stone',
+    category: 'condiment',
+  },
+  sambar: {
+    id: 'sambar',
+    name: 'Tamarind Sambar',
+    shortLabel: 'Sambar',
+    color: '#c95622',
+    accent: '#f29552',
+    vesselType: 'copper',
+    category: 'curry',
+  },
+  rava: {
+    id: 'rava',
+    name: 'Roasted Sooji Rava',
+    shortLabel: 'Rava',
+    color: '#e8cd9a',
+    accent: '#faf0d6',
+    vesselType: 'stone',
+    category: 'grain',
+  },
+  coffee: {
+    id: 'coffee',
+    name: 'Filter Decoction',
+    shortLabel: 'Coffee',
+    color: '#4e2918',
+    accent: '#9f6340',
+    vesselType: 'copper',
+    category: 'beverage',
+  },
+  milk: {
+    id: 'milk',
+    name: 'Frothed Farm Milk',
+    shortLabel: 'Milk',
+    color: '#faf6ec',
+    accent: '#c9dceb',
+    vesselType: 'copper',
+    category: 'beverage',
+  },
+});
+
+const RECIPES = Object.freeze([
+  // 2-Ingredient South Indian Classics
+  {
+    id: 'filter_kaapi',
+    name: 'Madras Filter Kaapi',
+    ingredients: ['coffee', 'milk'],
+    tier: 2,
+    prepTime: 2.0,
+    baseScore: 120,
+    color: '#6b3a22',
+    badgeColor: '#e9c18f',
+    dishStyle: 'kaapi',
+  },
+  {
+    id: 'coconut_dosa',
+    name: 'Crisp Dosa & Chutney',
+    ingredients: ['batter', 'chutney'],
+    tier: 2,
+    prepTime: 2.4,
+    baseScore: 135,
+    color: '#d99b38',
+    badgeColor: '#eef5e2',
+    dishStyle: 'dosa',
+  },
+  {
+    id: 'idli_sambar',
+    name: 'Hot Idli Sambar',
+    ingredients: ['batter', 'sambar'],
+    tier: 2,
+    prepTime: 2.6,
+    baseScore: 140,
+    color: '#c95622',
+    badgeColor: '#f6ebd2',
+    dishStyle: 'idli',
+  },
+  {
+    id: 'ghee_rava_upma',
+    name: 'Ghee Rava Upma',
+    ingredients: ['rava', 'ghee'],
+    tier: 2,
+    prepTime: 2.6,
+    baseScore: 145,
+    color: '#e3b450',
+    badgeColor: '#fff1b8',
+    dishStyle: 'upma',
+  },
+
+  // 3-Ingredient South Indian Specialties
+  {
+    id: 'masala_dosa',
+    name: 'Crispy Masala Dosa',
+    ingredients: ['batter', 'masala', 'chutney'],
+    tier: 3,
+    prepTime: 3.1,
+    baseScore: 195,
+    color: '#d98f28',
+    badgeColor: '#ffd878',
+    dishStyle: 'masala_dosa',
+  },
+  {
+    id: 'rava_masala_dosa',
+    name: 'Rava Masala Dosa',
+    ingredients: ['rava', 'masala', 'chutney'],
+    tier: 3,
+    prepTime: 3.2,
+    baseScore: 205,
+    color: '#cf872c',
+    badgeColor: '#ffe099',
+    dishStyle: 'masala_dosa',
+  },
+  {
+    id: 'ghee_roast_thali',
+    name: 'Ghee Roast Sambar',
+    ingredients: ['batter', 'ghee', 'sambar'],
+    tier: 3,
+    prepTime: 3.3,
+    baseScore: 215,
+    color: '#c96224',
+    badgeColor: '#ffd480',
+    dishStyle: 'thali',
+  },
+  {
+    id: 'rava_kesari',
+    name: 'Saffron Rava Kesari',
+    ingredients: ['rava', 'ghee', 'milk'],
+    tier: 3,
+    prepTime: 3.4,
+    baseScore: 225,
+    color: '#ee8f29',
+    badgeColor: '#ffe794',
+    dishStyle: 'kesari',
+  },
+]);
+
+const RECIPE_MAP = new Map(RECIPES.map((recipe) => [recipe.id, recipe]));
+
+function normalizeIngredients(ingredientList = []) {
+  return [...ingredientList]
+    .filter((id) => typeof id === 'string' && Boolean(INGREDIENTS[id]))
+    .sort()
+    .join('+');
+}
+
+const SIGNATURE_MAP = new Map(
+  RECIPES.map((recipe) => [normalizeIngredients(recipe.ingredients), recipe])
+);
+
+function getIngredientById(ingredientId) {
+  return INGREDIENTS[ingredientId] || null;
+}
+
+function getRecipeById(recipeId) {
+  return RECIPE_MAP.get(recipeId) || null;
+}
+
+function getRecipesForPool(recipePool = []) {
+  if (!Array.isArray(recipePool) || recipePool.length === 0) {
+    return [...RECIPES];
+  }
+  return recipePool
+    .map((id) => getRecipeById(id))
+    .filter(Boolean);
+}
+
+/**
+ * Returns the exact matching recipe for a given list of ingredients,
+ * optionally constrained to an active level's recipePool.
+ */
+function findMatchingRecipe(ingredientList = [], allowedRecipeIds = null) {
+  if (!Array.isArray(ingredientList) || ingredientList.length < 2) return null;
+  const key = normalizeIngredients(ingredientList);
+  const match = SIGNATURE_MAP.get(key) || null;
+  if (!match) return null;
+  if (Array.isArray(allowedRecipeIds) && !allowedRecipeIds.includes(match.id)) {
+    return null;
+  }
+  return match;
+}
+
+/**
+ * Returns all recipes in the active pool that can still be formed by adding
+ * more ingredients to `currentIngredients`.
+ */
+function getPotentialRecipes(currentIngredients = [], allowedRecipeIds = null) {
+  const clean = Array.isArray(currentIngredients) ? currentIngredients : [];
+  const candidatePool = getRecipesForPool(allowedRecipeIds);
+  return candidatePool.filter((recipe) =>
+    clean.every((ing) => recipe.ingredients.includes(ing))
+  );
+}
+
+/**
+ * Evaluates placing `nextIngredientId` onto a Prep/Cooking station containing
+ * `currentIngredients`. Returns structured feedback for valid additions,
+ * auto-completable 2-/3-ingredient matches, or gentle invalid-combination reasons.
+ */
+function evaluateIngredientPlacement(
+  currentIngredients = [],
+  nextIngredientId,
+  allowedRecipeIds = null
+) {
+  const ing = getIngredientById(nextIngredientId);
+  if (!ing) {
+    return {
+      ok: false,
+      reason: 'UNKNOWN_INGREDIENT',
+      message: 'Unknown ingredient!',
+    };
+  }
+
+  const current = Array.isArray(currentIngredients) ? currentIngredients : [];
+  if (current.length >= 3) {
+    return {
+      ok: false,
+      reason: 'FULL',
+      message: 'Prep station is full — plate or clear first!',
+    };
+  }
+
+  if (current.includes(nextIngredientId)) {
+    return {
+      ok: false,
+      reason: 'DUPLICATE_INGREDIENT',
+      message: `${ing.shortLabel} is already in this mix!`,
+    };
+  }
+
+  const candidate = [...current, nextIngredientId];
+  const potentialRecipes = getPotentialRecipes(candidate, allowedRecipeIds);
+  if (potentialRecipes.length === 0) {
+    const validNext = new Set();
+    for (const r of getPotentialRecipes(current, allowedRecipeIds)) {
+      for (const rIng of r.ingredients) {
+        if (!current.includes(rIng)) {
+          const opt = getIngredientById(rIng);
+          if (opt) validNext.add(opt.shortLabel);
+        }
+      }
+    }
+    const hintList = [...validNext].slice(0, 2);
+    const hintSuffix = hintList.length > 0 ? ` Try ${hintList.join(' or ')}!` : '';
+    return {
+      ok: false,
+      reason: 'INVALID_COMBO',
+      message: `${ing.shortLabel} doesn't pair here.${hintSuffix}`,
+    };
+  }
+
+  const matchedRecipe = findMatchingRecipe(candidate, allowedRecipeIds);
+  const hasLongerExtension = potentialRecipes.some(
+    (r) => r.ingredients.length > candidate.length
+  );
+
+  return {
+    ok: true,
+    nextIngredients: candidate,
+    matchedRecipe,
+    hasLongerExtension,
+    canAutoComplete: Boolean(matchedRecipe && !hasLongerExtension),
+    potentialRecipes,
+  };
+}
+
+/**
+ * Combines 2-3 ingredients manually or automatically into a finished South Indian dish.
+ */
+function combineAndPlateIngredients(currentIngredients = [], allowedRecipeIds = null) {
+  const current = Array.isArray(currentIngredients) ? currentIngredients : [];
+  if (current.length < 2) {
+    return {
+      ok: false,
+      reason: 'TOO_FEW',
+      message: 'Add at least 2 matching ingredients to plate!',
+    };
+  }
+  const matched = findMatchingRecipe(current, allowedRecipeIds);
+  if (!matched) {
+    return {
+      ok: false,
+      reason: 'NO_MATCH',
+      message: 'Those ingredients do not form a dish yet!',
+    };
+  }
+  return {
+    ok: true,
+    recipe: matched,
+    dishName: matched.name,
+  };
+}
+
+/**
+ * Validates whether adding `nextIngredientId` to `currentIngredients`
+ * still leads toward at least one valid (and optionally unlocked) recipe.
+ */
+function canAddIngredient(currentIngredients = [], nextIngredientId, allowedRecipeIds = null) {
+  return evaluateIngredientPlacement(currentIngredients, nextIngredientId, allowedRecipeIds).ok;
+}
+
+/**
+ * Checks whether a plated dish satisfies a customer's requested recipe ID.
+ */
+function isOrderMatch(platedRecipeId, customerOrderRecipeId) {
+  if (!platedRecipeId || !customerOrderRecipeId) return false;
+  return platedRecipeId === customerOrderRecipeId;
+}
+
+    return { INGREDIENTS, RECIPES, normalizeIngredients, getIngredientById, getRecipeById, getRecipesForPool, findMatchingRecipe, getPotentialRecipes, evaluateIngredientPlacement, combineAndPlateIngredients, canAddIngredient, isOrderMatch };
+  })();
+
+  const __mod_audio = (() => {
+/**
+ * QuickChef(G0115) — Procedural Web Audio API Sound Synthesizer
+ * Synthesizes subtle, pleasant kitchen chimes and cues with zero external audio assets:
+ *  - Ingredient pickup plinks
+ *  - Recipe combination shimmer chords & stove sizzles
+ *  - Order served service bell + combo harmonics
+ *  - Head Chef pop-in personality blips
+ *  - Filtered hazard warnings & impacts
+ *  - Escalating final 5-second countdown ticks
+ */
+
+function createAudioEngine(initialMuted = false) {
+  let audioCtx = null;
+  let masterGain = null;
+  let muted = Boolean(initialMuted);
+  let lastBlipAtMs = 0;
+  let lastSoundEvent = null;
+
+  function ensureContext() {
+    if (muted) return null;
+    try {
+      if (!audioCtx && typeof window !== 'undefined') {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtor) {
+          audioCtx = new AudioCtor();
+        }
+      }
+      if (audioCtx && !masterGain && typeof audioCtx.createGain === 'function') {
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.72;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx && audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+        const maybePromise = audioCtx.resume();
+        if (maybePromise && typeof maybePromise.catch === 'function') {
+          maybePromise.catch(() => {});
+        }
+      }
+      return audioCtx;
+    } catch (_err) {
+      return null;
+    }
+  }
+
+  function recordEvent(kind, meta = {}) {
+    lastSoundEvent = { kind, muted, ...meta };
+  }
+
+  function playTone({
+    freq = 440,
+    endFreq = null,
+    type = 'sine',
+    duration = 0.14,
+    gain = 0.12,
+    delay = 0,
+    attack = 0.012,
+    filterFreq = null,
+  }) {
+    const ctx = ensureContext();
+    if (!ctx) return false;
+    try {
+      const start = (ctx.currentTime || 0) + delay;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      const targetOut = masterGain || ctx.destination;
+
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      if (endFreq !== null) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + duration);
+      }
+
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.linearRampToValueAtTime(gain, start + Math.min(attack, duration * 0.4));
+      env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+      if (filterFreq && typeof ctx.createBiquadFilter === 'function') {
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(filterFreq, start);
+        osc.connect(filter);
+        filter.connect(env);
+      } else {
+        osc.connect(env);
+      }
+
+      env.connect(targetOut);
+      osc.start(start);
+      osc.stop(start + duration + 0.025);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function playNoiseBurst(duration = 0.22, gain = 0.08, { filterType = 'highpass', filterFreq = 1800 } = {}) {
+    const ctx = ensureContext();
+    if (!ctx) return false;
+    try {
+      const sampleRate = ctx.sampleRate || 44100;
+      const length = Math.max(1, Math.floor(sampleRate * duration));
+      const buffer = ctx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i += 1) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+      }
+
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.frequency.value = filterFreq;
+
+      const start = ctx.currentTime || 0;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(gain, start);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+      source.connect(filter);
+      filter.connect(env);
+      env.connect(masterGain || ctx.destination);
+      source.start(start);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  return {
+    unlock: () => ensureContext(),
+    isMuted: () => muted,
+    getLastSoundEvent: () => lastSoundEvent,
+    setMuted: (nextMuted) => {
+      muted = Boolean(nextMuted);
+      if (masterGain && audioCtx) {
+        masterGain.gain.value = muted ? 0 : 0.72;
+      }
+      return muted;
+    },
+    toggleMute: () => {
+      muted = !muted;
+      if (masterGain && audioCtx) {
+        masterGain.gain.value = muted ? 0 : 0.72;
+      }
+      return muted;
+    },
+
+    // Tactile copper/stone lid plink on ingredient pickup
+    playPickup: () => {
+      recordEvent('pickup');
+      playTone({ freq: 523.25, endFreq: 587.33, type: 'triangle', duration: 0.085, gain: 0.085, delay: 0 });
+      playTone({ freq: 783.99, type: 'sine', duration: 0.11, gain: 0.075, delay: 0.045 });
+    },
+
+    // Sparkling South Indian chord shimmer when ingredients combine into a dish
+    playCombine: () => {
+      recordEvent('combine');
+      playTone({ freq: 587.33, type: 'triangle', duration: 0.12, gain: 0.095, delay: 0 });
+      playTone({ freq: 739.99, type: 'triangle', duration: 0.14, gain: 0.095, delay: 0.055 });
+      playTone({ freq: 880.0, type: 'sine', duration: 0.18, gain: 0.1, delay: 0.11 });
+      playTone({ freq: 1174.66, type: 'sine', duration: 0.24, gain: 0.085, delay: 0.16 });
+    },
+
+    // Warm celebratory brass service bell + combo overtone when serving an order
+    playOrderServed: (comboMultiplier = 1) => {
+      const mult = Math.max(1, Number(comboMultiplier) || 1);
+      recordEvent('orderServed', { comboMultiplier: mult });
+      playTone({ freq: 1046.5, type: 'sine', duration: 0.34, gain: 0.13, delay: 0 });
+      playTone({ freq: 1567.98, type: 'sine', duration: 0.26, gain: 0.075, delay: 0.025 });
+      if (mult >= 2) {
+        const boostFreq = Math.min(2093, 1318.51 + (mult - 2) * 140);
+        playTone({ freq: boostFreq, type: 'triangle', duration: 0.22, gain: 0.085, delay: 0.1 });
+      }
+    },
+
+    // Cozy marimba/woodblock pop-in blip for Head Chef speech callouts
+    playHeadChefBlip: (mood = 'cheerful') => {
+      const now = Date.now();
+      if (now - lastBlipAtMs < 110) return;
+      lastBlipAtMs = now;
+      recordEvent('headChefBlip', { mood });
+
+      if (mood === 'alert') {
+        playTone({ freq: 622.25, type: 'triangle', duration: 0.075, gain: 0.075, delay: 0, filterFreq: 1900 });
+        playTone({ freq: 554.37, type: 'triangle', duration: 0.095, gain: 0.07, delay: 0.07, filterFreq: 1900 });
+      } else if (mood === 'proud' || mood === 'excited' || mood === 'waving') {
+        playTone({ freq: 587.33, type: 'sine', duration: 0.07, gain: 0.07, delay: 0 });
+        playTone({ freq: 783.99, type: 'triangle', duration: 0.09, gain: 0.08, delay: 0.055 });
+      } else {
+        playTone({ freq: 493.88, endFreq: 659.25, type: 'sine', duration: 0.085, gain: 0.075, delay: 0 });
+      }
+    },
+
+    // Gentle hearth/stone countdown ticks, escalating cleanly over the final 5 seconds
+    playCountdownTick: (secondsLeft = 5) => {
+      const sec = Math.max(1, Math.min(10, Math.round(secondsLeft || 5)));
+      const isFinal5 = sec <= 5;
+      recordEvent('countdownTick', { secondsLeft: sec, isFinal5 });
+      if (isFinal5) {
+        const scaleFreqs = { 5: 659.25, 4: 739.99, 3: 830.61, 2: 932.33, 1: 1046.5 };
+        const base = scaleFreqs[sec] || 880;
+        playTone({ freq: base, type: 'triangle', duration: 0.085, gain: 0.085, delay: 0 });
+        playTone({ freq: base * 1.5, type: 'sine', duration: 0.06, gain: 0.04, delay: 0.01 });
+      } else {
+        playTone({ freq: 520, type: 'sine', duration: 0.045, gain: 0.032, delay: 0 });
+      }
+    },
+
+    playChime: () => {
+      recordEvent('chime');
+      playTone({ freq: 587.33, type: 'triangle', duration: 0.13, gain: 0.095, delay: 0 });
+      playTone({ freq: 880, type: 'triangle', duration: 0.18, gain: 0.085, delay: 0.07 });
+    },
+
+    playSizzle: () => {
+      recordEvent('sizzle');
+      playNoiseBurst(0.24, 0.07, { filterType: 'highpass', filterFreq: 1900 });
+    },
+
+    playTick: (urgent = false) => {
+      recordEvent('tick', { urgent });
+      if (urgent) {
+        playTone({ freq: 880, type: 'triangle', duration: 0.075, gain: 0.075 });
+      } else {
+        playTone({ freq: 560, type: 'sine', duration: 0.05, gain: 0.035 });
+      }
+    },
+
+    playBell: () => {
+      recordEvent('bell');
+      playTone({ freq: 1046.5, type: 'sine', duration: 0.34, gain: 0.13, delay: 0 });
+      playTone({ freq: 1567.98, type: 'sine', duration: 0.26, gain: 0.07, delay: 0.03 });
+    },
+
+    // Soft filtered alert pulses tailored cleanly per hazard type
+    playHazardWarning: (hazardType = '') => {
+      recordEvent('hazardWarning', { hazardType });
+      if (hazardType === 'GUST_DRAFT') {
+        playNoiseBurst(0.18, 0.045, { filterType: 'bandpass', filterFreq: 950 });
+        playTone({ freq: 523.25, endFreq: 440, type: 'sine', duration: 0.16, gain: 0.065, delay: 0.02 });
+      } else if (hazardType === 'SLIPPERY_FROST') {
+        playTone({ freq: 880, type: 'sine', duration: 0.1, gain: 0.06, delay: 0 });
+        playTone({ freq: 783.99, type: 'sine', duration: 0.12, gain: 0.06, delay: 0.09 });
+      } else {
+        playTone({ freq: 587.33, type: 'triangle', duration: 0.09, gain: 0.065, delay: 0, filterFreq: 1600 });
+        playTone({ freq: 493.88, type: 'triangle', duration: 0.11, gain: 0.065, delay: 0.09, filterFreq: 1600 });
+      }
+    },
+
+    playHazardImpact: () => {
+      recordEvent('hazardImpact');
+      playTone({ freq: 210, endFreq: 92, type: 'triangle', duration: 0.2, gain: 0.11, filterFreq: 1100 });
+      playNoiseBurst(0.12, 0.04, { filterType: 'lowpass', filterFreq: 850 });
+    },
+
+    playError: () => {
+      recordEvent('error');
+      playTone({ freq: 260, endFreq: 175, type: 'triangle', duration: 0.16, gain: 0.09, filterFreq: 1400 });
+    },
+
+    playLevelComplete: () => {
+      recordEvent('levelComplete');
+      playTone({ freq: 523.25, type: 'triangle', duration: 0.15, gain: 0.11, delay: 0 });
+      playTone({ freq: 659.25, type: 'triangle', duration: 0.15, gain: 0.11, delay: 0.11 });
+      playTone({ freq: 783.99, type: 'triangle', duration: 0.22, gain: 0.12, delay: 0.22 });
+      playTone({ freq: 1046.5, type: 'sine', duration: 0.36, gain: 0.13, delay: 0.34 });
+    },
+  };
+}
+
+    return { createAudioEngine };
+  })();
+
+  const __mod_collision = (() => {
+/**
+ * QuickChef(G0115) — 2D Sprite AABB Collision & Station Interaction Zone Engine
+ * Pure spatial geometry helpers with zero rendering side effects.
+ */
+
+const DEFAULT_INTERACT_PADDING = 26;
+const CORNER_SLIDE_THRESHOLD = 10;
+
+function rectsOverlap(a, b) {
+  if (!a || !b) return false;
+  return (
+    a.x < b.x + b.width &&
+    a.x + a.width > b.x &&
+    a.y < b.y + b.height &&
+    a.y + a.height > b.y
+  );
+}
+
+function expandRect(rect, padding = 0) {
+  if (!rect) return null;
+  return {
+    x: rect.x - padding,
+    y: rect.y - padding,
+    width: rect.width + padding * 2,
+    height: rect.height + padding * 2,
+  };
+}
+
+function getEntityCenter(entity) {
+  return {
+    x: entity.x + (entity.width || 0) * 0.5,
+    y: entity.y + (entity.height || 0) * 0.5,
+  };
+}
+
+function distanceBetweenPoints(x1, y1, x2, y2) {
+  return Math.hypot(x2 - x1, y2 - y1);
+}
+
+/**
+ * Shortest Euclidean distance from point (px, py) to rectangle boundary (0 if inside).
+ */
+function distancePointToRect(px, py, rect) {
+  if (!rect) return Infinity;
+  const nearestX = Math.max(rect.x, Math.min(px, rect.x + rect.width));
+  const nearestY = Math.max(rect.y, Math.min(py, rect.y + rect.height));
+  return Math.hypot(px - nearestX, py - nearestY);
+}
+
+function circleRectOverlap(circle, rect) {
+  if (!circle || !rect) return false;
+  const nearestX = Math.max(rect.x, Math.min(circle.x, rect.x + rect.width));
+  const nearestY = Math.max(rect.y, Math.min(circle.y, rect.y + rect.height));
+  const dx = circle.x - nearestX;
+  const dy = circle.y - nearestY;
+  return dx * dx + dy * dy <= circle.radius * circle.radius;
+}
+
+/**
+ * Builds the 2D proximity/interaction AABB hitbox surrounding a station.
+ */
+function getStationInteractionZone(station, fallbackPadding = DEFAULT_INTERACT_PADDING) {
+  if (!station) return null;
+  const pad = station.interactionPadding ?? fallbackPadding;
+  return expandRect(station, pad);
+}
+
+/**
+ * Checks whether an entity overlaps a station's interaction hitbox or radius.
+ */
+function withinProximityRadius(entityA, entityB, radius = 84) {
+  if (!entityA || !entityB) return false;
+  if (entityB.width && entityB.height) {
+    const zone = getStationInteractionZone(entityB, DEFAULT_INTERACT_PADDING);
+    if (rectsOverlap(entityA, zone)) return true;
+  }
+  const centerA = getEntityCenter(entityA);
+  const centerB = getEntityCenter(entityB);
+  return distanceBetweenPoints(centerA.x, centerA.y, centerB.x, centerB.y) <= radius;
+}
+
+function clampToBounds(rect, bounds) {
+  if (!bounds) return;
+  rect.x = Math.max(bounds.x, Math.min(bounds.x + bounds.width - rect.width, rect.x));
+  rect.y = Math.max(bounds.y, Math.min(bounds.y + bounds.height - rect.height, rect.y));
+}
+
+function canOccupy(candidateRect, solidRects, bounds) {
+  if (bounds) {
+    if (
+      candidateRect.x < bounds.x ||
+      candidateRect.x + candidateRect.width > bounds.x + bounds.width ||
+      candidateRect.y < bounds.y ||
+      candidateRect.y + candidateRect.height > bounds.y + bounds.height
+    ) {
+      return false;
+    }
+  }
+  return !solidRects.some((s) => s && s.solid !== false && rectsOverlap(candidateRect, s));
+}
+
+function resolveSingleStepAABB(entity, dx, dy, solidRects = [], bounds = null) {
+  let nextX = entity.x + dx;
+  let nextY = entity.y;
+
+  const probeX = { x: nextX, y: nextY, width: entity.width, height: entity.height };
+  clampToBounds(probeX, bounds);
+  nextX = probeX.x;
+
+  let blockedXSolid = null;
+  for (const solid of solidRects) {
+    if (!solid || solid.solid === false) continue;
+    if (rectsOverlap(probeX, solid)) {
+      blockedXSolid = solid;
+      if (dx > 0) {
+        nextX = solid.x - entity.width;
+      } else if (dx < 0) {
+        nextX = solid.x + solid.width;
+      } else {
+        const pushLeft = (probeX.x + probeX.width) - solid.x;
+        const pushRight = (solid.x + solid.width) - probeX.x;
+        nextX = pushLeft < pushRight ? solid.x - entity.width : solid.x + solid.width;
+      }
+      probeX.x = nextX;
+    }
+  }
+
+  // Gentle corner slide when grazing <= 10px of a station corner on pure horizontal input
+  if (blockedXSolid && dy === 0 && dx !== 0) {
+    const overlapTop = (probeX.y + entity.height) - blockedXSolid.y;
+    const overlapBottom = (blockedXSolid.y + blockedXSolid.height) - probeX.y;
+    const stepMag = Math.abs(dx);
+    if (overlapTop > 0 && overlapTop <= CORNER_SLIDE_THRESHOLD) {
+      const nudge = Math.min(overlapTop, stepMag);
+      const slid = { x: entity.x + dx, y: nextY - nudge, width: entity.width, height: entity.height };
+      if (canOccupy(slid, solidRects, bounds)) {
+        nextX = slid.x;
+        nextY = slid.y;
+      }
+    } else if (overlapBottom > 0 && overlapBottom <= CORNER_SLIDE_THRESHOLD) {
+      const nudge = Math.min(overlapBottom, stepMag);
+      const slid = { x: entity.x + dx, y: nextY + nudge, width: entity.width, height: entity.height };
+      if (canOccupy(slid, solidRects, bounds)) {
+        nextX = slid.x;
+        nextY = slid.y;
+      }
+    }
+  }
+
+  nextY += dy;
+  const probeY = { x: nextX, y: nextY, width: entity.width, height: entity.height };
+  clampToBounds(probeY, bounds);
+  nextY = probeY.y;
+
+  let blockedYSolid = null;
+  for (const solid of solidRects) {
+    if (!solid || solid.solid === false) continue;
+    if (rectsOverlap(probeY, solid)) {
+      blockedYSolid = solid;
+      if (dy > 0) {
+        nextY = solid.y - entity.height;
+      } else if (dy < 0) {
+        nextY = solid.y + solid.height;
+      } else {
+        const pushUp = (probeY.y + probeY.height) - solid.y;
+        const pushDown = (solid.y + solid.height) - probeY.y;
+        nextY = pushUp < pushDown ? solid.y - entity.height : solid.y + solid.height;
+      }
+      probeY.y = nextY;
+    }
+  }
+
+  // Gentle corner slide when grazing <= 10px of a station corner on pure vertical input
+  if (blockedYSolid && dx === 0 && dy !== 0) {
+    const overlapLeft = (probeY.x + entity.width) - blockedYSolid.x;
+    const overlapRight = (blockedYSolid.x + blockedYSolid.width) - probeY.x;
+    const stepMag = Math.abs(dy);
+    if (overlapLeft > 0 && overlapLeft <= CORNER_SLIDE_THRESHOLD) {
+      const nudge = Math.min(overlapLeft, stepMag);
+      const slid = { x: nextX - nudge, y: entity.y + dy, width: entity.width, height: entity.height };
+      if (canOccupy(slid, solidRects, bounds)) {
+        nextX = slid.x;
+        nextY = slid.y;
+      }
+    } else if (overlapRight > 0 && overlapRight <= CORNER_SLIDE_THRESHOLD) {
+      const nudge = Math.min(overlapRight, stepMag);
+      const slid = { x: nextX + nudge, y: entity.y + dy, width: entity.width, height: entity.height };
+      if (canOccupy(slid, solidRects, bounds)) {
+        nextX = slid.x;
+        nextY = slid.y;
+      }
+    }
+  }
+
+  const finalBox = { x: nextX, y: nextY, width: entity.width, height: entity.height };
+  clampToBounds(finalBox, bounds);
+  entity.x = finalBox.x;
+  entity.y = finalBox.y;
+  return { x: entity.x, y: entity.y };
+}
+
+/**
+ * Axis-separated AABB movement resolution with sub-stepping so the chef collides
+ * cleanly with kitchen counters and arena boundaries without clipping or getting stuck.
+ */
+function resolveAABBMovement(entity, dx, dy, solidRects = [], bounds = null) {
+  if (!entity) return { x: 0, y: 0 };
+  const safeDx = Number.isFinite(dx) ? dx : 0;
+  const safeDy = Number.isFinite(dy) ? dy : 0;
+  const maxStep = Math.max(8, Math.min(entity.width || 44, entity.height || 44) * 0.35);
+  const travel = Math.max(Math.abs(safeDx), Math.abs(safeDy));
+  const substeps = Math.max(1, Math.ceil(travel / maxStep));
+  const stepX = safeDx / substeps;
+  const stepY = safeDy / substeps;
+
+  for (let i = 0; i < substeps; i += 1) {
+    resolveSingleStepAABB(entity, stepX, stepY, solidRects, bounds);
+  }
+
+  return { x: entity.x, y: entity.y };
+}
+
+/**
+ * Finds a station hit by world coordinates (x, y) within an optional padding margin.
+ */
+function findStationAtPoint(worldX, worldY, stations = [], padding = 10) {
+  if (!Array.isArray(stations)) return null;
+  for (const station of stations) {
+    if (
+      worldX >= station.x - padding &&
+      worldX <= station.x + station.width + padding &&
+      worldY >= station.y - padding &&
+      worldY <= station.y + station.height + padding
+    ) {
+      return station;
+    }
+  }
+  return null;
+}
+
+/**
+ * Computes the nearest unobstructed standing center point adjacent to a station
+ * so click-to-station navigation brings the chef cleanly within interaction range.
+ */
+function computeStationApproachPoint(player, station, solidStations = [], bounds = null) {
+  if (!player || !station) return null;
+  const pw = player.width;
+  const ph = player.height;
+  const sx = station.x + station.width * 0.5;
+  const sy = station.y + station.height * 0.5;
+  const gap = 10;
+
+  const candidates = [
+    { x: sx, y: station.y + station.height + ph * 0.5 + gap }, // below
+    { x: sx, y: station.y - ph * 0.5 - gap }, // above
+    { x: station.x - pw * 0.5 - gap, y: sy }, // left
+    { x: station.x + station.width + pw * 0.5 + gap, y: sy }, // right
+  ];
+
+  const pCenter = getEntityCenter(player);
+  let bestPoint = null;
+  let bestDist = Infinity;
+
+  for (const pt of candidates) {
+    const testRect = {
+      x: pt.x - pw * 0.5,
+      y: pt.y - ph * 0.5,
+      width: pw,
+      height: ph,
+    };
+
+    if (!canOccupy(testRect, solidStations, bounds)) continue;
+
+    const d = distanceBetweenPoints(pCenter.x, pCenter.y, pt.x, pt.y);
+    if (d < bestDist) {
+      bestDist = d;
+      bestPoint = pt;
+    }
+  }
+
+  return bestPoint;
+}
+
+/**
+ * Finds the nearest interactable station whose 2D proximity hitbox overlaps the player,
+ * ranking by edge distance with a subtle facing-alignment tie-breaker.
+ */
+function findNearestInteractable(player, stations = [], fallbackPadding = DEFAULT_INTERACT_PADDING) {
+  if (!player || !Array.isArray(stations)) return null;
+  const playerCenter = getEntityCenter(player);
+  const fx = player.facingX ?? 0;
+  const fy = player.facingY ?? 1;
+  // Support callers passing a large radius (e.g. 80) by mapping to edge padding cleanly
+  const effectivePadding = fallbackPadding > 45 ? DEFAULT_INTERACT_PADDING : fallbackPadding;
+
+  let best = null;
+  let bestScore = Infinity;
+
+  for (const station of stations) {
+    const zone = getStationInteractionZone(station, effectivePadding);
+    if (!rectsOverlap(player, zone)) continue;
+
+    const edgeDist = distancePointToRect(playerCenter.x, playerCenter.y, station);
+    const center = getEntityCenter(station);
+    const toStationX = center.x - playerCenter.x;
+    const toStationY = center.y - playerCenter.y;
+    const len = Math.hypot(toStationX, toStationY) || 1;
+    const facingDot = (toStationX / len) * fx + (toStationY / len) * fy;
+
+    const score = edgeDist - facingDot * 8;
+    if (score < bestScore) {
+      best = station;
+      bestScore = score;
+    }
+  }
+
+  return best;
+}
+
+/**
+ * Checks whether the player sprite overlaps any currently ACTIVE arena hazards.
+ */
+function checkHazardCollisions(player, hazards = []) {
+  if (!player || !Array.isArray(hazards)) return [];
+  const hits = [];
+
+  for (const hazard of hazards) {
+    if (!hazard || hazard.phase !== 'ACTIVE') continue;
+    if (typeof hazard.radius === 'number') {
+      const circle = { x: hazard.x, y: hazard.y, radius: hazard.radius };
+      if (circleRectOverlap(circle, player)) {
+        hits.push(hazard);
+      }
+    } else if (rectsOverlap(player, hazard)) {
+      hits.push(hazard);
+    }
+  }
+
+  return hits;
+}
+
+    return { DEFAULT_INTERACT_PADDING, rectsOverlap, expandRect, getEntityCenter, distanceBetweenPoints, distancePointToRect, circleRectOverlap, getStationInteractionZone, withinProximityRadius, resolveAABBMovement, findStationAtPoint, computeStationApproachPoint, findNearestInteractable, checkHazardCollisions };
+  })();
+
+  const __mod_headchef = (() => {
+/**
+ * QuickChef(G0115) — Expressive 2D Head Chef Sprite & Interactive Callout Engine
+ * Renders an animated 2D Head Chef guide on the canvas and drives interactive
+ * onboarding rules, mountain-lodge banter, combo cheers, and hazard alerts.
+ */
+
+const { getIngredientById, getRecipeById } = __mod_recipes;
+
+const HEAD_CHEF_MOODS = Object.freeze({
+  CHEERFUL: 'cheerful',
+  ALERT: 'alert',
+  PROUD: 'proud',
+  EXCITED: 'excited',
+  WAVING: 'waving',
+});
+
+const TUTORIAL_SCRIPTS = Object.freeze({
+  WELCOME: [
+    'Welcome to the Grand Alpine Lodge! Enter your chef name and tie on your apron.',
+    'Twelve snowy kitchen shifts await — keep the dosa tawa hot and the filter kaapi flowing!',
+  ],
+  CONTROLS: 'Use WASD or Arrow Keys to move, Space/E to grab, cook, and serve on banana leaves, and Q/R to compost!',
+  HAZARD_WARNING: 'Heads up, chef! Step out of yellow floor warnings before steam or frost erupts!',
+  COMBO_PRAISE: 'Magnifique! Look at that banana-leaf service combo climbing!',
+  TIME_LOW: 'Final rush on the lodge clock — plate fast on banana leaves and ring the service bells!',
+  LEVEL_WON: 'Bravo, chef! The lodge guests are raving — next mountain shift unlocked!',
+  LEVEL_LOST: 'The blizzard beat the clock this time. Catch your breath and try that shift again!',
+});
+
+const HAZARD_LABELS = Object.freeze({
+  STEAM_VENT: 'steam vent',
+  SLIPPERY_FROST: 'icy frost patch',
+  HOT_PAN_FLARE: 'tawa flare',
+  GUST_DRAFT: 'alpine gust',
+});
+
+function formatOrderCountCallout({
+  chefDesignation = 'Chef Guest',
+  ordersServed = 1,
+  ordersTarget = 4,
+  combo = 1,
+  dishName = '',
+}) {
+  const nameTag = chefDesignation || 'Chef Guest';
+  const remaining = Math.max(0, ordersTarget - ordersServed);
+  const comboBadge = combo >= 2 ? ` x${combo} Combo` : '';
+
+  if (remaining === 0) {
+    return {
+      tag: `${ordersServed}/${ordersTarget} COMPLETE!`,
+      mood: HEAD_CHEF_MOODS.PROUD,
+      text: `Clean sweep, ${nameTag}! All ${ordersTarget} orders served${combo >= 2 ? ` on an x${combo} streak` : ''}!`,
+    };
+  }
+
+  if (remaining === 1) {
+    return {
+      tag: combo >= 2 ? `x${combo} • 1 LEFT` : `${ordersServed}/${ordersTarget} SERVED`,
+      mood: HEAD_CHEF_MOODS.EXCITED,
+      text: `${ordersServed} down, 1 to go, ${nameTag}!${comboBadge ? ` ${comboBadge} — final dish!` : ' Final order ahead!'}`,
+    };
+  }
+
+  const dishNote = dishName && ordersServed === 1 ? ` Nice ${dishName}!` : '';
+  const streakNote = combo >= 2 ? ` (${comboBadge} streak!)` : '';
+  return {
+    tag: combo >= 2 ? `x${combo} • ${ordersServed}/${ordersTarget}` : `${ordersServed}/${ordersTarget} SERVED`,
+    mood: combo >= 2 ? HEAD_CHEF_MOODS.PROUD : HEAD_CHEF_MOODS.EXCITED,
+    text: `${ordersServed} down, ${remaining} to go, ${nameTag}!${streakNote}${dishNote}`,
+  };
+}
+
+function formatCountdownMilestone({
+  secondsLeft,
+  chefDesignation = 'Chef Guest',
+  ordersServed = 0,
+  ordersTarget = 4,
+  isHalfway = false,
+}) {
+  const nameTag = chefDesignation || 'Chef Guest';
+  const remaining = Math.max(0, ordersTarget - ordersServed);
+
+  if (isHalfway) {
+    return {
+      tag: 'HALFWAY',
+      mood: HEAD_CHEF_MOODS.CHEERFUL,
+      text: `Halfway mark, ${nameTag}! ${ordersServed} served, ${remaining} left on the board!`,
+    };
+  }
+  if (secondsLeft === 30) {
+    return {
+      tag: '30s LEFT',
+      mood: HEAD_CHEF_MOODS.EXCITED,
+      text: `30 seconds left, ${nameTag}! ${remaining} more dish${remaining === 1 ? '' : 'es'} to plate!`,
+    };
+  }
+  if (secondsLeft === 15) {
+    return {
+      tag: '15s RUSH',
+      mood: HEAD_CHEF_MOODS.ALERT,
+      text: `15 seconds on the clock, ${nameTag}! ${remaining} left — keep the banana leaves flying!`,
+    };
+  }
+  if (secondsLeft === 10) {
+    return {
+      tag: '10s LEFT!',
+      mood: HEAD_CHEF_MOODS.ALERT,
+      text: `10 seconds, ${nameTag}! Final alpine sprint — ${remaining} to go!`,
+    };
+  }
+  if (secondsLeft === 5) {
+    return {
+      tag: '5s COUNTDOWN!',
+      mood: HEAD_CHEF_MOODS.ALERT,
+      text: `5... 4... 3... Finish strong, ${nameTag}!`,
+    };
+  }
+  return null;
+}
+
+function drawRoundedRect(ctx, x, y, width, height, radius = 6) {
+  const r = Math.min(radius, width * 0.5, height * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+/**
+ * Builds an energetic, fun mountain-lodge onboarding sequence tailored to
+ * the player's current chef designation ("Chef [Name]" or "Sous Chef [Name]").
+ */
+function buildIntroSequence(chefDesignation = 'Chef Guest', levelConfig = null) {
+  const nameTag = chefDesignation || 'Chef Guest';
+  const shiftNum = levelConfig?.level ?? 1;
+  const shiftName = levelConfig?.name || 'Fireside Cocoa Nook';
+  const shiftIntro = levelConfig?.headChefIntro || TUTORIAL_SCRIPTS.CONTROLS;
+
+  return [
+    {
+      tag: 'HOWDY!',
+      mood: HEAD_CHEF_MOODS.WAVING,
+      duration: 6.5,
+      text: `Yodel-ay-hee-hoo, ${nameTag}! Welcome to the Grand Alpine Lodge Kitchen — the hearth is blazing and chilly skiers are lining up hungry!`,
+    },
+    {
+      tag: 'COOKING 101',
+      mood: HEAD_CHEF_MOODS.EXCITED,
+      duration: 7.5,
+      text: 'Grab South Indian staples from the copper & stone bins with WASD + Space/E! Mix at the Central Prep Counter or cook at the Dosa Tawa & Hearth Stove!',
+    },
+    {
+      tag: 'BANANA LEAF SERVICE',
+      mood: HEAD_CHEF_MOODS.CHEERFUL,
+      duration: 7.5,
+      text: 'Plate dishes onto fresh green Banana Leaves and serve matching guests at the top Service Counter! Compost mistakes at the Compost Bin, and dodge steam & frost!',
+    },
+    {
+      tag: `SHIFT ${shiftNum}`,
+      mood: HEAD_CHEF_MOODS.PROUD,
+      duration: 6.5,
+      text: `${shiftName}: ${shiftIntro} Grab your ladle, ${nameTag} — let's cook!`,
+    },
+  ];
+}
+
+/**
+ * Draws the expressive 2D Head Chef Sprite directly onto a 2D canvas context.
+ * Uses primitive canvas calls compatible across all browsers and test stubs.
+ */
+function renderHeadChefSprite(ctx, visualState = {}, anchor = {}) {
+  if (!ctx || !visualState) return;
+
+  const bobPhase = visualState.bobPhase || 0;
+  const bob = Math.sin(bobPhase) * 2.4;
+  const talking = Boolean(visualState.visible && visualState.talking);
+  const gesturing = Boolean(visualState.gesturing || visualState.mood === HEAD_CHEF_MOODS.WAVING);
+  const mood = visualState.mood || HEAD_CHEF_MOODS.CHEERFUL;
+
+  const cx = anchor.x ?? 62;
+  const cy = anchor.y ?? 650 + bob;
+
+  ctx.save();
+
+  // Warm timber-and-brass lodge portrait ring behind the Head Chef
+  ctx.fillStyle = 'rgba(22, 33, 46, 0.9)';
+  ctx.strokeStyle = mood === HEAD_CHEF_MOODS.ALERT ? '#df4e4e' : '#d49b4b';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle warm inner hearth glow
+  const glow = ctx.createRadialGradient(cx, cy - 6, 4, cx, cy, 38);
+  glow.addColorStop(0, 'rgba(245, 194, 107, 0.24)');
+  glow.addColorStop(1, 'rgba(245, 194, 107, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Chef Jacket & Shoulders
+  drawRoundedRect(ctx, cx - 22, cy + 10, 44, 26, 10);
+  ctx.fillStyle = '#faf6ef';
+  ctx.fill();
+  ctx.strokeStyle = '#3b2619';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Alpine crimson neckerchief & brass jacket buttons
+  ctx.fillStyle = '#c84b31';
+  ctx.beginPath();
+  ctx.moveTo(cx - 10, cy + 12);
+  ctx.lineTo(cx + 10, cy + 12);
+  ctx.lineTo(cx, cy + 23);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#d49b4b';
+  ctx.beginPath();
+  ctx.arc(cx - 5, cy + 27, 2, 0, Math.PI * 2);
+  ctx.arc(cx + 5, cy + 27, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Animated waving wooden spoon hand when speaking or waving
+  const waveAngle = gesturing ? Math.sin(bobPhase * 3.1) * 7 : Math.sin(bobPhase) * 1.5;
+  const handX = cx + 26;
+  const handY = cy + 12 + waveAngle;
+  ctx.strokeStyle = '#b47842';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(handX, handY + 8);
+  ctx.lineTo(handX + 6, handY - 12);
+  ctx.stroke();
+
+  ctx.fillStyle = '#c98a4f';
+  ctx.beginPath();
+  ctx.ellipse(handX + 7, handY - 15, 5, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#f2c5a0';
+  ctx.beginPath();
+  ctx.arc(handX, handY + 6, 5.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Face / Head
+  ctx.fillStyle = '#f2c5a0';
+  ctx.beginPath();
+  ctx.arc(cx, cy - 4, 17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#5c3b28';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  // Rosy alpine cheeks
+  ctx.fillStyle = 'rgba(229, 107, 94, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(cx - 9, cy - 1, 4.2, 2.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 9, cy - 1, 4.2, 2.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Expressive Eyes (periodic blink)
+  const isBlinking = Boolean(visualState.blinking);
+  ctx.strokeStyle = '#2a1b12';
+  ctx.fillStyle = '#2a1b12';
+  ctx.lineWidth = 2;
+  if (isBlinking) {
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, cy - 6);
+    ctx.lineTo(cx - 4, cy - 6);
+    ctx.moveTo(cx + 4, cy - 6);
+    ctx.lineTo(cx + 9, cy - 6);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(cx - 6.5, cy - 6, 2.2, 0, Math.PI * 2);
+    ctx.arc(cx + 6.5, cy - 6, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eye glints
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx - 5.8, cy - 6.8, 0.8, 0, Math.PI * 2);
+    ctx.arc(cx + 7.2, cy - 6.8, 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Mood-reactive Eyebrows
+  const browLift = mood === HEAD_CHEF_MOODS.EXCITED || mood === HEAD_CHEF_MOODS.WAVING ? -2.2 : 0;
+  const browTilt = mood === HEAD_CHEF_MOODS.ALERT ? 2.2 : -1;
+  ctx.strokeStyle = '#4a3121';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 10, cy - 11 + browLift);
+  ctx.lineTo(cx - 3.5, cy - 11 + browLift + browTilt);
+  ctx.moveTo(cx + 3.5, cy - 11 + browLift + browTilt);
+  ctx.lineTo(cx + 10, cy - 11 + browLift);
+  ctx.stroke();
+
+  // Animated Mouth (talks smoothly during speech bubbles)
+  const mouthOpen = talking ? (2 + Math.abs(Math.sin(bobPhase * 4.4)) * 3.8) : 0;
+  if (mouthOpen > 0.6) {
+    ctx.fillStyle = '#732620';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 4.5, 4.5, mouthOpen, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.strokeStyle = '#683024';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 2.5, 4.5, 0.15 * Math.PI, 0.85 * Math.PI);
+    ctx.stroke();
+  }
+
+  // Cheerful Handlebar Mustache (bounces subtly when talking)
+  const stacheLift = talking ? Math.sin(bobPhase * 5) * 1.1 : 0;
+  ctx.fillStyle = '#f2ede4';
+  ctx.strokeStyle = '#998b78';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + 0.5 + stacheLift);
+  ctx.quadraticCurveTo(cx - 8, cy - 2 + stacheLift, cx - 13, cy + 3.5 + stacheLift);
+  ctx.quadraticCurveTo(cx - 6, cy + 5 + stacheLift, cx, cy + 2 + stacheLift);
+  ctx.quadraticCurveTo(cx + 6, cy + 5 + stacheLift, cx + 13, cy + 3.5 + stacheLift);
+  ctx.quadraticCurveTo(cx + 8, cy - 2 + stacheLift, cx, cy + 0.5 + stacheLift);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Tall Puffy Head Chef Toque Hat
+  const hatBob = Math.sin(bobPhase + 0.4) * 1.4;
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#cab9a3';
+  ctx.lineWidth = 1.5;
+
+  // Puffy crown lobes
+  ctx.beginPath();
+  ctx.arc(cx - 9, cy - 27 + hatBob, 9, 0, Math.PI * 2);
+  ctx.arc(cx, cy - 31 + hatBob, 10.5, 0, Math.PI * 2);
+  ctx.arc(cx + 9, cy - 27 + hatBob, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Hat band with brass badge stripe
+  drawRoundedRect(ctx, cx - 14, cy - 24 + hatBob, 28, 10, 3);
+  ctx.fillStyle = '#fffdf9';
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#d49b4b';
+  ctx.fillRect(cx - 13, cy - 17 + hatBob, 26, 2.5);
+
+  ctx.restore();
+}
+
+function createHeadChefController(bubbleEls = {}) {
+  const state = {
+    speaker: 'Head Chef Gusteau-Peak',
+    text: '',
+    displayedText: '',
+    revealedChars: 0,
+    tag: 'TIP',
+    mood: HEAD_CHEF_MOODS.CHEERFUL,
+    visible: false,
+    remainingTime: 0,
+    bobPhase: 0,
+    gestureTimer: 0,
+    blinkTimer: 2.6,
+    blinking: false,
+    queue: [],
+    stepIndex: 0,
+    totalSteps: 0,
+    isBriefing: false,
+    elapsed: 0,
+    cooldowns: {},
+    announcedMilestones: new Set(),
+    announcedCombos: new Set(),
+    lastTutorialStepKey: null,
+  };
+
+  function syncDOM() {
+    const {
+      root,
+      speakerEl,
+      textEl,
+      tagEl,
+      stepEl,
+      nextBtnEl,
+    } = bubbleEls;
+
+    if (!root) return;
+    if (!state.visible || !state.text) {
+      root.classList.add('is-hidden');
+      return;
+    }
+
+    root.classList.remove('is-hidden');
+    root.dataset.mood = state.mood;
+    if (speakerEl) speakerEl.textContent = state.speaker;
+    if (textEl) textEl.textContent = state.displayedText || state.text;
+    if (tagEl) tagEl.textContent = state.tag;
+
+    if (stepEl) {
+      if (state.totalSteps > 1) {
+        stepEl.textContent = `${state.stepIndex + 1} / ${state.totalSteps}`;
+        stepEl.classList.remove('is-hidden');
+      } else {
+        stepEl.classList.add('is-hidden');
+      }
+    }
+
+    if (nextBtnEl) {
+      if (state.totalSteps > 1 || state.isBriefing) {
+        const hasMore = state.queue.length > 0;
+        nextBtnEl.textContent = hasMore ? 'Next Tip \u2192' : "Let's Cook!";
+        nextBtnEl.classList.remove('is-hidden');
+      } else {
+        nextBtnEl.classList.add('is-hidden');
+      }
+    }
+  }
+
+  function triggerPopAnimation() {
+    const root = bubbleEls?.root;
+    if (!root || !root.classList) return;
+    root.classList.remove('is-popping');
+    // Force layout reflow cleanly only in browser DOM contexts
+    if (typeof root.offsetWidth === 'number') {
+      void root.offsetWidth;
+    }
+    root.classList.add('is-popping');
+  }
+
+  function presentEntry(entry, { isBriefing = false } = {}) {
+    state.text = entry.text;
+    state.revealedChars = 0;
+    state.displayedText = entry.instant ? entry.text : entry.text.slice(0, 1);
+    state.tag = entry.tag || 'TIP';
+    state.mood = entry.mood || HEAD_CHEF_MOODS.CHEERFUL;
+    state.remainingTime = entry.duration ?? 6.0;
+    state.gestureTimer = 1.6;
+    state.visible = true;
+    state.isBriefing = isBriefing;
+    syncDOM();
+    triggerPopAnimation();
+    if (typeof bubbleEls?.onPopIn === 'function') {
+      bubbleEls.onPopIn(state.mood, entry);
+    }
+  }
+
+  function say(text, options = {}) {
+    if (!text) return;
+    state.queue = [];
+    state.stepIndex = 0;
+    state.totalSteps = 1;
+    presentEntry(
+      {
+        text,
+        tag: options.tag || 'TIP',
+        mood: options.mood || HEAD_CHEF_MOODS.CHEERFUL,
+        duration: options.duration ?? 5.5,
+        instant: Boolean(options.instant),
+      },
+      { isBriefing: false }
+    );
+  }
+
+  function sayQueue(entries = [], { isBriefing = true } = {}) {
+    if (!Array.isArray(entries) || entries.length === 0) return;
+    state.queue = entries.slice(1);
+    state.stepIndex = 0;
+    state.totalSteps = entries.length;
+    presentEntry(entries[0], { isBriefing });
+  }
+
+  function startOnboardingBriefing(chefDesignation, levelConfig) {
+    const sequence = buildIntroSequence(chefDesignation, levelConfig);
+    sayQueue(sequence, { isBriefing: true });
+  }
+
+  function nextStep() {
+    if (!state.visible) return false;
+
+    // If still typing out current line, reveal full text first on click
+    if (state.revealedChars < state.text.length) {
+      state.revealedChars = state.text.length;
+      state.displayedText = state.text;
+      syncDOM();
+      return true;
+    }
+
+    if (state.queue.length > 0) {
+      const next = state.queue.shift();
+      state.stepIndex += 1;
+      presentEntry(next, { isBriefing: state.isBriefing });
+      return true;
+    }
+
+    dismiss();
+    return false;
+  }
+
+  function dismiss() {
+    state.visible = false;
+    state.remainingTime = 0;
+    state.queue = [];
+    state.stepIndex = 0;
+    state.totalSteps = 0;
+    state.isBriefing = false;
+    syncDOM();
+  }
+
+  function resetShiftTracking() {
+    state.cooldowns = {};
+    state.announcedMilestones = new Set();
+    state.announcedCombos = new Set();
+    state.lastTutorialStepKey = null;
+    state.queue = [];
+    state.stepIndex = 0;
+    state.totalSteps = 0;
+    state.isBriefing = false;
+    state.gestureTimer = 0;
+    state.visible = false;
+    state.remainingTime = 0;
+    syncDOM();
+  }
+
+  function syncTutorialStep(guide, chefDesignation = 'Chef Guest') {
+    if (!guide || state.isBriefing) return;
+    if (state.lastTutorialStepKey === guide.stepKey) return;
+    state.lastTutorialStepKey = guide.stepKey;
+    say(`${guide.instruction} (${chefDesignation})`, {
+      tag: guide.badgeText,
+      mood: guide.stepNumber === 4 ? HEAD_CHEF_MOODS.PROUD : HEAD_CHEF_MOODS.EXCITED,
+      duration: 5.5,
+    });
+  }
+
+  function isOnCooldown(channel, cooldownSeconds) {
+    const last = state.cooldowns[channel] ?? -Infinity;
+    if (state.elapsed - last < cooldownSeconds) {
+      return true;
+    }
+    state.cooldowns[channel] = state.elapsed;
+    return false;
+  }
+
+  function reportOrderServed({
+    chefDesignation,
+    ordersServed,
+    ordersTarget,
+    combo = 1,
+    dishName = '',
+  }) {
+    const msg = formatOrderCountCallout({
+      chefDesignation,
+      ordersServed,
+      ordersTarget,
+      combo,
+      dishName,
+    });
+    if (combo >= 2) {
+      state.announcedCombos.add(combo);
+    }
+    state.cooldowns.wave = state.elapsed;
+    say(msg.text, { tag: msg.tag, mood: msg.mood, duration: 4.2 });
+  }
+
+  function reportCustomerWave({
+    chefDesignation = 'Chef Guest',
+    guestName = 'A guest',
+    dishName = 'an order',
+    waitingCount = 1,
+  }) {
+    if (state.visible && state.isBriefing) return;
+    if (isOnCooldown('wave', 6.5)) return;
+
+    const text = waitingCount >= 3
+      ? `Busy wave incoming, ${chefDesignation}! ${waitingCount} guests waiting — ${guestName} wants ${dishName}!`
+      : `Incoming guest, ${chefDesignation}! ${guestName} just ordered ${dishName}!`;
+
+    say(text, {
+      tag: waitingCount >= 3 ? 'WAVE RUSH!' : 'NEW GUEST',
+      mood: waitingCount >= 3 ? HEAD_CHEF_MOODS.EXCITED : HEAD_CHEF_MOODS.CHEERFUL,
+      duration: 4.0,
+    });
+  }
+
+  function reportHazardAlert(
+    hazardType,
+    isImpact = false,
+    chefDesignation = 'Chef Guest',
+    customLabel = ''
+  ) {
+    const label = customLabel
+      ? customLabel.toLowerCase()
+      : HAZARD_LABELS[hazardType] || 'kitchen hazard';
+    if (isImpact) {
+      say(`Watch that ${label}, ${chefDesignation}! Catch your balance and keep cooking!`, {
+        tag: 'HAZARD HIT!',
+        mood: HEAD_CHEF_MOODS.ALERT,
+        duration: 4.0,
+      });
+      return;
+    }
+
+    if (state.visible && state.isBriefing) return;
+    if (isOnCooldown('hazard_telegraph', 7.0)) return;
+    say(`Heads up, ${chefDesignation}! ${label[0].toUpperCase()}${label.slice(1)} warning on the floor — step clear!`, {
+      tag: 'HAZARD ALERT',
+      mood: HEAD_CHEF_MOODS.ALERT,
+      duration: 3.8,
+    });
+  }
+
+  function observeCountdownMilestones({
+    timer,
+    maxTimer,
+    chefDesignation = 'Chef Guest',
+    ordersServed = 0,
+    ordersTarget = 4,
+  }) {
+    if (ordersServed >= ordersTarget) return;
+    const whole = Math.ceil(timer);
+    const halfwayMark = Math.floor(maxTimer * 0.5);
+
+    if (
+      maxTimer >= 70 &&
+      whole === halfwayMark &&
+      !state.announcedMilestones.has('halfway')
+    ) {
+      state.announcedMilestones.add('halfway');
+      if (!state.isBriefing) {
+        const msg = formatCountdownMilestone({
+          secondsLeft: whole,
+          chefDesignation,
+          ordersServed,
+          ordersTarget,
+          isHalfway: true,
+        });
+        if (msg) say(msg.text, { tag: msg.tag, mood: msg.mood, duration: 4.2 });
+      }
+      return;
+    }
+
+    const milestones = [30, 15, 10, 5];
+    for (const mark of milestones) {
+      if (whole === mark && !state.announcedMilestones.has(mark)) {
+        state.announcedMilestones.add(mark);
+        if (mark > 10 && state.isBriefing) return;
+        const msg = formatCountdownMilestone({
+          secondsLeft: mark,
+          chefDesignation,
+          ordersServed,
+          ordersTarget,
+        });
+        if (msg) say(msg.text, { tag: msg.tag, mood: msg.mood, duration: 4.0 });
+        break;
+      }
+    }
+  }
+
+  function triggerEvent(eventType, context = {}) {
+    const nameTag = context.chefDesignation || 'Chef Guest';
+    switch (eventType) {
+      case 'WELCOME':
+        say(TUTORIAL_SCRIPTS.WELCOME[0], { tag: 'GUIDE', mood: HEAD_CHEF_MOODS.WAVING, duration: 7 });
+        break;
+      case 'ONBOARDING':
+        resetShiftTracking();
+        startOnboardingBriefing(context.chefDesignation, context.levelConfig);
+        break;
+      case 'LEVEL_INTRO':
+        resetShiftTracking();
+        say(
+          context.introText || TUTORIAL_SCRIPTS.CONTROLS,
+          { tag: `SHIFT ${context.level || 1}`, mood: HEAD_CHEF_MOODS.EXCITED, duration: 6.5 }
+        );
+        break;
+      case 'ORDER_SERVED':
+        reportOrderServed({
+          chefDesignation: nameTag,
+          ordersServed: context.ordersServed ?? 1,
+          ordersTarget: context.ordersTarget ?? 4,
+          combo: context.combo ?? 1,
+          dishName: context.dishName || '',
+        });
+        break;
+      case 'CUSTOMER_WAVE':
+        reportCustomerWave({
+          chefDesignation: nameTag,
+          guestName: context.guestName,
+          dishName: context.dishName,
+          waitingCount: context.waitingCount ?? 1,
+        });
+        break;
+      case 'HAZARD':
+        reportHazardAlert(context.hazardType, Boolean(context.isImpact ?? true), nameTag);
+        break;
+      case 'HAZARD_TELEGRAPH':
+        reportHazardAlert(context.hazardType, false, nameTag);
+        break;
+      case 'COMBO':
+        if (!state.announcedCombos.has(context.combo)) {
+          state.announcedCombos.add(context.combo);
+          say(
+            `${TUTORIAL_SCRIPTS.COMBO_PRAISE} (x${context.combo || 2}, ${nameTag}!)`,
+            { tag: `COMBO x${context.combo || 2}`, mood: HEAD_CHEF_MOODS.PROUD, duration: 3.8 }
+          );
+        }
+        break;
+      case 'LOW_TIME':
+        say(TUTORIAL_SCRIPTS.TIME_LOW, { tag: 'HURRY', mood: HEAD_CHEF_MOODS.ALERT, duration: 4.5 });
+        break;
+      case 'WIN':
+        if (context.isMasterFinale) {
+          say(
+            `Historic summit victory, ${nameTag}! You conquered the Grand Banana-Leaf Sadya and earned the Master Mountain Chef crown!`,
+            {
+              tag: 'MASTER CHEF!',
+              mood: HEAD_CHEF_MOODS.EXCITED,
+              duration: 7.5,
+            }
+          );
+        } else {
+          say(`Bravo, ${nameTag}! The lodge guests are raving — next mountain shift unlocked!`, {
+            tag: 'BRAVO',
+            mood: HEAD_CHEF_MOODS.PROUD,
+            duration: 6,
+          });
+        }
+        break;
+      case 'LOSE':
+        say(`The blizzard beat the clock this time, ${nameTag}. Catch your breath and try again!`, {
+          tag: 'SHIFT END',
+          mood: HEAD_CHEF_MOODS.ALERT,
+          duration: 6,
+        });
+        break;
+      default:
+        break;
+    }
+  }
+
+  function update(dt) {
+    state.elapsed += dt;
+    state.bobPhase += dt * 3.4;
+    if (state.gestureTimer > 0) {
+      state.gestureTimer = Math.max(0, state.gestureTimer - dt);
+    }
+
+    // Periodic friendly eye blink
+    state.blinkTimer -= dt;
+    if (state.blinkTimer <= 0) {
+      if (state.blinking) {
+        state.blinking = false;
+        state.blinkTimer = 2.4 + Math.random() * 2.2;
+      } else {
+        state.blinking = true;
+        state.blinkTimer = 0.14;
+      }
+    }
+
+    if (state.visible && state.text) {
+      const typingSpeed = 75;
+      let holdDt = dt;
+
+      // Smooth typewriter reveal (75 chars/sec), carrying leftover dt into hold timer
+      if (state.revealedChars < state.text.length) {
+        const timeToFinishType = (state.text.length - state.revealedChars) / typingSpeed;
+        state.revealedChars = Math.min(state.text.length, state.revealedChars + dt * typingSpeed);
+        const count = Math.max(1, Math.floor(state.revealedChars));
+        const nextSlice = state.text.slice(0, count);
+        if (nextSlice !== state.displayedText) {
+          state.displayedText = nextSlice;
+          syncDOM();
+        }
+        holdDt = Math.max(0, dt - timeToFinishType);
+      }
+
+      if (holdDt > 0 && state.revealedChars >= state.text.length && state.remainingTime > 0) {
+        state.remainingTime -= holdDt;
+        if (state.remainingTime <= 0) {
+          if (state.queue.length > 0) {
+            const next = state.queue.shift();
+            state.stepIndex += 1;
+            presentEntry(next, { isBriefing: state.isBriefing });
+          } else {
+            dismiss();
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    say,
+    sayQueue,
+    startOnboardingBriefing,
+    nextStep,
+    dismiss,
+    resetShiftTracking,
+    syncTutorialStep,
+    reportOrderServed,
+    reportCustomerWave,
+    reportHazardAlert,
+    observeCountdownMilestones,
+    triggerEvent,
+    update,
+    isBriefingActive: () => state.visible && state.isBriefing,
+    getCurrentCallout: () => ({ ...state }),
+    getVisualState: () => ({
+      bobPhase: state.bobPhase,
+      mood: state.mood,
+      gesturing: state.gestureTimer > 0,
+      talking: state.visible && state.revealedChars < state.text.length,
+      blinking: state.blinking,
+      visible: state.visible,
+    }),
+  };
+}
+
+/**
+ * Computes the current step-by-step Level 1 Tutorial target station & prompt
+ * so glowing highlights guide Chef [Name] through:
+ *  (1) Pick Ingredient A -> Place at Prep -> (2) Pick Ingredient B -> (3) Combine at Prep -> (4) Serve!
+ */
+function computeLevel1TutorialGuide(state) {
+  if (!state || state.currentLevel !== 1) return null;
+  if (state.gamePhase !== 'PLAYING') return null;
+  if ((state.ordersServed || 0) >= (state.ordersTarget || 2)) return null;
+
+  const stations = Array.isArray(state.stations) ? state.stations : [];
+  const customers = (state.activeCustomers || []).filter((c) => c.state !== 'LEAVING');
+  const player = state.player;
+  if (!player || stations.length === 0) return null;
+
+  const prepCenter = stations.find((s) => s.id === 'prep_center')
+    || stations.find((s) => s.type === 'PREP_COUNTER');
+
+  // Step 4: Chef is holding a finished dish -> guide to matching customer Service Counter bay
+  if (player.heldDish) {
+    const recipe = getRecipeById(player.heldDish.recipeId);
+    const matchingCustomer = customers.find((c) => c.recipeId === player.heldDish.recipeId) || customers[0];
+    const serveBay = matchingCustomer
+      ? stations.find((s) => s.type === 'SERVING_COUNTER' && s.slotIndex === matchingCustomer.slotIndex)
+      : stations.find((s) => s.type === 'SERVING_COUNTER');
+
+    if (serveBay) {
+      return {
+        stepNumber: 4,
+        stepKey: `4_serve_${serveBay.id}_${player.heldDish.recipeId}`,
+        targetStationId: serveBay.id,
+        badgeText: 'STEP 4: SERVE!',
+        recipeName: recipe?.name || 'Dish',
+        instruction: matchingCustomer
+          ? `Serve ${recipe?.name || 'the dish'} to ${matchingCustomer.name} at the Banana-Leaf Service Counter!`
+          : `Serve ${recipe?.name || 'the dish'} at the Banana-Leaf Service Counter!`,
+      };
+    }
+  }
+
+  // Step 3b: Finished dish sitting on Prep/Stove/Plating -> pick it up
+  const stationWithDish = stations.find((s) => s.platedDish);
+  if (stationWithDish) {
+    const recipe = getRecipeById(stationWithDish.platedDish.recipeId);
+    return {
+      stepNumber: 3,
+      stepKey: `3_pickup_${stationWithDish.id}_${stationWithDish.platedDish.recipeId}`,
+      targetStationId: stationWithDish.id,
+      badgeText: 'TAKE DISH!',
+      recipeName: recipe?.name || 'Dish',
+      instruction: `Awesome! Pick up your plated ${recipe?.name || 'dish'} with Space / E or Click!`,
+    };
+  }
+
+  // Step 2 / Step 3: A prep or stove station already holds 1 ingredient
+  const partialStation = stations.find(
+    (s) => (s.type === 'PREP_COUNTER' || s.type === 'STOVE') && s.ingredients?.length === 1
+  );
+  if (partialStation) {
+    const ingAId = partialStation.ingredients[0];
+    const matchingRecipe = customers
+      .map((c) => getRecipeById(c.recipeId))
+      .find((r) => r && r.ingredients.includes(ingAId))
+      || ['filter_kaapi', 'coconut_dosa']
+        .map((id) => getRecipeById(id))
+        .find((r) => r && r.ingredients.includes(ingAId));
+
+    const ingBId = matchingRecipe?.ingredients.find((id) => id !== ingAId);
+    const ingB = getIngredientById(ingBId);
+
+    if (ingB && player.heldIngredientId === ingB.id) {
+      return {
+        stepNumber: 3,
+        stepKey: `3_combine_${partialStation.id}_${ingB.id}`,
+        targetStationId: partialStation.id,
+        badgeText: 'STEP 3: COMBINE!',
+        recipeName: matchingRecipe?.name || 'Dish',
+        instruction: `Combine ${ingB.shortLabel} at the ${partialStation.label} to make ${matchingRecipe?.name || 'the dish'}!`,
+      };
+    }
+
+    if (ingB) {
+      return {
+        stepNumber: 2,
+        stepKey: `2_pick_${ingB.id}`,
+        targetStationId: `bin_${ingB.id}`,
+        badgeText: `STEP 2: PICK ${ingB.shortLabel.toUpperCase()}`,
+        recipeName: matchingRecipe?.name || 'Dish',
+        instruction: `Step 2: Pick ${ingB.name} from the ${ingB.vesselType} station!`,
+      };
+    }
+  }
+
+  // Step 3a: Chef already picked Ingredient A -> guide to Central Prep Counter
+  if (player.heldIngredientId && prepCenter) {
+    const heldIng = getIngredientById(player.heldIngredientId);
+    return {
+      stepNumber: 3,
+      stepKey: `1_place_${prepCenter.id}_${player.heldIngredientId}`,
+      targetStationId: prepCenter.id,
+      badgeText: 'PLACE AT PREP!',
+      recipeName: '',
+      instruction: `Bring ${heldIng?.shortLabel || 'ingredient'} to the Central Prep Counter and press Space / E!`,
+    };
+  }
+
+  // Step 1: Guide Chef to pick Ingredient A for the active customer's recipe
+  const nextGuest = customers[0];
+  const targetRecipe = nextGuest
+    ? getRecipeById(nextGuest.recipeId)
+    : getRecipeById('filter_kaapi');
+  const firstIngId = targetRecipe?.ingredients?.[0] || 'coffee';
+  const firstIng = getIngredientById(firstIngId);
+
+  if (firstIng) {
+    return {
+      stepNumber: 1,
+      stepKey: `1_pick_${firstIng.id}_${state.ordersServed || 0}`,
+      targetStationId: `bin_${firstIng.id}`,
+      badgeText: `STEP 1: PICK ${firstIng.shortLabel.toUpperCase()}`,
+      recipeName: targetRecipe?.name || 'Dish',
+      instruction: nextGuest
+        ? `Order ${(state.ordersServed || 0) + 1}/2 (${nextGuest.name}): Grab ${firstIng.name} from the ${firstIng.vesselType} station!`
+        : `Step 1: Grab ${firstIng.name} from the ${firstIng.vesselType} station!`,
+    };
+  }
+
+  return null;
+}
+
+    return { HEAD_CHEF_MOODS, TUTORIAL_SCRIPTS, formatOrderCountCallout, formatCountdownMilestone, buildIntroSequence, renderHeadChefSprite, createHeadChefController, computeLevel1TutorialGuide };
+  })();
+
+  const __mod_state = (() => {
+/**
+ * QuickChef(G0115) — Centralized Game State Store
+ * Holds authoritative HUD, chef designation, progression, entity references, and phase state.
+ */
+
+const { MASTER_CHEF_TITLE,
+  SOUS_CHEF_LEVEL_THRESHOLD,
+  clampLevel,
+  formatChefDesignation,
+  sanitizeChefName } = __mod_storage;
+
+const GAME_PHASES = Object.freeze({
+  WELCOME: 'WELCOME',
+  LEVEL_SELECT: 'LEVEL_SELECT',
+  INTRO: 'INTRO',
+  PLAYING: 'PLAYING',
+  PAUSED: 'PAUSED',
+  LEVEL_COMPLETE: 'LEVEL_COMPLETE',
+  GAME_OVER: 'GAME_OVER',
+});
+
+function getChefDesignation(chefName, level = 1, masterChefEarned = false) {
+  return formatChefDesignation(chefName, level, masterChefEarned);
+}
+
+function getChefTierLabel(level = 1, masterChefEarned = false) {
+  if (masterChefEarned) return MASTER_CHEF_TITLE;
+  const lvl = clampLevel(level);
+  return lvl >= SOUS_CHEF_LEVEL_THRESHOLD ? 'Levels 7-12' : 'Levels 1-6';
+}
+
+const MAX_COMBO_MULTIPLIER = 5;
+
+/**
+ * Calculates base dish points, remaining-time speed bonus (patience + shift clock),
+ * and consecutive combo multiplier for a matching order delivery.
+ */
+function calculateServeScore({
+  recipe,
+  combo = 1,
+  customer = null,
+  levelTimer = 0,
+  maxTimer = 90,
+}) {
+  const basePoints = Math.max(0, Math.round(recipe?.baseScore ?? 120));
+  const patienceRatio = customer && customer.maxPatience > 0
+    ? Math.max(0, Math.min(1, customer.patience / customer.maxPatience))
+    : 0.5;
+  const timerRatio = maxTimer > 0
+    ? Math.max(0, Math.min(1, levelTimer / maxTimer))
+    : 0;
+
+  const speedBonus = Math.round(patienceRatio * 80 + timerRatio * 40);
+  const multiplier = Math.max(1, Math.min(MAX_COMBO_MULTIPLIER, Math.floor(combo || 1)));
+  const totalPoints = (basePoints + speedBonus) * multiplier;
+  const nextCombo = Math.min(MAX_COMBO_MULTIPLIER, multiplier + 1);
+
+  return {
+    basePoints,
+    speedBonus,
+    multiplier,
+    totalPoints,
+    nextCombo,
+  };
+}
+
+/**
+ * Computes 1–3 star mastery rating for a completed shift based on
+ * target score and remaining countdown margin.
+ */
+function calculateShiftStars({
+  score = 0,
+  targetScore = 500,
+  remainingTimer = 0,
+  maxTimer = 90,
+}) {
+  const target = Math.max(1, targetScore || 500);
+  const timeRatio = maxTimer > 0 ? Math.max(0, remainingTimer / maxTimer) : 0;
+  if (score >= target || (score >= Math.round(target * 0.9) && timeRatio >= 0.15)) {
+    return 3;
+  }
+  if (score >= Math.round(target * 0.72) || timeRatio >= 0.2) {
+    return 2;
+  }
+  return 1;
+}
+
+function createInitialState(savedProgress = {}) {
+  const chefName = sanitizeChefName(savedProgress.chefName || '');
+  const unlockedLevel = clampLevel(savedProgress.unlockedLevel || 1);
+  const masterChefEarned = Boolean(savedProgress.masterChefEarned);
+  const currentLevel = 1;
+
+  return {
+    // Core player & progression state
+    chefName,
+    chefTitle: getChefDesignation(chefName, unlockedLevel, masterChefEarned),
+    currentLevel,
+    unlockedLevel,
+    masterChefEarned,
+    highScores: { ...(savedProgress.highScores || {}) },
+    bestStars: { ...(savedProgress.bestStars || {}) },
+    muted: Boolean(savedProgress.muted),
+
+    // Active shift / HUD metrics
+    timer: 90,
+    maxTimer: 90,
+    score: 0,
+    combo: 1,
+    comboStreak: 0,
+    maxCombo: 1,
+    totalSpeedBonus: 0,
+    ordersServed: 0,
+    ordersTarget: 4,
+    activeCustomers: [],
+    gamePhase: GAME_PHASES.WELCOME,
+
+    // Arena runtime entity collections
+    player: null,
+    stations: [],
+    platedDishes: [],
+    activeHazards: [],
+    fxParticles: [],
+    floatingTexts: [],
+
+    // Subtle screen feedback (shake / flash)
+    screenShakeTimer: 0,
+    screenShakeDuration: 0.2,
+    screenShakeMagnitude: 0,
+    screenFlashTimer: 0,
+    screenFlashDuration: 0.2,
+    screenFlashAlpha: 0,
+    screenFlashColor: '#ffffff',
+
+    // Meta runtime diagnostics
+    elapsedTime: 0,
+    lastEndReason: '',
+  };
+}
+
+const gameState = createInitialState();
+
+const listeners = new Set();
+
+function getState() {
+  return gameState;
+}
+
+function subscribe(listener) {
+  if (typeof listener !== 'function') return () => {};
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function notifyStateChange(reason = 'update') {
+  for (const listener of listeners) {
+    listener(gameState, reason);
+  }
+}
+
+function setState(patch = {}, reason = 'patch') {
+  Object.assign(gameState, patch);
+  if (Object.prototype.hasOwnProperty.call(patch, 'chefName') && !patch.chefTitle) {
+    gameState.chefName = sanitizeChefName(gameState.chefName);
+    const tierLevel = gameState.gamePhase === GAME_PHASES.WELCOME
+      ? gameState.unlockedLevel
+      : gameState.currentLevel;
+    gameState.chefTitle = getChefDesignation(
+      gameState.chefName,
+      tierLevel,
+      gameState.masterChefEarned
+    );
+  }
+  notifyStateChange(reason);
+  return gameState;
+}
+
+function setGamePhase(nextPhase, reason = 'phase') {
+  if (!Object.values(GAME_PHASES).includes(nextPhase)) {
+    throw new Error(`Invalid gamePhase: ${nextPhase}`);
+  }
+  gameState.gamePhase = nextPhase;
+  notifyStateChange(reason);
+  return gameState.gamePhase;
+}
+
+function hydrateStateFromSave(savedProgress = {}) {
+  gameState.chefName = sanitizeChefName(savedProgress.chefName || '');
+  gameState.unlockedLevel = clampLevel(savedProgress.unlockedLevel || 1);
+  gameState.masterChefEarned = Boolean(savedProgress.masterChefEarned);
+  gameState.highScores = { ...(savedProgress.highScores || {}) };
+  gameState.bestStars = { ...(savedProgress.bestStars || {}) };
+  gameState.muted = Boolean(savedProgress.muted);
+
+  const designationLevel = gameState.gamePhase === GAME_PHASES.WELCOME
+    ? gameState.unlockedLevel
+    : gameState.currentLevel;
+  gameState.chefTitle = getChefDesignation(
+    gameState.chefName,
+    designationLevel,
+    gameState.masterChefEarned
+  );
+
+  notifyStateChange('hydrate');
+  return gameState;
+}
+
+function updateBestScoreInState(levelNumber, score) {
+  const lvl = clampLevel(levelNumber);
+  const cleanScore = Math.max(0, Math.floor(Number(score) || 0));
+  const prev = gameState.highScores[lvl] || 0;
+  if (cleanScore > prev) {
+    gameState.highScores = {
+      ...gameState.highScores,
+      [lvl]: cleanScore,
+    };
+    notifyStateChange('bestScore');
+  }
+  return gameState.highScores[lvl] || 0;
+}
+
+function updateBestStarsInState(levelNumber, stars) {
+  const lvl = clampLevel(levelNumber);
+  const cleanStars = Math.max(1, Math.min(3, Math.floor(Number(stars) || 1)));
+  const prev = gameState.bestStars[lvl] || 0;
+  if (cleanStars > prev) {
+    gameState.bestStars = {
+      ...gameState.bestStars,
+      [lvl]: cleanStars,
+    };
+    notifyStateChange('bestStars');
+  }
+  return gameState.bestStars[lvl] || 0;
+}
+
+function resetForLevel(levelConfig, nextPhase = GAME_PHASES.PLAYING) {
+  const timerSeconds = levelConfig?.timerSeconds ?? 90;
+  const ordersTarget = levelConfig?.customerCount ?? 4;
+  const levelNum = clampLevel(levelConfig?.level ?? 1);
+
+  gameState.currentLevel = levelNum;
+  const designationLevel = nextPhase === GAME_PHASES.WELCOME
+    ? gameState.unlockedLevel
+    : levelNum;
+  gameState.chefTitle = getChefDesignation(
+    gameState.chefName,
+    designationLevel,
+    gameState.masterChefEarned
+  );
+
+  gameState.timer = timerSeconds;
+  gameState.maxTimer = timerSeconds;
+  gameState.score = 0;
+  gameState.combo = 1;
+  gameState.comboStreak = 0;
+  gameState.maxCombo = 1;
+  gameState.totalSpeedBonus = 0;
+  gameState.ordersServed = 0;
+  gameState.ordersTarget = ordersTarget;
+  gameState.activeCustomers = [];
+  gameState.platedDishes = [];
+  gameState.activeHazards = [];
+  gameState.fxParticles = [];
+  gameState.floatingTexts = [];
+  gameState.screenShakeTimer = 0;
+  gameState.screenShakeMagnitude = 0;
+  gameState.screenFlashTimer = 0;
+  gameState.screenFlashAlpha = 0;
+  gameState.lastEndReason = '';
+  gameState.gamePhase = nextPhase;
+
+  notifyStateChange('resetForLevel');
+  return gameState;
+}
+
+    return { GAME_PHASES, MAX_COMBO_MULTIPLIER, gameState, getChefDesignation, getChefTierLabel, calculateServeScore, calculateShiftStars, createInitialState, getState, subscribe, notifyStateChange, setState, setGamePhase, hydrateStateFromSave, updateBestScoreInState, updateBestStarsInState, resetForLevel };
+  })();
+
+  const __mod_entities = (() => {
+/**
+ * QuickChef(G0115) — South Indian Kitchen Arena Entities & Station Layout
+ * Defines player chef, copper/stone ingredient stations, central prep counter,
+ * compost/trash bin, banana-leaf plating pass, and customer service bays.
+ */
+
+const { INGREDIENTS, getRecipesForPool } = __mod_recipes;
+const { distanceBetweenPoints,
+  getEntityCenter,
+  resolveAABBMovement } = __mod_collision;
+
+const ARENA_CONFIG = Object.freeze({
+  canvasWidth: 1280,
+  canvasHeight: 720,
+  floorBounds: {
+    x: 110,
+    y: 190,
+    width: 1060,
+    height: 450,
+  },
+});
+
+const STATION_TYPES = Object.freeze({
+  INGREDIENT_BIN: 'INGREDIENT_BIN',
+  PREP_COUNTER: 'PREP_COUNTER',
+  STOVE: 'STOVE',
+  PLATING_COUNTER: 'PLATING_COUNTER',
+  SERVING_COUNTER: 'SERVING_COUNTER',
+  TRASH_BIN: 'TRASH_BIN',
+});
+
+function createPlayerChef(x = 618, y = 480, designation = 'Chef Guest') {
+  return {
+    id: 'player_chef',
+    designation,
+    x,
+    y,
+    width: 44,
+    height: 44,
+    vx: 0,
+    vy: 0,
+    speed: 275,
+    facing: 'down',
+    facingX: 0,
+    facingY: 1,
+    heldType: null, // 'INGREDIENT' | 'DISH' | null
+    heldIngredientId: null,
+    heldDish: null,
+    stunTimer: 0,
+    slipTimer: 0,
+    slowTimer: 0,
+    slowFactor: 1,
+    pushVx: 0,
+    pushVy: 0,
+    hazardLabel: '',
+    walkCycle: 0,
+    interactRange: 84,
+    moveTarget: null, // { x, y } world center target for click-to-move
+    pendingStationId: null,
+    stallTimer: 0,
+  };
+}
+
+function resolveFacingDirection(dx, dy, fallback = 'down') {
+  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return fallback;
+  const horiz = dx > 0.25 ? 'right' : dx < -0.25 ? 'left' : '';
+  const vert = dy > 0.25 ? 'down' : dy < -0.25 ? 'up' : '';
+  if (vert && horiz) return `${vert}-${horiz}`;
+  return vert || horiz || fallback;
+}
+
+/**
+ * Updates 2D Chef movement cleanly from either 8-directional keyboard input
+ * or mouse click-to-move waypoints, resolving solid station collisions.
+ */
+function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt) {
+  if (!player) return { arrivedAtTarget: false };
+
+  if (player.slowTimer > 0) {
+    player.slowTimer = Math.max(0, player.slowTimer - dt);
+    if (player.slowTimer === 0) {
+      player.slowFactor = 1;
+      player.hazardLabel = '';
+    }
+  }
+
+  const pushVx = player.pushVx || 0;
+  const pushVy = player.pushVy || 0;
+
+  if (player.stunTimer > 0) {
+    player.stunTimer = Math.max(0, player.stunTimer - dt);
+    player.vx = 0;
+    player.vy = 0;
+    if (Math.abs(pushVx) > 0.1 || Math.abs(pushVy) > 0.1) {
+      resolveAABBMovement(player, pushVx * dt, pushVy * dt, stations, floorBounds);
+    }
+    player.pushVx = 0;
+    player.pushVy = 0;
+    return { arrivedAtTarget: false };
+  }
+
+  const slowScale = player.slowTimer > 0 ? Math.max(0.25, Math.min(1, player.slowFactor || 0.5)) : 1;
+  const effectiveSpeed = player.speed * slowScale;
+
+  let dirX = keyboardVec?.x || 0;
+  let dirY = keyboardVec?.y || 0;
+  const hasKeyboardMove = dirX !== 0 || dirY !== 0;
+  let arrivedAtTarget = false;
+
+  // Keyboard input immediately takes priority over click-to-move
+  if (hasKeyboardMove) {
+    player.moveTarget = null;
+    player.pendingStationId = null;
+    player.stallTimer = 0;
+    const len = Math.hypot(dirX, dirY) || 1;
+    dirX /= len;
+    dirY /= len;
+  } else if (player.moveTarget) {
+    const center = getEntityCenter(player);
+    const dx = player.moveTarget.x - center.x;
+    const dy = player.moveTarget.y - center.y;
+    const dist = distanceBetweenPoints(center.x, center.y, player.moveTarget.x, player.moveTarget.y);
+
+    if (dist <= 6) {
+      player.moveTarget = null;
+      player.stallTimer = 0;
+      arrivedAtTarget = true;
+      dirX = 0;
+      dirY = 0;
+    } else {
+      dirX = dx / dist;
+      dirY = dy / dist;
+
+      // Prevent snapping past target on single frame
+      const maxStep = effectiveSpeed * dt;
+      if (dist < maxStep && maxStep > 0) {
+        const scale = dist / maxStep;
+        dirX *= scale;
+        dirY *= scale;
+      }
+    }
+  }
+
+  player.vx = dirX * effectiveSpeed;
+  player.vy = dirY * effectiveSpeed;
+
+  if (Math.abs(dirX) > 0.01 || Math.abs(dirY) > 0.01) {
+    const norm = Math.hypot(dirX, dirY) || 1;
+    player.facingX = dirX / norm;
+    player.facingY = dirY / norm;
+    player.facing = resolveFacingDirection(player.facingX, player.facingY, player.facing);
+    player.walkCycle += dt * (13 * slowScale);
+  }
+
+  const prevX = player.x;
+  const prevY = player.y;
+  resolveAABBMovement(
+    player,
+    (player.vx + pushVx) * dt,
+    (player.vy + pushVy) * dt,
+    stations,
+    floorBounds
+  );
+
+  // Clear one-frame external mist-gust impulse cleanly after AABB-resolved motion
+  player.pushVx = 0;
+  player.pushVy = 0;
+
+  // Stop click-to-move gracefully if blocked against a solid kitchen counter
+  if (player.moveTarget && !hasKeyboardMove) {
+    const moved = Math.hypot(player.x - prevX, player.y - prevY);
+    const minExpectedStep = Math.max(0.05, effectiveSpeed * dt * 0.15);
+    if (moved < minExpectedStep) {
+      player.stallTimer += dt;
+      if (player.stallTimer >= 0.18) {
+        player.moveTarget = null;
+        player.pendingStationId = null;
+        player.stallTimer = 0;
+        player.vx = 0;
+        player.vy = 0;
+      }
+    } else {
+      player.stallTimer = 0;
+    }
+  }
+
+  return { arrivedAtTarget };
+}
+
+function createStation(config) {
+  return {
+    id: config.id,
+    type: config.type,
+    label: config.label || config.type,
+    x: config.x,
+    y: config.y,
+    width: config.width ?? 82,
+    height: config.height ?? 62,
+    solid: config.solid !== false,
+    interactionRadius: config.interactionRadius ?? 90,
+    interactionPadding: config.interactionPadding ?? 26,
+    vesselType: config.vesselType || null, // 'copper' | 'stone' | null
+    activeInLevel: config.activeInLevel !== false,
+    slotIndex: config.slotIndex ?? null,
+    ingredientId: config.ingredientId || null,
+    ingredients: [],
+    matchedRecipeId: null,
+    cookProgress: 0,
+    cookDuration: config.cookDuration ?? 2.5,
+    status: 'IDLE', // 'IDLE' | 'MIXING' | 'COOKING' | 'READY'
+    platedDish: null,
+    servedDish: null,
+    servedFlashTimer: 0,
+    invalidFlashTimer: 0,
+    readyPulseTimer: 0,
+    chilledTimer: 0,
+  };
+}
+
+function createPlatedDish(recipeId, x = 0, y = 0) {
+  return {
+    id: `dish_${recipeId}_${Math.random().toString(36).slice(2, 7)}`,
+    recipeId,
+    x,
+    y,
+    width: 38,
+    height: 30,
+    servedOn: 'banana_leaf',
+    freshness: 1,
+  };
+}
+
+const CUSTOMER_NAMES = [
+  'Skier Priya',
+  'Ranger Arjun',
+  'Climber Meera',
+  'Guide Karthik',
+  'Hiker Divya',
+  'Captain Vikram',
+];
+
+function createCustomer({
+  id,
+  name,
+  recipeId,
+  patienceSeconds = 36,
+  slotIndex = 0,
+  x = 393,
+  y = 120,
+  startY = null,
+}) {
+  return {
+    id: id || `cust_${Date.now()}_${slotIndex}_${Math.random().toString(36).slice(2, 5)}`,
+    name: name || CUSTOMER_NAMES[slotIndex % CUSTOMER_NAMES.length],
+    recipeId,
+    patience: patienceSeconds,
+    maxPatience: patienceSeconds,
+    slotIndex,
+    x,
+    y: startY ?? y - 30,
+    targetX: x,
+    targetY: y,
+    width: 46,
+    height: 52,
+    state: 'ENTERING', // 'ENTERING' | 'WAITING' | 'SERVED' | 'ANGRY' | 'LEAVING'
+    leaveTimer: 0,
+    bobOffset: slotIndex * 1.1,
+  };
+}
+
+/**
+ * Manages staggered guest arrivals at open Service Counter slots, smooth entrance motion,
+ * patience countdowns, and replacement spawning until shift orders are filled.
+ */
+function createCustomerSpawner(levelConfig, customerSlots = []) {
+  const maxConcurrent = Math.max(1, levelConfig?.maxConcurrentCustomers ?? 2);
+  const ordersTarget = Math.max(1, levelConfig?.customerCount ?? 4);
+  const patienceSeconds = levelConfig?.customerPatienceSeconds ?? 36;
+  const recipePool = Array.isArray(levelConfig?.recipePool) && levelConfig.recipePool.length > 0
+    ? levelConfig.recipePool
+    : ['filter_kaapi'];
+
+  let spawnTimer = 0.25;
+  let spawnCounter = 0;
+
+  function pickNextRecipeId() {
+    const idx = spawnCounter % recipePool.length;
+    if (spawnCounter < recipePool.length) {
+      return recipePool[idx];
+    }
+    return recipePool[Math.floor(Math.random() * recipePool.length)];
+  }
+
+  function spawnInOpenSlot(activeCustomers) {
+    const occupiedSlots = new Set(activeCustomers.map((c) => c.slotIndex));
+    const openSlot = customerSlots.find((s) => !occupiedSlots.has(s.slotIndex));
+    if (!openSlot) return null;
+
+    const recipeId = pickNextRecipeId();
+    const guestName = CUSTOMER_NAMES[spawnCounter % CUSTOMER_NAMES.length];
+    spawnCounter += 1;
+
+    return createCustomer({
+      id: `cust_${spawnCounter}_${openSlot.slotIndex}`,
+      name: guestName,
+      recipeId,
+      patienceSeconds,
+      slotIndex: openSlot.slotIndex,
+      x: openSlot.x,
+      y: openSlot.y,
+      startY: openSlot.y - 34,
+    });
+  }
+
+  function update(activeCustomers = [], dt = 0, ordersServed = 0) {
+    const events = [];
+    const nextCustomers = [];
+
+    for (const customer of activeCustomers) {
+      if (customer.state === 'ENTERING') {
+        const dy = customer.targetY - customer.y;
+        if (Math.abs(dy) > 1.5) {
+          customer.y += Math.sign(dy) * Math.min(Math.abs(dy), 72 * dt);
+        }
+        if (Math.abs(customer.targetY - customer.y) <= 1.5) {
+          customer.y = customer.targetY;
+          customer.state = 'WAITING';
+        }
+        nextCustomers.push(customer);
+      } else if (customer.state === 'WAITING') {
+        customer.patience = Math.max(0, customer.patience - dt);
+        if (customer.patience <= 0) {
+          customer.state = 'LEAVING';
+          customer.leaveTimer = 1.05;
+          events.push({ kind: 'CUSTOMER_LOST', customer });
+        }
+        nextCustomers.push(customer);
+      } else if (customer.state === 'LEAVING') {
+        customer.leaveTimer -= dt;
+        customer.y -= 28 * dt;
+        if (customer.leaveTimer > 0) {
+          nextCustomers.push(customer);
+        }
+      } else {
+        nextCustomers.push(customer);
+      }
+    }
+
+    const activeWaitingOrEntering = nextCustomers.filter((c) => c.state !== 'LEAVING').length;
+    const stillNeeded = ordersServed + activeWaitingOrEntering < ordersTarget;
+
+    if (stillNeeded && nextCustomers.length < maxConcurrent) {
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        const spawned = spawnInOpenSlot(nextCustomers);
+        if (spawned) {
+          nextCustomers.push(spawned);
+          events.push({ kind: 'CUSTOMER_ARRIVED', customer: spawned });
+          spawnTimer = nextCustomers.length < Math.min(2, maxConcurrent) ? 1.1 : 2.1;
+        }
+      }
+    }
+
+    return { customers: nextCustomers, events };
+  }
+
+  return {
+    update,
+    spawnInOpenSlot,
+    getTotalSpawned: () => spawnCounter,
+  };
+}
+
+/**
+ * Generates the single-screen 2D South Indian kitchen arena layout:
+ *  - Top Service Counter with 4 customer slots & fresh banana-leaf mats
+ *  - Left & Right Copper/Stone South Indian Ingredient Stations
+ *  - Central Prep Counter flanked by Dosa Tawa & Hearth Stove
+ *  - Bottom Banana-Leaf Plating Pass & Compost/Trash Bin
+ */
+function createDefaultKitchenLayout(levelConfig) {
+  const poolRecipes = getRecipesForPool(levelConfig?.recipePool);
+  const activeIngredients = [];
+  for (const recipe of poolRecipes) {
+    for (const ing of recipe.ingredients) {
+      if (!activeIngredients.includes(ing)) {
+        activeIngredients.push(ing);
+      }
+    }
+  }
+
+  const stations = [];
+
+  // 1. Top Service Counter Bays aligned directly opposite the 4 Customer Slots
+  const serviceBayPositions = [
+    { slotIndex: 0, x: 342, customerX: 393 },
+    { slotIndex: 1, x: 494, customerX: 545 },
+    { slotIndex: 2, x: 646, customerX: 697 },
+    { slotIndex: 3, x: 798, customerX: 849 },
+  ];
+
+  const customerSlots = serviceBayPositions.map(({ slotIndex, x, customerX }) => {
+    stations.push(
+      createStation({
+        id: `serve_${slotIndex}`,
+        type: STATION_TYPES.SERVING_COUNTER,
+        label: `Leaf Bay ${slotIndex + 1}`,
+        slotIndex,
+        x,
+        y: 186,
+        width: 146,
+        height: 54,
+        interactionRadius: 96,
+      })
+    );
+    return { slotIndex, x: customerX, y: 120 };
+  });
+
+  // 2. Central Kitchen Island: Dosa Tawa (Left), Central Prep Counter (Center), Hearth Stove (Right)
+  //    86px walkways between stations so the 44px chef navigates freely without snagging.
+  stations.push(
+    createStation({
+      id: 'stove_1',
+      type: STATION_TYPES.STOVE,
+      label: 'Dosa Tawa',
+      x: 386,
+      y: 386,
+      width: 92,
+      height: 68,
+    }),
+    createStation({
+      id: 'prep_center',
+      type: STATION_TYPES.PREP_COUNTER,
+      label: 'Prep Counter',
+      x: 564,
+      y: 380,
+      width: 152,
+      height: 76,
+      interactionRadius: 98,
+    }),
+    createStation({
+      id: 'stove_2',
+      type: STATION_TYPES.STOVE,
+      label: 'Hearth Stove',
+      x: 802,
+      y: 386,
+      width: 92,
+      height: 68,
+    })
+  );
+
+  // 3. Bottom Pass: Banana Leaf Plating Station & Compost/Trash Bin
+  stations.push(
+    createStation({
+      id: 'plate_1',
+      type: STATION_TYPES.PLATING_COUNTER,
+      label: 'Banana Leaves',
+      x: 584,
+      y: 558,
+      width: 112,
+      height: 60,
+    }),
+    createStation({
+      id: 'trash_1',
+      type: STATION_TYPES.TRASH_BIN,
+      label: 'Compost Bin',
+      x: 938,
+      y: 556,
+      width: 88,
+      height: 62,
+    })
+  );
+
+  // 4. Copper & Stone Ingredient Stations along Left & Right Kitchen Wings
+  const allIngredientIds = Object.keys(INGREDIENTS);
+  const leftX = 122;
+  const rightX = 1072;
+  const startY = 236;
+  const stepY = 78;
+
+  allIngredientIds.forEach((ingredientId, idx) => {
+    const ing = INGREDIENTS[ingredientId];
+    const isLeft = idx % 2 === 0;
+    const row = Math.floor(idx / 2);
+    stations.push(
+      createStation({
+        id: `bin_${ingredientId}`,
+        type: STATION_TYPES.INGREDIENT_BIN,
+        label: ing.shortLabel,
+        ingredientId,
+        vesselType: ing.vesselType || (isLeft ? 'copper' : 'stone'),
+        activeInLevel: activeIngredients.includes(ingredientId),
+        x: isLeft ? leftX : rightX,
+        y: startY + row * stepY,
+        width: 86,
+        height: 62,
+      })
+    );
+  });
+
+  return {
+    floorBounds: { ...ARENA_CONFIG.floorBounds },
+    stations,
+    customerSlots,
+    activeIngredients,
+  };
+}
+
+    return { ARENA_CONFIG, STATION_TYPES, createPlayerChef, resolveFacingDirection, updatePlayerChef, createStation, createPlatedDish, createCustomer, createCustomerSpawner, createDefaultKitchenLayout };
+  })();
+
+  const __mod_hazards = (() => {
+/**
+ * QuickChef(G0115) — Structured 2D Arena Hazard Pattern Engine
+ * Implements structured, readable spatial hazard patterns with explicit:
+ *   1. TELEGRAPH warning (visual outline, countdown ring/timer, wind/station preview)
+ *   2. ACTIVE hazard (movement slow, brief station chill/block, or directional mist gust push)
+ *   3. COOLDOWN recovery state
+ */
+
+const { checkHazardCollisions,
+  circleRectOverlap,
+  rectsOverlap } = __mod_collision;
+
+const HAZARD_PHASES = Object.freeze({
+  IDLE: 'IDLE',
+  TELEGRAPH: 'TELEGRAPH',
+  ACTIVE: 'ACTIVE',
+  COOLDOWN: 'COOLDOWN',
+});
+
+const HAZARD_TYPES = Object.freeze({
+  STEAM_VENT: 'STEAM_VENT',
+  SLIPPERY_FROST: 'SLIPPERY_FROST',
+  HOT_PAN_FLARE: 'HOT_PAN_FLARE',
+  GUST_DRAFT: 'GUST_DRAFT',
+});
+
+const HAZARD_EFFECTS = Object.freeze({
+  SLOW: 'SLOW',
+  CHILL_STATION: 'CHILL_STATION',
+  PUSH: 'PUSH',
+});
+
+const HAZARD_DEFAULTS = Object.freeze({
+  [HAZARD_TYPES.STEAM_VENT]: {
+    label: 'Steam Vent',
+    shape: 'CIRCLE',
+    radius: 48,
+    effect: HAZARD_EFFECTS.SLOW,
+    slowMultiplier: 0.44,
+    slowDuration: 1.5,
+    cooldown: 1.35,
+    pushForce: 0,
+  },
+  [HAZARD_TYPES.SLIPPERY_FROST]: {
+    label: 'Frost Chill',
+    shape: 'CIRCLE',
+    radius: 54,
+    effect: HAZARD_EFFECTS.CHILL_STATION,
+    slowMultiplier: 0.52,
+    slowDuration: 1.25,
+    chillDuration: 2.8,
+    cooldown: 1.5,
+    pushForce: 0,
+  },
+  [HAZARD_TYPES.HOT_PAN_FLARE]: {
+    label: 'Tawa Flare',
+    shape: 'CIRCLE',
+    radius: 52,
+    effect: HAZARD_EFFECTS.SLOW,
+    slowMultiplier: 0.48,
+    slowDuration: 1.35,
+    cooldown: 1.4,
+    pushForce: 95,
+  },
+  [HAZARD_TYPES.GUST_DRAFT]: {
+    label: 'Mist Gust',
+    shape: 'CORRIDOR',
+    radius: null,
+    effect: HAZARD_EFFECTS.PUSH,
+    slowMultiplier: 1,
+    slowDuration: 0,
+    cooldown: 1.45,
+    pushForce: 195,
+  },
+});
+
+// Structured walkable lane anchors inside the 1280x720 alpine kitchen arena
+const LANE_WAYPOINTS = Object.freeze([
+  { x: 297, y: 310, zone: 'UPPER_AISLE', laneName: 'Upper West Pass' },
+  { x: 470, y: 310, zone: 'UPPER_AISLE', laneName: 'Upper Aisle' },
+  { x: 640, y: 310, zone: 'UPPER_AISLE', laneName: 'Upper Center' },
+  { x: 810, y: 310, zone: 'UPPER_AISLE', laneName: 'Upper Aisle' },
+  { x: 983, y: 310, zone: 'UPPER_AISLE', laneName: 'Upper East Pass' },
+  { x: 297, y: 405, zone: 'MID_AISLE', laneName: 'West Pass' },
+  { x: 983, y: 405, zone: 'MID_AISLE', laneName: 'East Pass' },
+  { x: 297, y: 506, zone: 'LOWER_AISLE', laneName: 'Lower West Pass' },
+  { x: 495, y: 506, zone: 'LOWER_AISLE', laneName: 'Lower Aisle' },
+  { x: 640, y: 506, zone: 'LOWER_AISLE', laneName: 'Lower Center' },
+  { x: 785, y: 506, zone: 'LOWER_AISLE', laneName: 'Lower Aisle' },
+  { x: 983, y: 506, zone: 'LOWER_AISLE', laneName: 'Lower East Pass' },
+]);
+
+// Readable horizontal and vertical mist-gust corridors across walkable kitchen aisles
+const GUST_CORRIDORS = Object.freeze([
+  {
+    cx: 640,
+    cy: 310,
+    width: 520,
+    height: 82,
+    pushX: 1,
+    pushY: 0,
+    dirLabel: 'EAST',
+    laneName: 'Upper Aisle',
+  },
+  {
+    cx: 640,
+    cy: 506,
+    width: 520,
+    height: 82,
+    pushX: -1,
+    pushY: 0,
+    dirLabel: 'WEST',
+    laneName: 'Lower Aisle',
+  },
+  {
+    cx: 640,
+    cy: 310,
+    width: 520,
+    height: 82,
+    pushX: -1,
+    pushY: 0,
+    dirLabel: 'WEST',
+    laneName: 'Upper Aisle',
+  },
+  {
+    cx: 640,
+    cy: 506,
+    width: 520,
+    height: 82,
+    pushX: 1,
+    pushY: 0,
+    dirLabel: 'EAST',
+    laneName: 'Lower Aisle',
+  },
+  {
+    cx: 297,
+    cy: 405,
+    width: 88,
+    height: 215,
+    pushX: 0,
+    pushY: 1,
+    dirLabel: 'SOUTH',
+    laneName: 'West Pass',
+  },
+  {
+    cx: 983,
+    cy: 405,
+    width: 88,
+    height: 215,
+    pushX: 0,
+    pushY: -1,
+    dirLabel: 'NORTH',
+    laneName: 'East Pass',
+  },
+]);
+
+const CHILLABLE_STATION_TYPES = new Set([
+  'INGREDIENT_BIN',
+  'PREP_COUNTER',
+  'STOVE',
+]);
+
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function getHazardCenter(hazard) {
+  if (typeof hazard.radius === 'number') {
+    return { x: hazard.x, y: hazard.y };
+  }
+  return {
+    x: hazard.cx ?? hazard.x + (hazard.width || 0) * 0.5,
+    y: hazard.cy ?? hazard.y + (hazard.height || 0) * 0.5,
+  };
+}
+
+function isCircleBlockedByStations(cx, cy, radius, stations = []) {
+  const paddedRadius = Math.max(12, radius - 8);
+  for (const st of stations) {
+    if (!st?.solid) continue;
+    if (circleRectOverlap({ x: cx, y: cy, radius: paddedRadius }, st)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function overlapsOtherSlot(candidate, candidateIsCircle, allSlots, selfId) {
+  for (const other of allSlots) {
+    if (!other || other.id === selfId) continue;
+    if (other.phase === HAZARD_PHASES.IDLE) continue;
+
+    if (candidateIsCircle && typeof other.radius === 'number') {
+      const dx = candidate.x - other.x;
+      const dy = candidate.y - other.y;
+      const minDist = (candidate.radius || 46) + other.radius + 14;
+      if (dx * dx + dy * dy < minDist * minDist) return true;
+    } else if (!candidateIsCircle && typeof other.radius !== 'number') {
+      if (rectsOverlap(candidate, other)) return true;
+    }
+  }
+  return false;
+}
+
+function createHazardSlot(pattern, index, subIndex = 0) {
+  const defaults = HAZARD_DEFAULTS[pattern.type] || HAZARD_DEFAULTS[HAZARD_TYPES.STEAM_VENT];
+  const interval = Math.max(3.5, pattern.interval || 8);
+  const telegraphDuration = Math.max(0.8, pattern.telegraph || 1.6);
+  const activeDuration = Math.max(1.2, pattern.active || 2.8);
+  const cooldownDuration = Math.max(0.6, pattern.cooldown || defaults.cooldown || 1.4);
+  const shape = pattern.shape || defaults.shape;
+  const subStagger = pattern.syncGroup ? 0 : (pattern.stagger ?? 1.45);
+  const count = Math.max(1, pattern.count || 1);
+  const initialDelay =
+    typeof pattern.initialDelay === 'number'
+      ? Math.max(0.4, pattern.initialDelay + subIndex * subStagger)
+      : Math.max(1.4, interval * 0.38 + index * 1.45);
+
+  return {
+    id: `hazard_${index}_${pattern.type}`,
+    slotIndex: index,
+    type: pattern.type,
+    label: pattern.label || defaults.label,
+    shape,
+    effect: defaults.effect,
+    radius: shape === 'CORRIDOR' || shape === 'TILE' ? null : defaults.radius,
+    x: 0,
+    y: 0,
+    cx: 0,
+    cy: 0,
+    width: shape === 'CORRIDOR' ? 280 : shape === 'TILE' ? 88 : 0,
+    height: shape === 'CORRIDOR' ? 84 : shape === 'TILE' ? 88 : 0,
+    pushX: 0,
+    pushY: 0,
+    dirLabel: '',
+    laneName: '',
+    isMoving: false,
+    startCx: 0,
+    startCy: 0,
+    endCx: 0,
+    endCy: 0,
+    pushForce: pattern.pushForce ?? defaults.pushForce ?? 0,
+    slowMultiplier: pattern.slowMultiplier ?? defaults.slowMultiplier ?? 0.5,
+    slowDuration: pattern.slowDuration ?? defaults.slowDuration ?? 1.4,
+    chillDuration: defaults.chillDuration ?? activeDuration,
+    targetStationId: null,
+    targetStationLabel: '',
+    sequence: Array.isArray(pattern.sequence) ? pattern.sequence : null,
+    sequenceStride: pattern.syncGroup && count > 1 ? count : 1,
+    initialSequenceIdx: subIndex,
+    sequenceIdx: subIndex,
+    phase: HAZARD_PHASES.IDLE,
+    interval,
+    initialDelay,
+    telegraphDuration,
+    activeDuration,
+    cooldownDuration,
+    phaseDuration: telegraphDuration,
+    phaseTimer: 0,
+    progress: 0,
+    remaining: 0,
+    idleTimer: initialDelay,
+    cursor: index * 3,
+    impactTriggeredThisCycle: false,
+  };
+}
+
+function assignStructuredPlacement(slot, floorBounds, stations = [], allSlots = [], player = null) {
+  slot.targetStationId = null;
+  slot.targetStationLabel = '';
+  slot.pushX = 0;
+  slot.pushY = 0;
+  slot.dirLabel = '';
+  slot.laneName = '';
+  slot.isMoving = false;
+  slot.startCx = 0;
+  slot.startCy = 0;
+  slot.endCx = 0;
+  slot.endCy = 0;
+
+  const minX = floorBounds.x + 56;
+  const maxX = floorBounds.x + floorBounds.width - 56;
+  const minY = floorBounds.y + 48;
+  const maxY = floorBounds.y + floorBounds.height - 48;
+
+  // 0. Deterministic alternating sequence when pattern supplies explicit lane/tile/station steps
+  if (Array.isArray(slot.sequence) && slot.sequence.length > 0) {
+    const step = slot.sequence[slot.sequenceIdx % slot.sequence.length];
+    slot.sequenceIdx = (slot.sequenceIdx + (slot.sequenceStride || 1)) % slot.sequence.length;
+    slot.laneName = step.laneName || '';
+
+    if (step.stationId && Array.isArray(stations) && stations.length > 0) {
+      const targetSt = stations.find((candidate) => candidate.id === step.stationId);
+      if (targetSt) {
+        slot.targetStationId = targetSt.id;
+        slot.targetStationLabel = targetSt.label || targetSt.id;
+        slot.x = targetSt.x + targetSt.width * 0.5;
+        slot.y = targetSt.y + targetSt.height * 0.5;
+        slot.cx = slot.x;
+        slot.cy = slot.y;
+        slot.radius = Math.round(Math.max(targetSt.width, targetSt.height) * 0.62);
+        slot.laneName = step.laneName || targetSt.label || targetSt.id;
+        return;
+      }
+    }
+
+    if (slot.shape === 'CORRIDOR' || step.pushX !== undefined || step.pushY !== undefined) {
+      const w = step.width || 500;
+      const h = step.height || 82;
+      const minCorridorX = floorBounds.x + w * 0.5 + 10;
+      const maxCorridorX = floorBounds.x + floorBounds.width - w * 0.5 - 10;
+      const minCorridorY = floorBounds.y + h * 0.5 + 10;
+      const maxCorridorY = floorBounds.y + floorBounds.height - h * 0.5 - 10;
+
+      const startCx = clamp(step.startCx ?? step.cx ?? step.x ?? 640, minCorridorX, maxCorridorX);
+      const startCy = clamp(step.startCy ?? step.cy ?? step.y ?? 310, minCorridorY, maxCorridorY);
+      const endCx = clamp(step.endCx ?? step.cx ?? startCx, minCorridorX, maxCorridorX);
+      const endCy = clamp(step.endCy ?? step.cy ?? startCy, minCorridorY, maxCorridorY);
+
+      slot.radius = null;
+      slot.width = w;
+      slot.height = h;
+      slot.isMoving = Math.abs(endCx - startCx) > 1 || Math.abs(endCy - startCy) > 1;
+      slot.startCx = startCx;
+      slot.startCy = startCy;
+      slot.endCx = endCx;
+      slot.endCy = endCy;
+      slot.cx = startCx;
+      slot.cy = startCy;
+      slot.x = startCx - w * 0.5;
+      slot.y = startCy - h * 0.5;
+      slot.pushX = step.pushX ?? 1;
+      slot.pushY = step.pushY ?? 0;
+      slot.dirLabel = step.dirLabel || '';
+      return;
+    }
+
+    if (slot.shape === 'TILE' || (step.width && step.height)) {
+      const w = step.width || 88;
+      const h = step.height || 88;
+      const cx = clamp(step.cx ?? step.x ?? 640, floorBounds.x + w * 0.5 + 8, floorBounds.x + floorBounds.width - w * 0.5 - 8);
+      const cy = clamp(step.cy ?? step.y ?? 310, floorBounds.y + h * 0.5 + 8, floorBounds.y + floorBounds.height - h * 0.5 - 8);
+      slot.radius = null;
+      slot.width = w;
+      slot.height = h;
+      slot.cx = cx;
+      slot.cy = cy;
+      slot.x = cx - w * 0.5;
+      slot.y = cy - h * 0.5;
+      return;
+    }
+
+    const cx = clamp(step.cx ?? step.x ?? 640, minX, maxX);
+    const cy = clamp(step.cy ?? step.y ?? 310, minY, maxY);
+    slot.radius = step.radius ?? slot.radius ?? 48;
+    slot.x = cx;
+    slot.y = cy;
+    slot.cx = cx;
+    slot.cy = cy;
+    return;
+  }
+
+  // 1. Directional Mist Gust Corridor (PUSH)
+  if (slot.type === HAZARD_TYPES.GUST_DRAFT) {
+    for (let attempt = 0; attempt < GUST_CORRIDORS.length; attempt += 1) {
+      const idx = (slot.cursor + attempt) % GUST_CORRIDORS.length;
+      const corridor = GUST_CORRIDORS[idx];
+      const clampedCx = clamp(corridor.cx, floorBounds.x + corridor.width * 0.5 + 14, floorBounds.x + floorBounds.width - corridor.width * 0.5 - 14);
+      const clampedCy = clamp(corridor.cy, floorBounds.y + corridor.height * 0.5 + 14, floorBounds.y + floorBounds.height - corridor.height * 0.5 - 14);
+      const rect = {
+        x: clampedCx - corridor.width * 0.5,
+        y: clampedCy - corridor.height * 0.5,
+        width: corridor.width,
+        height: corridor.height,
+      };
+      if (!overlapsOtherSlot(rect, false, allSlots, slot.id)) {
+        slot.x = rect.x;
+        slot.y = rect.y;
+        slot.cx = clampedCx;
+        slot.cy = clampedCy;
+        slot.width = corridor.width;
+        slot.height = corridor.height;
+        slot.pushX = corridor.pushX;
+        slot.pushY = corridor.pushY;
+        slot.dirLabel = corridor.dirLabel;
+        slot.cursor = idx + 1;
+        return;
+      }
+    }
+
+    const fallback = GUST_CORRIDORS[slot.cursor % GUST_CORRIDORS.length];
+    slot.cx = clamp(fallback.cx, minX + 90, maxX - 90);
+    slot.cy = clamp(fallback.cy, minY + 40, maxY - 40);
+    slot.width = fallback.width;
+    slot.height = fallback.height;
+    slot.x = slot.cx - slot.width * 0.5;
+    slot.y = slot.cy - slot.height * 0.5;
+    slot.pushX = fallback.pushX;
+    slot.pushY = fallback.pushY;
+    slot.dirLabel = fallback.dirLabel;
+    slot.cursor += 1;
+    return;
+  }
+
+  // 2. Frost Chill Station Hazard (CHILL_STATION)
+  if (slot.type === HAZARD_TYPES.SLIPPERY_FROST && Array.isArray(stations) && stations.length > 0) {
+    const busyTargets = new Set(
+      allSlots
+        .filter((other) => other.id !== slot.id && other.targetStationId && other.phase !== HAZARD_PHASES.IDLE)
+        .map((other) => other.targetStationId)
+    );
+    const chillables = stations.filter((st) => CHILLABLE_STATION_TYPES.has(st.type));
+    if (chillables.length > 0) {
+      for (let attempt = 0; attempt < chillables.length; attempt += 1) {
+        const idx = (slot.cursor + attempt) % chillables.length;
+        const candidateStation = chillables[idx];
+        if (busyTargets.has(candidateStation.id)) continue;
+
+        slot.targetStationId = candidateStation.id;
+        slot.targetStationLabel = candidateStation.label || candidateStation.id;
+        slot.x = candidateStation.x + candidateStation.width * 0.5;
+        slot.y = candidateStation.y + candidateStation.height * 0.5;
+        slot.cx = slot.x;
+        slot.cy = slot.y;
+        slot.radius = Math.round(Math.max(candidateStation.width, candidateStation.height) * 0.62);
+        slot.cursor = idx + 1;
+        return;
+      }
+    }
+  }
+
+  // 3. Hot Pan Flare (near Stoves / center aisles) or Steam Vent (walkable kitchen lanes)
+  let preferredAnchors = LANE_WAYPOINTS;
+  if (slot.type === HAZARD_TYPES.HOT_PAN_FLARE && Array.isArray(stations) && stations.length > 0) {
+    const stoveWaypoints = [];
+    for (const st of stations) {
+      if (st.type === 'STOVE') {
+        const scx = st.x + st.width * 0.5;
+        const aboveY = st.y - 46;
+        const belowY = st.y + st.height + 46;
+        if (aboveY >= minY && aboveY <= maxY) {
+          stoveWaypoints.push({ x: scx, y: aboveY, zone: 'STOVE_AISLE' });
+        }
+        if (belowY >= minY && belowY <= maxY) {
+          stoveWaypoints.push({ x: scx, y: belowY, zone: 'STOVE_AISLE' });
+        }
+      }
+    }
+    if (stoveWaypoints.length > 0) {
+      preferredAnchors = [...stoveWaypoints, ...LANE_WAYPOINTS];
+    }
+  }
+
+  const playerCx = player ? player.x + player.width * 0.5 : null;
+  const playerCy = player ? player.y + player.height * 0.5 : null;
+
+  for (let attempt = 0; attempt < preferredAnchors.length; attempt += 1) {
+    const idx = (slot.cursor + attempt) % preferredAnchors.length;
+    const anchor = preferredAnchors[idx];
+    const cx = clamp(anchor.x, minX, maxX);
+    const cy = clamp(anchor.y, minY, maxY);
+
+    if (isCircleBlockedByStations(cx, cy, slot.radius || 48, stations)) {
+      continue;
+    }
+    if (overlapsOtherSlot({ x: cx, y: cy, radius: slot.radius || 48 }, true, allSlots, slot.id)) {
+      continue;
+    }
+    // Slight preference not to spawn directly on top of a stationary chef if alternatives exist
+    if (playerCx !== null && attempt < preferredAnchors.length - 1) {
+      const distSq = (cx - playerCx) ** 2 + (cy - playerCy) ** 2;
+      if (distSq < 42 * 42) continue;
+    }
+
+    slot.x = cx;
+    slot.y = cy;
+    slot.cx = cx;
+    slot.cy = cy;
+    slot.cursor = idx + 1;
+    return;
+  }
+
+  // Fallback safe center-aisle point inside floorBounds
+  const fallbackAnchor = LANE_WAYPOINTS[slot.cursor % LANE_WAYPOINTS.length];
+  slot.x = clamp(fallbackAnchor.x, minX, maxX);
+  slot.y = clamp(fallbackAnchor.y, minY, maxY);
+  slot.cx = slot.x;
+  slot.cy = slot.y;
+  slot.cursor += 1;
+}
+
+function createHazardEngine(hazardPatterns = [], floorBounds, stations = []) {
+  const slots = [];
+  let patternIdx = 0;
+
+  for (const pattern of hazardPatterns) {
+    const count = Math.max(1, pattern.count || 1);
+    for (let i = 0; i < count; i += 1) {
+      slots.push(createHazardSlot(pattern, patternIdx, i));
+      patternIdx += 1;
+    }
+  }
+
+  function reset() {
+    for (let i = 0; i < slots.length; i += 1) {
+      const s = slots[i];
+      s.phase = HAZARD_PHASES.IDLE;
+      s.phaseTimer = 0;
+      s.progress = 0;
+      s.remaining = 0;
+      s.targetStationId = null;
+      s.targetStationLabel = '';
+      s.laneName = '';
+      s.isMoving = false;
+      s.sequenceIdx = s.initialSequenceIdx || 0;
+      s.idleTimer = s.initialDelay;
+      s.impactTriggeredThisCycle = false;
+    }
+  }
+
+  function stepSingleSlot(slot, stepDt, player, events) {
+    if (slot.phase === HAZARD_PHASES.IDLE) {
+      slot.idleTimer -= stepDt;
+      if (slot.idleTimer <= 0) {
+        assignStructuredPlacement(slot, floorBounds, stations, slots, player);
+        slot.phase = HAZARD_PHASES.TELEGRAPH;
+        slot.phaseDuration = slot.telegraphDuration;
+        slot.phaseTimer = slot.telegraphDuration;
+        slot.remaining = slot.telegraphDuration;
+        slot.progress = 0;
+        slot.impactTriggeredThisCycle = false;
+        events.push({ kind: 'TELEGRAPH_START', hazard: slot });
+      }
+      return;
+    }
+
+    if (slot.phase === HAZARD_PHASES.TELEGRAPH) {
+      slot.phaseTimer -= stepDt;
+      slot.remaining = Math.max(0, slot.phaseTimer);
+      slot.progress = clamp(1 - slot.remaining / slot.telegraphDuration, 0, 1);
+
+      if (slot.phaseTimer <= 0) {
+        slot.phase = HAZARD_PHASES.ACTIVE;
+        slot.phaseDuration = slot.activeDuration;
+        slot.phaseTimer = slot.activeDuration;
+        slot.remaining = slot.activeDuration;
+        slot.progress = 0;
+        events.push({ kind: 'ACTIVE_START', hazard: slot });
+      }
+      return;
+    }
+
+    if (slot.phase === HAZARD_PHASES.ACTIVE) {
+      slot.phaseTimer -= stepDt;
+      slot.remaining = Math.max(0, slot.phaseTimer);
+      slot.progress = clamp(1 - slot.remaining / slot.activeDuration, 0, 1);
+
+      if (slot.isMoving) {
+        slot.cx = slot.startCx + (slot.endCx - slot.startCx) * slot.progress;
+        slot.cy = slot.startCy + (slot.endCy - slot.startCy) * slot.progress;
+        if (typeof slot.radius === 'number') {
+          slot.x = slot.cx;
+          slot.y = slot.cy;
+        } else {
+          slot.x = slot.cx - slot.width * 0.5;
+          slot.y = slot.cy - slot.height * 0.5;
+        }
+      }
+
+      if (slot.phaseTimer <= 0) {
+        slot.phase = HAZARD_PHASES.COOLDOWN;
+        slot.phaseDuration = slot.cooldownDuration;
+        slot.phaseTimer = slot.cooldownDuration;
+        slot.remaining = slot.cooldownDuration;
+        slot.progress = 0;
+        events.push({ kind: 'ACTIVE_END', hazard: slot });
+        events.push({ kind: 'COOLDOWN_START', hazard: slot });
+      }
+      return;
+    }
+
+    if (slot.phase === HAZARD_PHASES.COOLDOWN) {
+      slot.phaseTimer -= stepDt;
+      slot.remaining = Math.max(0, slot.phaseTimer);
+      slot.progress = clamp(1 - slot.remaining / slot.cooldownDuration, 0, 1);
+
+      if (slot.phaseTimer <= 0) {
+        slot.phase = HAZARD_PHASES.IDLE;
+        slot.phaseTimer = 0;
+        slot.remaining = 0;
+        slot.progress = 0;
+        slot.isMoving = false;
+        slot.targetStationId = null;
+        slot.targetStationLabel = '';
+        const quietWait =
+          slot.interval - slot.telegraphDuration - slot.activeDuration - slot.cooldownDuration;
+        slot.idleTimer = Math.max(0.45, quietWait);
+        events.push({ kind: 'COOLDOWN_END', hazard: slot });
+      }
+    }
+  }
+
+  function update(dt, player) {
+    const events = [];
+    // Sub-step large test deltas cleanly so state transitions fire in order
+    const maxStep = 0.25;
+    let remainingDt = Math.max(0, dt);
+
+    while (remainingDt > 0.0001) {
+      const stepDt = Math.min(maxStep, remainingDt);
+      remainingDt -= stepDt;
+
+      for (const slot of slots) {
+        stepSingleSlot(slot, stepDt, player, events);
+      }
+
+      if (player) {
+        const activeHits = checkHazardCollisions(player, slots);
+        for (const slot of activeHits) {
+          if (slot.type === HAZARD_TYPES.HOT_PAN_FLARE) {
+            const pCenter = {
+              x: player.x + player.width * 0.5,
+              y: player.y + player.height * 0.5,
+            };
+            const hCenter = getHazardCenter(slot);
+            const dx = pCenter.x - hCenter.x;
+            const dy = pCenter.y - hCenter.y;
+            const len = Math.hypot(dx, dy) || 1;
+            slot.pushX = dx / len;
+            slot.pushY = dy / len;
+          }
+
+          if (!slot.impactTriggeredThisCycle) {
+            slot.impactTriggeredThisCycle = true;
+            events.push({
+              kind: 'PLAYER_IMPACT',
+              hazard: slot,
+              effect: slot.effect,
+            });
+          }
+
+          events.push({
+            kind: 'ACTIVE_OVERLAP',
+            hazard: slot,
+            effect: slot.effect,
+          });
+        }
+      }
+    }
+
+    return events;
+  }
+
+  function getHazards() {
+    return slots;
+  }
+
+  function getActiveHazards() {
+    return slots.filter((s) => s.phase === HAZARD_PHASES.ACTIVE);
+  }
+
+  function getTelegraphingHazards() {
+    return slots.filter((s) => s.phase === HAZARD_PHASES.TELEGRAPH);
+  }
+
+  function getCooldownHazards() {
+    return slots.filter((s) => s.phase === HAZARD_PHASES.COOLDOWN);
+  }
+
+  return {
+    reset,
+    update,
+    getHazards,
+    getActiveHazards,
+    getTelegraphingHazards,
+    getCooldownHazards,
+  };
+}
+
+    return { HAZARD_PHASES, HAZARD_TYPES, HAZARD_EFFECTS, HAZARD_DEFAULTS, createHazardEngine };
+  })();
+
+  const __mod_renderer = (() => {
+/**
+ * QuickChef(G0115) — Multi-Layer 2D HTML5 Canvas Renderer
+ * Layers:
+ *  1. Alpine mountain backdrop & chalet timber frame
+ *  2. Drifting mountain mist & soft snow particles
+ *  3. Kitchen arena floor, counters, and stations
+ *  4. Competing hazard telegraphs & active hazard visuals
+ *  5. Customer queue, plated dishes, player chef sprite, and Head Chef badge
+ *  6. Foreground FX & phase banners
+ */
+
+const { ARENA_CONFIG, STATION_TYPES } = __mod_entities;
+const { getStationInteractionZone } = __mod_collision;
+const { HAZARD_PHASES, HAZARD_TYPES } = __mod_hazards;
+const { renderHeadChefSprite } = __mod_headchef;
+const { getIngredientById, getRecipeById } = __mod_recipes;
+
+function drawRoundedRect(ctx, x, y, width, height, radius = 8) {
+  const r = Math.min(radius, width * 0.5, height * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+const PANORAMIC_WINDOWS = Object.freeze([
+  { x: 30, y: 12, width: 268, height: 148, mullions: [164] },
+  { x: 324, y: 12, width: 632, height: 148, mullions: [534, 746] },
+  { x: 982, y: 12, width: 268, height: 148, mullions: [1116] },
+]);
+
+const VISTA_TREES = Object.freeze([
+  { x: 56, y: 158, h: 68, w: 28, kind: 'pine', phase: 0.2, shade: '#1b4738' },
+  { x: 92, y: 158, h: 86, w: 34, kind: 'cedar', phase: 0.9, shade: '#245842' },
+  { x: 138, y: 160, h: 58, w: 24, kind: 'pine', phase: 1.7, shade: '#173e31' },
+  { x: 192, y: 158, h: 78, w: 31, kind: 'pine', phase: 2.3, shade: '#21503c' },
+  { x: 242, y: 159, h: 64, w: 26, kind: 'cedar', phase: 3.1, shade: '#2a6248' },
+  { x: 282, y: 160, h: 52, w: 22, kind: 'pine', phase: 0.6, shade: '#1b4738' },
+
+  { x: 354, y: 159, h: 66, w: 28, kind: 'cedar', phase: 1.2, shade: '#21523d' },
+  { x: 404, y: 158, h: 82, w: 33, kind: 'pine', phase: 2.1, shade: '#184032' },
+  { x: 452, y: 160, h: 56, w: 24, kind: 'pine', phase: 2.9, shade: '#286047' },
+  { x: 510, y: 159, h: 72, w: 29, kind: 'cedar', phase: 0.4, shade: '#1d4a39' },
+  { x: 588, y: 160, h: 60, w: 25, kind: 'pine', phase: 1.5, shade: '#245842' },
+  { x: 646, y: 158, h: 76, w: 32, kind: 'cedar', phase: 2.7, shade: '#1a4335' },
+  { x: 716, y: 159, h: 62, w: 26, kind: 'pine', phase: 3.6, shade: '#2b664b' },
+  { x: 784, y: 158, h: 80, w: 32, kind: 'pine', phase: 0.8, shade: '#1d4a39' },
+  { x: 846, y: 160, h: 58, w: 24, kind: 'cedar', phase: 1.9, shade: '#265c45' },
+  { x: 912, y: 158, h: 72, w: 30, kind: 'pine', phase: 2.5, shade: '#173e31' },
+
+  { x: 1006, y: 159, h: 74, w: 30, kind: 'pine', phase: 0.5, shade: '#1f4f3c' },
+  { x: 1054, y: 158, h: 88, w: 35, kind: 'cedar', phase: 1.6, shade: '#275d45' },
+  { x: 1106, y: 160, h: 62, w: 26, kind: 'pine', phase: 2.4, shade: '#184032' },
+  { x: 1158, y: 158, h: 78, w: 32, kind: 'cedar', phase: 3.3, shade: '#2b664b' },
+  { x: 1212, y: 159, h: 68, w: 28, kind: 'pine', phase: 1.1, shade: '#1d4a39' },
+]);
+
+const MIST_BANDS = Object.freeze([
+  { y: 74, rx: 230, ry: 22, speed: 12, offset: 0, fadeFreq: 0.24, fadePhase: 0.3, maxAlpha: 0.19 },
+  { y: 100, rx: 270, ry: 26, speed: 18, offset: 410, fadeFreq: 0.31, fadePhase: 1.7, maxAlpha: 0.24 },
+  { y: 126, rx: 250, ry: 24, speed: -14, offset: 820, fadeFreq: 0.21, fadePhase: 2.9, maxAlpha: 0.21 },
+  { y: 146, rx: 310, ry: 22, speed: 22, offset: 220, fadeFreq: 0.28, fadePhase: 4.1, maxAlpha: 0.26 },
+  { y: 112, rx: 210, ry: 20, speed: -19, offset: 1080, fadeFreq: 0.35, fadePhase: 0.9, maxAlpha: 0.17 },
+]);
+
+const MIST_MOTES = Object.freeze(
+  Array.from({ length: 24 }, (_, idx) => ({
+    x: (idx * 137) % 1280,
+    y: idx < 10 ? 22 + (idx * 29) % 130 : 196 + ((idx - 10) * 67) % 440,
+    radius: idx < 10 ? 1.8 + (idx % 3) * 0.7 : 2.2 + (idx % 4) * 0.9,
+    driftX: (idx % 2 === 0 ? 1 : -1) * (8 + (idx % 5) * 3.2),
+    riseY: 5 + (idx % 4) * 2.4,
+    phase: idx * 0.78,
+    alpha: idx < 10 ? 0.38 : 0.14 + (idx % 3) * 0.04,
+    warm: idx >= 10 && idx % 3 === 0,
+  }))
+);
+
+function createRenderer(canvas) {
+  const ctx = canvas.getContext('2d');
+  const width = ARENA_CONFIG.canvasWidth;
+  const height = ARENA_CONFIG.canvasHeight;
+  let scaleX = 1;
+  let scaleY = 1;
+
+  /**
+   * Keeps the physical canvas buffer sharp across desktop DPIs while preserving
+   * exact 1280x720 logical coordinates.
+   */
+  function resizeCanvas() {
+    if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
+      scaleX = 1;
+      scaleY = 1;
+      return { width, height, dpr: 1 };
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      return { width: canvas.width || width, height: canvas.height || height, dpr: 1 };
+    }
+
+    const rawDpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+    const dpr = Math.max(1, Math.min(rawDpr, 2.5));
+    const targetW = Math.max(width, Math.round(rect.width * dpr));
+    const targetH = Math.max(height, Math.round(rect.height * dpr));
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+
+    scaleX = canvas.width / width;
+    scaleY = canvas.height / height;
+    return { width: canvas.width, height: canvas.height, dpr };
+  }
+
+  /**
+   * Maps browser client coordinates (e.g. pointer clicks) into logical 1280x720 arena space.
+   */
+  function screenToWorld(clientX, clientY) {
+    if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
+      return { x: clientX, y: clientY };
+    }
+    const rect = canvas.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      return { x: 0, y: 0 };
+    }
+    return {
+      x: ((clientX - rect.left) / rect.width) * width,
+      y: ((clientY - rect.top) / rect.height) * height,
+    };
+  }
+
+  function drawSwayingEvergreen(tree, elapsed) {
+    const swayTop = Math.sin(elapsed * 1.45 + tree.phase) * 3.4;
+    const swayMid = swayTop * 0.55;
+    const swayLow = swayTop * 0.25;
+    const baseY = tree.y;
+    const x = tree.x;
+    const h = tree.h;
+    const w = tree.w;
+
+    // Trunk
+    ctx.fillStyle = '#2d1c14';
+    ctx.fillRect(x - 2.5, baseY - h * 0.22, 5, h * 0.24);
+
+    ctx.fillStyle = tree.shade;
+    if (tree.kind === 'cedar') {
+      // Broad, feathered alpine cedar tiers
+      const tiers = [
+        { yBot: baseY - h * 0.14, yTop: baseY - h * 0.48, halfW: w * 0.62, sway: swayLow },
+        { yBot: baseY - h * 0.36, yTop: baseY - h * 0.72, halfW: w * 0.48, sway: swayMid },
+        { yBot: baseY - h * 0.58, yTop: baseY - h, halfW: w * 0.34, sway: swayTop },
+      ];
+      for (const tier of tiers) {
+        ctx.beginPath();
+        ctx.moveTo(x + tier.sway, tier.yTop);
+        ctx.quadraticCurveTo(x + tier.halfW * 0.65 + tier.sway * 0.5, tier.yBot - 6, x + tier.halfW, tier.yBot);
+        ctx.quadraticCurveTo(x, tier.yBot + 4, x - tier.halfW, tier.yBot);
+        ctx.quadraticCurveTo(x - tier.halfW * 0.65 + tier.sway * 0.5, tier.yBot - 6, x + tier.sway, tier.yTop);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else {
+      // Crisp layered alpine pine silhouette
+      const tiers = [
+        { yBot: baseY - h * 0.12, yTop: baseY - h * 0.46, halfW: w * 0.54, sway: swayLow },
+        { yBot: baseY - h * 0.35, yTop: baseY - h * 0.73, halfW: w * 0.42, sway: swayMid },
+        { yBot: baseY - h * 0.6, yTop: baseY - h, halfW: w * 0.3, sway: swayTop },
+      ];
+      for (const tier of tiers) {
+        ctx.beginPath();
+        ctx.moveTo(x + tier.sway, tier.yTop);
+        ctx.lineTo(x + tier.halfW + tier.sway * 0.2, tier.yBot);
+        ctx.lineTo(x - tier.halfW + tier.sway * 0.2, tier.yBot);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  function renderExteriorGreenery(elapsed) {
+    // Lush mountain shrubbery & fern bank outside the panoramic windows
+    const mounds = [
+      [58, 160, 44, 20, '#23593a'], [118, 161, 56, 22, '#2f7249'], [196, 160, 48, 19, '#3d8654'],
+      [268, 161, 46, 18, '#286441'], [360, 160, 52, 22, '#2d6e46'], [438, 161, 56, 20, '#3a8252'],
+      [518, 160, 48, 21, '#255d3c'], [604, 161, 60, 22, '#34784d'], [688, 160, 52, 19, '#438d59'],
+      [768, 161, 54, 21, '#2b6a44'], [852, 160, 58, 20, '#387e50'], [928, 161, 44, 18, '#23593a'],
+      [1018, 160, 50, 21, '#2e7047'], [1092, 161, 54, 22, '#3c8554'], [1174, 160, 52, 20, '#27613f'],
+      [1238, 161, 44, 19, '#35794d'],
+    ];
+
+    for (const [mx, my, rx, ry, color] of mounds) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(mx, my, rx, ry, 0, Math.PI, 0);
+      ctx.fill();
+    }
+
+    // Swaying alpine fern tufts & wildflower accents along exterior window ledge
+    for (let i = 0; i < 18; i += 1) {
+      const fx = 48 + i * 68;
+      const sway = Math.sin(elapsed * 1.9 + i * 0.7) * 2.4;
+      ctx.strokeStyle = i % 2 === 0 ? '#58a869' : '#439157';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(fx, 160);
+      ctx.quadraticCurveTo(fx - 6 + sway, 146, fx - 10 + sway, 140);
+      ctx.moveTo(fx, 160);
+      ctx.quadraticCurveTo(fx + 5 + sway, 145, fx + 9 + sway, 139);
+      ctx.stroke();
+
+      if (i % 3 === 0) {
+        ctx.fillStyle = i % 2 === 0 ? '#f6d678' : '#ec8f7b';
+        ctx.beginPath();
+        ctx.arc(fx + sway * 0.5, 147, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function renderMountainBackdrop(elapsed) {
+    // Crisp alpine morning sky gradient warming toward the misty valley horizon
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, 178);
+    skyGrad.addColorStop(0, '#1c3e5f');
+    skyGrad.addColorStop(0.52, '#43779b');
+    skyGrad.addColorStop(0.84, '#92bac9');
+    skyGrad.addColorStop(1, '#e4dec7');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, 182);
+
+    // Lower interior timber lodge wall backing
+    ctx.fillStyle = '#2a1b14';
+    ctx.fillRect(0, 174, width, height - 174);
+
+    // Soft morning sun & alpine atmospheric glow
+    const sunGrad = ctx.createRadialGradient(1018, 56, 8, 1018, 56, 125);
+    sunGrad.addColorStop(0, 'rgba(255, 246, 214, 0.92)');
+    sunGrad.addColorStop(0.3, 'rgba(255, 224, 166, 0.45)');
+    sunGrad.addColorStop(1, 'rgba(255, 224, 166, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(1018, 56, 125, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Layer 1: Far alpine mountain ridge
+    ctx.fillStyle = '#557b98';
+    ctx.beginPath();
+    ctx.moveTo(0, 168);
+    ctx.lineTo(120, 62);
+    ctx.lineTo(240, 118);
+    ctx.lineTo(395, 38);
+    ctx.lineTo(548, 112);
+    ctx.lineTo(710, 44);
+    ctx.lineTo(860, 114);
+    ctx.lineTo(1045, 36);
+    ctx.lineTo(1185, 105);
+    ctx.lineTo(1280, 58);
+    ctx.lineTo(1280, 175);
+    ctx.lineTo(0, 175);
+    ctx.closePath();
+    ctx.fill();
+
+    // Far snow caps
+    ctx.fillStyle = '#e7f1f8';
+    const farCaps = [
+      [120, 62, 92, 87, 152, 90],
+      [395, 38, 356, 72, 434, 75],
+      [710, 44, 672, 76, 748, 78],
+      [1045, 36, 1004, 70, 1084, 73],
+    ];
+    for (const [px, py, lx, ly, rx, ry] of farCaps) {
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(lx, ly);
+      ctx.lineTo(px, py + 19);
+      ctx.lineTo(rx, ry);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Layer 2: Mid alpine mountain ridge
+    ctx.fillStyle = '#335870';
+    ctx.beginPath();
+    ctx.moveTo(0, 172);
+    ctx.lineTo(85, 108);
+    ctx.lineTo(210, 74);
+    ctx.lineTo(340, 134);
+    ctx.lineTo(500, 70);
+    ctx.lineTo(638, 132);
+    ctx.lineTo(805, 68);
+    ctx.lineTo(955, 128);
+    ctx.lineTo(1120, 78);
+    ctx.lineTo(1280, 122);
+    ctx.lineTo(1280, 176);
+    ctx.lineTo(0, 176);
+    ctx.closePath();
+    ctx.fill();
+
+    // Mid ridge snow highlights
+    ctx.fillStyle = 'rgba(235, 244, 252, 0.72)';
+    const midCaps = [
+      [210, 74, 178, 96, 236, 100],
+      [500, 70, 466, 95, 530, 98],
+      [805, 68, 772, 94, 836, 97],
+      [1120, 78, 1088, 101, 1148, 104],
+    ];
+    for (const [px, py, lx, ly, rx, ry] of midCaps) {
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(lx, ly);
+      ctx.lineTo(px + 2, py + 15);
+      ctx.lineTo(rx, ry);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Layer 3: Near forested foothills
+    ctx.fillStyle = '#204248';
+    ctx.beginPath();
+    ctx.moveTo(0, 175);
+    ctx.quadraticCurveTo(160, 120, 320, 146);
+    ctx.quadraticCurveTo(490, 118, 650, 145);
+    ctx.quadraticCurveTo(840, 116, 1020, 146);
+    ctx.quadraticCurveTo(1160, 124, 1280, 148);
+    ctx.lineTo(1280, 176);
+    ctx.lineTo(0, 176);
+    ctx.closePath();
+    ctx.fill();
+
+    // Swaying pine & cedar tree silhouettes along the vista slopes
+    for (const tree of VISTA_TREES) {
+      drawSwayingEvergreen(tree, elapsed);
+    }
+
+    // Lush alpine greenery along the window terrace
+    renderExteriorGreenery(elapsed);
+  }
+
+  function renderMistLayer(elapsed) {
+    ctx.save();
+    // Clip drifting morning mist bands to the mountain vista outside the lodge windows
+    ctx.beginPath();
+    ctx.rect(0, 10, width, 152);
+    ctx.clip();
+
+    for (const band of MIST_BANDS) {
+      const span = width + band.rx * 2;
+      let driftX = (band.offset + elapsed * band.speed) % span;
+      if (driftX < 0) driftX += span;
+      driftX -= band.rx;
+
+      // Smoothly fade mist bands in and out over time
+      const fadeWave = 0.5 + 0.5 * Math.sin(elapsed * band.fadeFreq + band.fadePhase);
+      const alpha = band.maxAlpha * (0.22 + 0.78 * fadeWave);
+
+      const grad = ctx.createRadialGradient(driftX, band.y, 10, driftX, band.y, band.rx);
+      grad.addColorStop(0, `rgba(238, 246, 252, ${alpha.toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(222, 236, 246, ${(alpha * 0.55).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(222, 236, 246, 0)');
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(driftX, band.y, band.rx, band.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle soft horizon mist veil pulsing gently at valley base
+    const veilAlpha = 0.09 + 0.08 * (0.5 + 0.5 * Math.sin(elapsed * 0.32));
+    const veilGrad = ctx.createLinearGradient(0, 114, 0, 162);
+    veilGrad.addColorStop(0, 'rgba(232, 243, 250, 0)');
+    veilGrad.addColorStop(0.55, `rgba(232, 243, 250, ${veilAlpha.toFixed(3)})`);
+    veilGrad.addColorStop(1, 'rgba(232, 243, 250, 0)');
+    ctx.fillStyle = veilGrad;
+    ctx.fillRect(0, 114, width, 48);
+
+    ctx.restore();
+  }
+
+  function renderFloatingMistMotes(elapsed = 0) {
+    ctx.save();
+    for (const mote of MIST_MOTES) {
+      let mx = (mote.x + elapsed * mote.driftX) % width;
+      if (mx < 0) mx += width;
+      const shimmer = 0.55 + 0.45 * Math.sin(elapsed * 1.4 + mote.phase);
+      const bobY = mote.y + Math.sin(elapsed * (0.45 + mote.riseY * 0.04) + mote.phase) * 9;
+      ctx.globalAlpha = mote.alpha * shimmer;
+      ctx.fillStyle = mote.warm ? '#ffe5b0' : '#e6f5ff';
+      ctx.beginPath();
+      ctx.arc(mx, bobY, mote.radius * (0.85 + 0.2 * shimmer), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawRisingDishSteam(cx, cy, elapsed = 0, scale = 1) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i += 1) {
+      const cycle = ((elapsed * 0.85 + i * 0.33) % 1);
+      const baseX = cx + (i - 1) * 9 * scale;
+      const startY = cy - 6 * scale - cycle * 12 * scale;
+      const sway = Math.sin(elapsed * 4.2 + i * 1.7) * 4 * scale;
+      const alpha = 0.44 * Math.sin(cycle * Math.PI);
+      if (alpha <= 0.02) continue;
+
+      ctx.strokeStyle = `rgba(246, 251, 255, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = Math.max(1.2, 2.0 * scale);
+      ctx.beginPath();
+      ctx.moveTo(baseX, startY);
+      ctx.quadraticCurveTo(
+        baseX + sway,
+        startY - 7 * scale,
+        baseX - sway * 0.6,
+        startY - 14 * scale
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function renderLodgeArchitecture(elapsed) {
+    // Timber wall fascia above & between panoramic lodge windows
+    ctx.fillStyle = '#3b2418';
+    ctx.fillRect(0, 0, width, 14);
+    ctx.fillRect(0, 158, width, 20);
+
+    // Left, middle-left, middle-right, and right heavy cedar pillars
+    const pillars = [
+      [0, 30],
+      [298, 26],
+      [956, 26],
+      [1250, 30],
+    ];
+    for (const [px, pw] of pillars) {
+      ctx.fillStyle = '#472c1d';
+      ctx.fillRect(px, 0, pw, 174);
+      ctx.fillStyle = '#68422c';
+      ctx.fillRect(px + 3, 0, 4, 174);
+    }
+
+    // Panoramic window frames, mullions, subtle morning glass glint, and sill beams
+    for (const win of PANORAMIC_WINDOWS) {
+      ctx.save();
+      // Subtle angled morning glass reflection
+      const glassGrad = ctx.createLinearGradient(win.x, win.y, win.x + win.width * 0.6, win.y + win.height);
+      glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+      glassGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.015)');
+      glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = glassGrad;
+      ctx.fillRect(win.x, win.y, win.width, win.height);
+
+      // Vertical timber mullions
+      ctx.fillStyle = '#533422';
+      for (const mx of win.mullions) {
+        ctx.fillRect(mx - 4, win.y, 8, win.height);
+        ctx.fillStyle = '#734a32';
+        ctx.fillRect(mx - 2, win.y, 2, win.height);
+        ctx.fillStyle = '#533422';
+      }
+
+      // Outer timber window casing
+      ctx.strokeStyle = '#5a3825';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.rect(win.x, win.y, win.width, win.height);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Warm brass window-sill trim separating panoramic vista from kitchen hall
+    ctx.fillStyle = '#5a3925';
+    ctx.fillRect(0, 158, width, 13);
+    ctx.fillStyle = '#d49b4b';
+    ctx.fillRect(0, 171, width, 3);
+
+    // Side lodge planter greenery & cedar boughs inside the chalet flanks
+    const sideGreenery = [
+      { x: 46, y: 215, phase: 0.4 },
+      { x: 46, y: 560, phase: 1.8 },
+      { x: 1234, y: 215, phase: 1.1 },
+      { x: 1234, y: 560, phase: 2.6 },
+    ];
+    for (const planter of sideGreenery) {
+      drawRoundedRect(ctx, planter.x - 22, planter.y + 8, 44, 24, 6);
+      ctx.fillStyle = '#593724';
+      ctx.fill();
+      ctx.strokeStyle = '#d49b4b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const sway = Math.sin(elapsed * 1.7 + planter.phase) * 2.2;
+      ctx.fillStyle = '#2c6c46';
+      ctx.beginPath();
+      ctx.ellipse(planter.x - 9 + sway, planter.y + 2, 13, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(planter.x + 9 + sway, planter.y + 3, 13, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#47945d';
+      ctx.beginPath();
+      ctx.ellipse(planter.x + sway, planter.y - 4, 14, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function renderTimberAndStoneFloor(fb) {
+    // Outer heavy timber border around kitchen floor
+    drawRoundedRect(ctx, fb.x - 16, fb.y - 16, fb.width + 32, fb.height + 32, 18);
+    ctx.fillStyle = '#3c2519';
+    ctx.fill();
+    ctx.strokeStyle = '#9c6a41';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Brass corner brackets on timber frame
+    const corners = [
+      [fb.x - 12, fb.y - 12],
+      [fb.x + fb.width + 2, fb.y - 12],
+      [fb.x - 12, fb.y + fb.height + 2],
+      [fb.x + fb.width + 2, fb.y + fb.height + 2],
+    ];
+    ctx.fillStyle = '#d49b4b';
+    for (const [cx, cy] of corners) {
+      ctx.fillRect(cx, cy, 10, 10);
+    }
+
+    // Clip all timber planks and flagstones inside playable floor bounds
+    ctx.save();
+    drawRoundedRect(ctx, fb.x, fb.y, fb.width, fb.height, 10);
+    ctx.clip();
+
+    // Base warm timber planking across the kitchen perimeter
+    ctx.fillStyle = '#9e6b40';
+    ctx.fillRect(fb.x, fb.y, fb.width, fb.height);
+
+    const plankH = 30;
+    const plankW = 118;
+    for (let row = 0; row * plankH < fb.height; row += 1) {
+      const py = fb.y + row * plankH;
+      const rowOffset = (row % 2) * (plankW * 0.5);
+      for (let col = -1; col * plankW < fb.width + plankW; col += 1) {
+        const px = fb.x + col * plankW + rowOffset;
+        const tone = (row + col) % 3;
+        ctx.fillStyle = tone === 0 ? '#9e6b40' : tone === 1 ? '#916038' : '#a77447';
+        ctx.fillRect(px, py, plankW - 2, plankH - 2);
+
+        // Subtle wood-grain highlight
+        ctx.strokeStyle = 'rgba(248, 224, 188, 0.1)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px + 10, py + 9);
+        ctx.lineTo(px + plankW - 14, py + 9);
+        ctx.moveTo(px + 20, py + 19);
+        ctx.lineTo(px + plankW - 24, py + 19);
+        ctx.stroke();
+      }
+    }
+
+    // Center alpine stone hearth floor inlay
+    const stoneInsetX = 88;
+    const stoneInsetY = 58;
+    const stoneX = fb.x + stoneInsetX;
+    const stoneY = fb.y + stoneInsetY;
+    const stoneW = fb.width - stoneInsetX * 2;
+    const stoneH = fb.height - stoneInsetY * 2;
+
+    drawRoundedRect(ctx, stoneX - 5, stoneY - 5, stoneW + 10, stoneH + 10, 12);
+    ctx.fillStyle = '#5e422e';
+    ctx.fill();
+
+    drawRoundedRect(ctx, stoneX, stoneY, stoneW, stoneH, 9);
+    ctx.fillStyle = '#bba88e';
+    ctx.fill();
+
+    ctx.save();
+    drawRoundedRect(ctx, stoneX, stoneY, stoneW, stoneH, 9);
+    ctx.clip();
+
+    const tileW = 64;
+    const tileH = 54;
+    const stonePalette = ['#dfd0b8', '#d5c3a6', '#cbb697', '#e4d6bf'];
+    for (let r = 0; r * tileH < stoneH; r += 1) {
+      const ty = stoneY + r * tileH;
+      const stagger = (r % 2) * (tileW * 0.5);
+      for (let c = -1; c * tileW < stoneW + tileW; c += 1) {
+        const tx = stoneX + c * tileW + stagger;
+        const idx = Math.abs(r * 5 + c * 3) % stonePalette.length;
+        drawRoundedRect(ctx, tx + 2, ty + 2, tileW - 4, tileH - 4, 5);
+        ctx.fillStyle = stonePalette[idx];
+        ctx.fill();
+
+        // Top-left bevel sheen on each stone tile
+        ctx.strokeStyle = 'rgba(255, 250, 240, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(tx + 6, ty + 4);
+        ctx.lineTo(tx + tileW - 8, ty + 4);
+        ctx.stroke();
+      }
+    }
+
+    // Subtle warm hearth glow beneath center cooking island
+    const hearthGlow = ctx.createRadialGradient(
+      fb.x + fb.width * 0.5,
+      fb.y + fb.height * 0.48,
+      20,
+      fb.x + fb.width * 0.5,
+      fb.y + fb.height * 0.48,
+      250
+    );
+    hearthGlow.addColorStop(0, 'rgba(255, 178, 92, 0.16)');
+    hearthGlow.addColorStop(1, 'rgba(255, 178, 92, 0)');
+    ctx.fillStyle = hearthGlow;
+    ctx.fillRect(stoneX, stoneY, stoneW, stoneH);
+
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function renderKitchenArena(floorBounds, stations = [], highlightedStationId = null, elapsed = 0, state = null) {
+    const fb = floorBounds || ARENA_CONFIG.floorBounds;
+
+    renderLodgeArchitecture(elapsed);
+    renderTimberAndStoneFloor(fb);
+
+    const heldRecipeId = state?.player?.heldDish?.recipeId || null;
+    const customers = state?.activeCustomers || [];
+
+    // Render kitchen stations
+    for (const station of stations) {
+      let canServeHere = false;
+      if (heldRecipeId && station.type === STATION_TYPES.SERVING_COUNTER) {
+        const bayGuest = customers.find(
+          (c) => c.slotIndex === station.slotIndex && c.state !== 'LEAVING'
+        );
+        canServeHere = Boolean(bayGuest && bayGuest.recipeId === heldRecipeId);
+      }
+      renderStation(station, station.id === highlightedStationId, canServeHere, elapsed);
+    }
+  }
+
+  function drawBananaLeaf(cx, cy, leafW = 48, leafH = 26) {
+    const hw = leafW * 0.5;
+    const hh = leafH * 0.5;
+
+    ctx.save();
+    // Main banana leaf blade
+    ctx.fillStyle = '#2d843f';
+    ctx.beginPath();
+    ctx.moveTo(cx - hw, cy);
+    ctx.quadraticCurveTo(cx - hw * 0.35, cy - hh * 1.15, cx + hw * 0.85, cy - hh * 0.45);
+    ctx.quadraticCurveTo(cx + hw * 1.05, cy, cx + hw * 0.85, cy + hh * 0.45);
+    ctx.quadraticCurveTo(cx - hw * 0.35, cy + hh * 1.15, cx - hw, cy);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sunlit upper leaf half
+    ctx.fillStyle = '#4cb35b';
+    ctx.beginPath();
+    ctx.moveTo(cx - hw + 2, cy);
+    ctx.quadraticCurveTo(cx - hw * 0.3, cy - hh * 1.02, cx + hw * 0.82, cy - hh * 0.36);
+    ctx.lineTo(cx + hw * 0.9, cy);
+    ctx.closePath();
+    ctx.fill();
+
+    // Central leaf midrib & delicate veins
+    ctx.strokeStyle = '#9fe37d';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - hw + 2, cy);
+    ctx.lineTo(cx + hw * 0.9, cy);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(180, 240, 142, 0.55)';
+    ctx.lineWidth = 1;
+    for (let v = -2; v <= 2; v += 1) {
+      const vx = cx + v * (hw * 0.3);
+      ctx.beginPath();
+      ctx.moveTo(vx, cy);
+      ctx.lineTo(vx + 5, cy - hh * 0.58);
+      ctx.moveTo(vx, cy);
+      ctx.lineTo(vx + 5, cy + hh * 0.58);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBananaLeafDish(recipeId, cx, cy, scale = 1) {
+    const recipe = getRecipeById(recipeId);
+    const style = recipe?.dishStyle || 'dosa';
+
+    ctx.save();
+    drawBananaLeaf(cx, cy, 42 * scale, 24 * scale);
+
+    if (style === 'kaapi') {
+      // Brass Davara & Tumbler with frothy Madras Filter Kaapi
+      ctx.fillStyle = '#d49535';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 3 * scale, 10 * scale, 5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawRoundedRect(ctx, cx - 6 * scale, cy - 9 * scale, 12 * scale, 12 * scale, 3 * scale);
+      ctx.fillStyle = '#eab24b';
+      ctx.fill();
+
+      ctx.fillStyle = '#5c3119';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 8 * scale, 5 * scale, 2.5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#f8f0dc';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 8.5 * scale, 3.3 * scale, 1.5 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (style === 'idli' || style === 'thali') {
+      // Fluffy Idlis + copper sambar katori + chutney dollop
+      ctx.fillStyle = '#faf6ea';
+      ctx.beginPath();
+      ctx.arc(cx - 7 * scale, cy + 1 * scale, 5.2 * scale, 0, Math.PI * 2);
+      ctx.arc(cx - 2 * scale, cy - 4 * scale, 5.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#c95622';
+      ctx.beginPath();
+      ctx.arc(cx + 8 * scale, cy - 1 * scale, 4.8 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ebf3e0';
+      ctx.beginPath();
+      ctx.arc(cx + 5 * scale, cy + 5 * scale, 3.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (style === 'upma' || style === 'kesari') {
+      // Saffron Kesari / Rava Upma mound with ghee sheen
+      ctx.fillStyle = recipe ? recipe.color : '#e8a232';
+      ctx.beginPath();
+      ctx.arc(cx - 2 * scale, cy, 8 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fff3b8';
+      ctx.beginPath();
+      ctx.arc(cx - 4 * scale, cy - 2 * scale, 2.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#e6f0dc';
+      ctx.beginPath();
+      ctx.arc(cx + 9 * scale, cy + 2 * scale, 3.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Golden folded Masala Dosa + chutney & sambar katoris
+      ctx.fillStyle = recipe ? recipe.color : '#da9632';
+      ctx.beginPath();
+      ctx.moveTo(cx - 14 * scale, cy + 4 * scale);
+      ctx.lineTo(cx + 2 * scale, cy - 8 * scale);
+      ctx.lineTo(cx + 6 * scale, cy + 6 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#9e5d19';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#c95622';
+      ctx.beginPath();
+      ctx.arc(cx + 10 * scale, cy - 3 * scale, 3.5 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#eef5e4';
+      ctx.beginPath();
+      ctx.arc(cx + 10 * scale, cy + 4 * scale, 3.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function renderStation(station, isHighlighted, canServeHere = false, elapsed = 0) {
+    const wobbleX = station.invalidFlashTimer > 0
+      ? Math.sin(station.invalidFlashTimer * 44) * 3.5
+      : 0;
+    const sx = station.x + wobbleX;
+    const sy = station.y;
+    const cx = sx + station.width * 0.5;
+    const cy = sy + station.height * 0.5;
+    let labelText = station.label;
+
+    ctx.save();
+    if (station.type === STATION_TYPES.INGREDIENT_BIN && station.activeInLevel === false) {
+      ctx.globalAlpha = 0.72;
+    }
+
+    if (station.type === STATION_TYPES.SERVING_COUNTER) {
+      // Teak & Brass Customer Service Counter Bay with fresh Banana Leaf mat
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 8);
+      ctx.fillStyle = '#53321f';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 3, sy + 3, station.width - 6, station.height - 10, 6);
+      ctx.fillStyle = '#8b5734';
+      ctx.fill();
+      ctx.strokeStyle = '#d49b4b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Fresh green banana leaf mat on the service counter
+      drawBananaLeaf(cx - 6, cy - 3, 66, 28);
+
+      // Brass service bell accent
+      ctx.fillStyle = '#f2c15a';
+      ctx.beginPath();
+      ctx.arc(sx + station.width - 20, sy + 18, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#8f5a18';
+      ctx.beginPath();
+      ctx.arc(sx + station.width - 20, sy + 15, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (station.servedDish) {
+        drawBananaLeafDish(station.servedDish.recipeId, cx - 6, cy - 3, 0.95);
+        drawRisingDishSteam(cx - 6, cy - 8, elapsed, 0.95);
+      }
+    } else if (station.type === STATION_TYPES.INGREDIENT_BIN) {
+      const ing = getIngredientById(station.ingredientId);
+      const isCopper = (station.vesselType || ing?.vesselType) === 'copper';
+      labelText = ing ? ing.shortLabel : station.label;
+
+      // Stone or Copper Station Pedestal
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
+      ctx.fillStyle = isCopper ? '#4a2617' : '#3f474e';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 13, 6);
+      ctx.fillStyle = isCopper ? '#9b552f' : '#6f7982';
+      ctx.fill();
+
+      // Hammered Copper Handi or Carved Stone Mortar Vessel
+      ctx.fillStyle = isCopper ? '#d9884e' : '#96a0a8';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 5, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isCopper ? '#f4c089' : '#cfd7de';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Ingredient fill inside vessel
+      ctx.fillStyle = ing ? ing.color : '#e2d2b5';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 5, 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (ing?.accent) {
+        ctx.fillStyle = ing.accent;
+        ctx.beginPath();
+        ctx.arc(cx - 4, cy - 8, 3.2, 0, Math.PI * 2);
+        ctx.arc(cx + 4, cy - 3, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (station.type === STATION_TYPES.PREP_COUNTER) {
+      // Central Prep Counter: Timber base + Granite prep top + copper corner studs
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 10);
+      ctx.fillStyle = '#472d1e';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 5, sy + 5, station.width - 10, station.height - 15, 7);
+      ctx.fillStyle = '#b9c0c4';
+      ctx.fill();
+      ctx.strokeStyle = '#d49b4b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Teak chopping block inlay on the central prep counter
+      drawRoundedRect(ctx, cx - 54, sy + 11, 108, 40, 5);
+      ctx.fillStyle = '#b57b46';
+      ctx.fill();
+      ctx.strokeStyle = '#734723';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      if (station.platedDish) {
+        drawBananaLeafDish(station.platedDish.recipeId, cx, sy + 30, 1.05);
+        drawRisingDishSteam(cx, sy + 24, elapsed, 1.0);
+        const dishRecipe = getRecipeById(station.platedDish.recipeId);
+        if (dishRecipe) {
+          labelText = dishRecipe.name;
+        }
+      } else if (Array.isArray(station.ingredients) && station.ingredients.length > 0) {
+        const count = station.ingredients.length;
+        const step = 32;
+        const startIx = cx - ((count - 1) * step) * 0.5;
+        station.ingredients.forEach((ingId, idx) => {
+          const ing = getIngredientById(ingId);
+          const ix = startIx + idx * step;
+          const iy = sy + 28;
+          // Miniature katori bowl
+          ctx.fillStyle = '#d9884e';
+          ctx.beginPath();
+          ctx.arc(ix, iy, 11, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = ing ? ing.color : '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ix, iy, 8, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#fff8ea';
+          ctx.font = 'bold 8.5px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ing ? ing.shortLabel : ingId, ix, iy + 18);
+        });
+      }
+    } else if (station.type === STATION_TYPES.STOVE) {
+      // Cast-iron Dosa Tawa / Hearth Stove
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
+      ctx.fillStyle = '#2d333d';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 14, 6);
+      ctx.fillStyle = '#434c59';
+      ctx.fill();
+
+      ctx.fillStyle = '#1f252e';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 4, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = station.status === 'COOKING' ? '#ff7d3b' : '#b86c36';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 4, 15, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (station.platedDish) {
+        drawBananaLeafDish(station.platedDish.recipeId, cx, cy - 4, 0.9);
+        drawRisingDishSteam(cx, cy - 9, elapsed, 0.88);
+      } else if (Array.isArray(station.ingredients) && station.ingredients.length > 0) {
+        const count = station.ingredients.length;
+        const startIx = cx - ((count - 1) * 16) * 0.5;
+        station.ingredients.forEach((ingId, idx) => {
+          const ing = getIngredientById(ingId);
+          ctx.fillStyle = ing ? ing.color : '#ffffff';
+          ctx.beginPath();
+          ctx.arc(startIx + idx * 16, cy - 4, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#2a1d14';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        });
+      }
+    } else if (station.type === STATION_TYPES.PLATING_COUNTER) {
+      // Banana-Leaf Plating Pass with fresh stacked leaves
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
+      ctx.fillStyle = '#3c4a55';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 14, 6);
+      ctx.fillStyle = '#9aa8b3';
+      ctx.fill();
+
+      drawBananaLeaf(cx - 5, cy - 6, 54, 24);
+      drawBananaLeaf(cx + 4, cy - 3, 54, 24);
+
+      if (station.platedDish) {
+        drawBananaLeafDish(station.platedDish.recipeId, cx, cy - 4, 0.95);
+        drawRisingDishSteam(cx, cy - 9, elapsed, 0.92);
+      }
+    } else if (station.type === STATION_TYPES.TRASH_BIN) {
+      // Timber & Copper Compost / Trash Bin with organic leaf emblem
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
+      ctx.fillStyle = '#3b241c';
+      ctx.fill();
+
+      drawRoundedRect(ctx, sx + 5, sy + 5, station.width - 10, station.height - 16, 6);
+      ctx.fillStyle = '#2b4730';
+      ctx.fill();
+      ctx.strokeStyle = '#c87e42';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Organic compost leaf emblem
+      ctx.fillStyle = '#6ec274';
+      ctx.beginPath();
+      ctx.ellipse(cx - 4, cy - 5, 9, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 5, cy - 7, 8, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Frost-chill lock overlay, invalid flash outline, or ready serve border
+    if (station.chilledTimer > 0) {
+      drawRoundedRect(ctx, sx - 3, sy - 3, station.width + 6, station.height + 6, 12);
+      ctx.fillStyle = 'rgba(114, 214, 252, 0.32)';
+      ctx.fill();
+      ctx.strokeStyle = '#7ee4ff';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      drawRoundedRect(ctx, cx - 38, sy - 22, 76, 16, 5);
+      ctx.fillStyle = 'rgba(15, 42, 62, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = '#7ee4ff';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#dff7ff';
+      ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`FROST ${station.chilledTimer.toFixed(1)}s`, cx, sy - 10.5);
+    } else if (station.invalidFlashTimer > 0) {
+      drawRoundedRect(ctx, sx - 4, sy - 4, station.width + 8, station.height + 8, 12);
+      ctx.fillStyle = 'rgba(235, 110, 82, 0.16)';
+      ctx.fill();
+      ctx.strokeStyle = '#f07154';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    } else if (station.platedDish) {
+      drawRoundedRect(ctx, sx - 2, sy - 2, station.width + 4, station.height + 4, 11);
+      ctx.strokeStyle = '#69d48b';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+    } else if (canServeHere) {
+      drawRoundedRect(ctx, sx - 2, sy - 2, station.width + 4, station.height + 4, 11);
+      ctx.strokeStyle = '#5ee39a';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    }
+
+    if (isHighlighted && !(station.chilledTimer > 0)) {
+      const zone = getStationInteractionZone(station);
+      if (zone) {
+        drawRoundedRect(ctx, zone.x, zone.y, zone.width, zone.height, 14);
+        ctx.fillStyle = canServeHere
+          ? 'rgba(94, 227, 154, 0.14)'
+          : 'rgba(255, 213, 107, 0.08)';
+        ctx.fill();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = canServeHere
+          ? 'rgba(94, 227, 154, 0.85)'
+          : 'rgba(255, 213, 107, 0.65)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      drawRoundedRect(ctx, sx - 3, sy - 3, station.width + 6, station.height + 6, 11);
+      ctx.strokeStyle = canServeHere ? '#7de09c' : '#ffd56b';
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+
+      const promptText = canServeHere
+        ? 'Serve! [E]'
+        : station.platedDish
+          ? 'Take Dish [E]'
+          : station.matchedRecipeId
+            ? 'Plate! [E]'
+            : 'Space / E';
+      const pillW = Math.max(68, promptText.length * 6.5 + 14);
+      const isGreenPrompt = canServeHere || station.matchedRecipeId || station.platedDish;
+
+      drawRoundedRect(ctx, cx - pillW * 0.5, sy - 21, pillW, 16, 5);
+      ctx.fillStyle = 'rgba(24, 34, 46, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = isGreenPrompt ? '#7de09c' : '#ffd56b';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = isGreenPrompt ? '#9bf2b4' : '#ffd56b';
+      ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(promptText, cx, sy - 10);
+    }
+
+    // Crisp high-contrast station label
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#fff9f0';
+    ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(labelText, cx, sy + station.height - 5);
+    ctx.restore();
+  }
+
+  function drawWindArrow(ctx, x, y, dx, dy, size = 8) {
+    const px = -dy;
+    const py = dx;
+    ctx.beginPath();
+    ctx.moveTo(x - dx * size + px * size * 0.75, y - dy * size + py * size * 0.75);
+    ctx.lineTo(x + dx * size, y + dy * size);
+    ctx.lineTo(x - dx * size - px * size * 0.75, y - dy * size - py * size * 0.75);
+    ctx.stroke();
+  }
+
+  function renderHazardsAndTelegraphs(hazards = [], elapsed = 0) {
+    for (const hazard of hazards) {
+      if (!hazard || hazard.phase === HAZARD_PHASES.IDLE) {
+        continue;
+      }
+
+      ctx.save();
+      const pulse = 0.65 + 0.35 * Math.sin(elapsed * 12);
+      const isCorridor =
+        hazard.shape === 'CORRIDOR' || hazard.type === HAZARD_TYPES.GUST_DRAFT;
+      const isTile = !isCorridor && hazard.shape === 'TILE';
+      const isRectShape = isCorridor || isTile || typeof hazard.radius !== 'number';
+      const remainingText = `${Math.max(0, hazard.remaining ?? hazard.phaseTimer ?? 0).toFixed(1)}s`;
+      const cx = isRectShape ? hazard.cx ?? hazard.x + hazard.width * 0.5 : hazard.x;
+      const cy = isRectShape ? hazard.cy ?? hazard.y + hazard.height * 0.5 : hazard.y;
+
+      const isFrost = hazard.type === HAZARD_TYPES.SLIPPERY_FROST;
+      const isSteam = hazard.type === HAZARD_TYPES.STEAM_VENT;
+      const isGust = hazard.type === HAZARD_TYPES.GUST_DRAFT;
+
+      if (hazard.phase === HAZARD_PHASES.TELEGRAPH) {
+        const warnFill = isFrost
+          ? `rgba(116, 214, 250, ${0.14 + 0.12 * pulse})`
+          : isGust
+            ? `rgba(143, 210, 245, ${0.14 + 0.12 * pulse})`
+            : `rgba(245, 194, 75, ${0.18 + 0.14 * pulse})`;
+        const warnStroke = isFrost ? '#8ae6ff' : isGust ? '#9ce0ff' : '#ffd24c';
+
+        if (isCorridor) {
+          if (hazard.isMoving) {
+            ctx.strokeStyle = 'rgba(156, 224, 255, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(hazard.startCx, hazard.startCy);
+            ctx.lineTo(hazard.endCx, hazard.endCy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = 'rgba(156, 224, 255, 0.55)';
+            ctx.beginPath();
+            ctx.arc(hazard.endCx, hazard.endCy, 7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          drawRoundedRect(ctx, hazard.x, hazard.y, hazard.width, hazard.height, 14);
+          ctx.fillStyle = warnFill;
+          ctx.fill();
+          ctx.setLineDash([8, 6]);
+          ctx.strokeStyle = warnStroke;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Preview wind direction chevrons scaled inside corridor bounds
+          const chevronSpreadX = hazard.pushY ? Math.min(16, hazard.width * 0.22) : Math.min(46, hazard.width * 0.24);
+          const chevronSpreadY = hazard.pushX ? Math.min(14, hazard.height * 0.2) : Math.min(36, hazard.height * 0.22);
+          ctx.strokeStyle = warnStroke;
+          ctx.lineWidth = 2.2;
+          for (let i = -1; i <= 1; i += 1) {
+            drawWindArrow(
+              ctx,
+              cx + (hazard.pushX || 0) * i * chevronSpreadX + (hazard.pushY ? i * chevronSpreadX : 0),
+              cy + (hazard.pushY || 0) * i * chevronSpreadY + (hazard.pushX ? i * chevronSpreadY : 0),
+              hazard.pushX || 1,
+              hazard.pushY || 0,
+              7
+            );
+          }
+        } else if (isTile) {
+          drawRoundedRect(ctx, hazard.x, hazard.y, hazard.width, hazard.height, 12);
+          ctx.fillStyle = warnFill;
+          ctx.fill();
+          ctx.setLineDash([7, 5]);
+          ctx.strokeStyle = '#ffbf47';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Rising hot-stone charge core inside the floor tile
+          const chargeScale = 0.25 + 0.72 * (hazard.progress || 0);
+          const cw = hazard.width * chargeScale;
+          const ch = hazard.height * chargeScale;
+          drawRoundedRect(ctx, cx - cw * 0.5, cy - ch * 0.5, cw, ch, 8);
+          ctx.fillStyle = 'rgba(255, 150, 56, 0.26)';
+          ctx.fill();
+        } else {
+          // Dashed warning perimeter + rising inner telegraph + shrinking countdown arc
+          ctx.fillStyle = warnFill;
+          ctx.strokeStyle = warnStroke;
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          ctx.arc(cx, cy, hazard.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          const fillRadius = Math.max(6, hazard.radius * (0.22 + 0.78 * (hazard.progress || 0)));
+          ctx.fillStyle = isFrost
+            ? 'rgba(130, 224, 255, 0.22)'
+            : 'rgba(255, 206, 84, 0.22)';
+          ctx.beginPath();
+          ctx.arc(cx, cy, fillRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          const countdownRatio = Math.max(0.05, 1 - (hazard.progress || 0));
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(
+            cx,
+            cy,
+            hazard.radius + 4,
+            -Math.PI * 0.5,
+            -Math.PI * 0.5 + Math.PI * 2 * countdownRatio
+          );
+          ctx.stroke();
+        }
+
+        // Countdown label badge
+        const warnTitle = isGust
+          ? `${hazard.isMoving ? 'SWEEP' : 'GUST'} ${remainingText}`
+          : isTile
+            ? `STONE ${remainingText}`
+            : isFrost
+              ? `CHILL ${remainingText}`
+              : isSteam
+                ? `STEAM ${remainingText}`
+                : `FLARE ${remainingText}`;
+        drawRoundedRect(ctx, cx - 42, cy - 11, 84, 20, 6);
+        ctx.fillStyle = 'rgba(20, 30, 42, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = warnStroke;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff5d6';
+        ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(warnTitle, cx, cy + 2.5);
+      } else if (hazard.phase === HAZARD_PHASES.ACTIVE) {
+        if (isCorridor) {
+          if (hazard.isMoving) {
+            ctx.strokeStyle = 'rgba(182, 238, 255, 0.34)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 6]);
+            ctx.beginPath();
+            ctx.moveTo(hazard.startCx, hazard.startCy);
+            ctx.lineTo(hazard.endCx, hazard.endCy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
+          drawRoundedRect(ctx, hazard.x, hazard.y, hazard.width, hazard.height, 14);
+          ctx.fillStyle = 'rgba(155, 218, 250, 0.32)';
+          ctx.fill();
+          ctx.strokeStyle = '#d4f3ff';
+          ctx.lineWidth = 2.8;
+          ctx.stroke();
+
+          // Animated directional mist gust streaks & chevrons fitted to corridor span
+          const flowSpeed = 140;
+          const axisHalf = Math.max(24, (Math.abs(hazard.pushX || 0) > 0.5 ? hazard.width : hazard.height) * 0.36);
+          const streakHalf = Math.min(16, axisHalf * 0.4);
+          const crossHalf = Math.max(8, (Math.abs(hazard.pushX || 0) > 0.5 ? hazard.height : hazard.width) * 0.24);
+          const loopSpan = Math.max(40, axisHalf * 1.8);
+          for (let i = -2; i <= 2; i += 1) {
+            const laneShift = (((elapsed * flowSpeed) + (i + 2) * (loopSpan * 0.2)) % loopSpan) - loopSpan * 0.5;
+            const px = cx + (hazard.pushX || 0) * laneShift + (hazard.pushY ? i * (crossHalf * 0.5) : 0);
+            const py = cy + (hazard.pushY || 0) * laneShift + (hazard.pushX ? i * (crossHalf * 0.5) : 0);
+
+            ctx.strokeStyle = 'rgba(235, 249, 255, 0.88)';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(px - (hazard.pushX || 0) * streakHalf, py - (hazard.pushY || 0) * streakHalf);
+            ctx.lineTo(px + (hazard.pushX || 0) * streakHalf, py + (hazard.pushY || 0) * streakHalf);
+            ctx.stroke();
+
+            drawWindArrow(
+              ctx,
+              px + (hazard.pushX || 0) * (streakHalf * 0.8),
+              py + (hazard.pushY || 0) * (streakHalf * 0.8),
+              hazard.pushX || 1,
+              hazard.pushY || 0,
+              6
+            );
+          }
+
+          const gustLabel = hazard.isMoving ? `MIST WAVE ${remainingText}` : `MIST GUST ${remainingText}`;
+          drawRoundedRect(ctx, cx - 44, hazard.y - 12, 88, 17, 5);
+          ctx.fillStyle = 'rgba(20, 44, 62, 0.92)';
+          ctx.fill();
+          ctx.strokeStyle = '#9ee2ff';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.fillStyle = '#e5f8ff';
+          ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(gustLabel, cx, hazard.y - 1);
+        } else if (isTile) {
+          // Heated dark granite tile with glowing ember cracks
+          drawRoundedRect(ctx, hazard.x, hazard.y, hazard.width, hazard.height, 12);
+          ctx.fillStyle = 'rgba(218, 86, 38, 0.44)';
+          ctx.fill();
+          ctx.strokeStyle = '#ff8a42';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.strokeStyle = '#ffd16b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(hazard.x + 14, hazard.y + 18);
+          ctx.lineTo(cx, cy - 4);
+          ctx.lineTo(hazard.x + hazard.width - 14, hazard.y + 24);
+          ctx.moveTo(cx - 18, hazard.y + hazard.height - 14);
+          ctx.lineTo(cx, cy + 4);
+          ctx.lineTo(hazard.x + hazard.width - 20, hazard.y + hazard.height - 16);
+          ctx.stroke();
+
+          drawRoundedRect(ctx, cx - 44, hazard.y - 12, 88, 17, 5);
+          ctx.fillStyle = 'rgba(42, 20, 14, 0.92)';
+          ctx.fill();
+          ctx.strokeStyle = '#ff8a42';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.fillStyle = '#ffebd4';
+          ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`HOT STONE ${remainingText}`, cx, hazard.y - 1);
+        } else {
+          let fill = 'rgba(229, 98, 52, 0.42)';
+          let stroke = '#ff7b47';
+
+          if (isFrost) {
+            fill = 'rgba(104, 206, 245, 0.36)';
+            stroke = '#aee9ff';
+          } else if (isSteam) {
+            fill = 'rgba(232, 242, 250, 0.46)';
+            stroke = '#ffffff';
+          }
+
+          ctx.fillStyle = fill;
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(cx, cy, hazard.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Orbiting steam/frost/heat visual motifs
+          for (let k = 0; k < 3; k += 1) {
+            const ang = elapsed * (isSteam ? 3.2 : 2.4) + (k * Math.PI * 2) / 3;
+            const ox = cx + Math.cos(ang) * (hazard.radius * 0.48);
+            const oy = cy + Math.sin(ang) * (hazard.radius * 0.48);
+            ctx.fillStyle = isFrost
+              ? 'rgba(218, 248, 255, 0.72)'
+              : isSteam
+                ? 'rgba(255, 255, 255, 0.78)'
+                : 'rgba(255, 198, 108, 0.72)';
+            ctx.beginPath();
+            ctx.arc(ox, oy, 9 + 2 * Math.sin(elapsed * 8 + k), 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          const activeLabel = isFrost
+            ? `FROST ${remainingText}`
+            : isSteam
+              ? `SLOW ${remainingText}`
+              : `HEAT ${remainingText}`;
+          drawRoundedRect(ctx, cx - 36, cy - hazard.radius - 13, 72, 16, 5);
+          ctx.fillStyle = 'rgba(22, 30, 40, 0.9)';
+          ctx.fill();
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.fillStyle = '#fff9ee';
+          ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(activeLabel, cx, cy - hazard.radius - 2);
+        }
+      } else if (hazard.phase === HAZARD_PHASES.COOLDOWN) {
+        const fade = Math.max(0.12, 1 - (hazard.progress || 0));
+        ctx.globalAlpha = 0.52 * fade;
+        ctx.setLineDash([4, 6]);
+        ctx.strokeStyle = isFrost || isGust ? '#9bd8f5' : '#f2b885';
+        ctx.lineWidth = 1.8;
+
+        if (isRectShape) {
+          drawRoundedRect(ctx, hazard.x + 4, hazard.y + 4, Math.max(12, hazard.width - 8), Math.max(12, hazard.height - 8), 12);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(12, hazard.radius * (0.94 - 0.14 * (hazard.progress || 0))), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#dcecf7';
+        ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`COOLING ${remainingText}`, cx, cy + 3);
+      }
+
+      ctx.restore();
+    }
+  }
+
+  function renderMoveTargetIndicator(player, elapsed) {
+    if (!player?.moveTarget) return;
+    const { x, y } = player.moveTarget;
+    const pulse = 1 + 0.16 * Math.sin(elapsed * 8);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 213, 107, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(x, y, 14 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 213, 107, 0.25)';
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function renderPlayerChef(player, elapsed, chefTitle = '') {
+    if (!player) return;
+    const cx = player.x + player.width * 0.5;
+    const isMoving = Math.abs(player.vx) > 2 || Math.abs(player.vy) > 2;
+    const stride = isMoving ? Math.sin(player.walkCycle || elapsed * 14) : 0;
+    const bob = isMoving ? Math.abs(stride) * -2.6 : 0;
+    const fx = player.facingX ?? 0;
+    const fy = player.facingY ?? 1;
+
+    ctx.save();
+    // Slow / chill status halo beneath the chef
+    if (player.slowTimer > 0) {
+      ctx.strokeStyle = '#7ee4ff';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.ellipse(cx, player.y + player.height - 2, 22, 9, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Drop shadow
+    ctx.fillStyle = 'rgba(16, 20, 26, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(cx, player.y + player.height - 2, 18, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated stepping shoes
+    ctx.fillStyle = '#2d1c13';
+    ctx.beginPath();
+    ctx.ellipse(cx - 7, player.y + player.height - 3 + stride * 3, 5, 3.2, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 7, player.y + player.height - 3 - stride * 3, 5, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Chef coat / body
+    drawRoundedRect(ctx, player.x + 6, player.y + 12 + bob, player.width - 12, player.height - 15, 10);
+    ctx.fillStyle =
+      player.stunTimer > 0
+        ? '#e36b6b'
+        : player.slowTimer > 0
+          ? '#d6f1ff'
+          : '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = '#332419';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Alpine saffron-copper apron accent
+    drawRoundedRect(ctx, player.x + 11, player.y + 22 + bob, player.width - 22, 15, 4);
+    ctx.fillStyle = '#c95c2b';
+    ctx.fill();
+
+    // Chef head & directional gaze
+    const headY = player.y + 13 + bob;
+    ctx.fillStyle = '#f3c6a0';
+    ctx.beginPath();
+    ctx.arc(cx, headY, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#5a3a26';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    if (fy > -0.45) {
+      const lookX = fx * 3;
+      const lookY = Math.max(-1.5, fy * 2);
+      ctx.fillStyle = '#241810';
+      ctx.beginPath();
+      ctx.arc(cx - 3.6 + lookX, headY + lookY, 1.5, 0, Math.PI * 2);
+      ctx.arc(cx + 3.6 + lookX, headY + lookY, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Chef Toque Hat
+    drawRoundedRect(ctx, cx - 10, player.y - 6 + bob, 20, 12, 5);
+    ctx.fillStyle = '#fffdf9';
+    ctx.fill();
+    ctx.strokeStyle = '#c8b8a2';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Held ingredient / banana-leaf dish offset in facing direction
+    const holdX = cx + fx * 18;
+    const holdY = player.y + 22 + bob + fy * 14;
+    if (player.heldIngredientId) {
+      const ing = getIngredientById(player.heldIngredientId);
+      ctx.fillStyle = ing ? ing.color : '#f5c26b';
+      ctx.beginPath();
+      ctx.arc(holdX, holdY, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      if (ing) {
+        ctx.fillStyle = '#fff8ea';
+        ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(ing.shortLabel, holdX, holdY + 17);
+      }
+    } else if (player.heldDish) {
+      drawBananaLeafDish(player.heldDish.recipeId, holdX, holdY, 0.78);
+      drawRisingDishSteam(holdX, holdY - 6, elapsed, 0.78);
+      const heldRecipe = getRecipeById(player.heldDish.recipeId);
+      if (heldRecipe) {
+        ctx.fillStyle = '#d4f5bd';
+        ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(heldRecipe.name, holdX, holdY + 18);
+      }
+    }
+
+    // Overhead Chef [Name] designation nameplate
+    const tagLabel = chefTitle || player.designation || 'Chef Guest';
+    const isMaster = tagLabel.startsWith('Master Mountain Chef');
+    const pillW = Math.max(70, Math.min(220, tagLabel.length * 6.5 + 20));
+    drawRoundedRect(ctx, cx - pillW * 0.5, player.y - 27 + bob, pillW, 17, 6);
+    ctx.fillStyle = isMaster ? 'rgba(44, 29, 10, 0.94)' : 'rgba(18, 29, 41, 0.88)';
+    ctx.fill();
+    ctx.strokeStyle = isMaster ? '#f6cc5e' : '#d49b4b';
+    ctx.lineWidth = isMaster ? 1.6 : 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = isMaster ? '#ffefba' : '#f8ead6';
+    ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(tagLabel, cx, player.y - 15 + bob);
+
+    ctx.restore();
+  }
+
+  const GUEST_COAT_COLORS = ['#3c6e8f', '#4e784a', '#6c4c7e', '#8d4c3c'];
+  const GUEST_BEANIE_COLORS = ['#d96b38', '#e3aa38', '#56aed4', '#c94c63'];
+
+  function renderCustomers(customers = [], elapsed = 0) {
+    for (const customer of customers) {
+      const slot = customer.slotIndex ?? 0;
+      const ratio = customer.maxPatience > 0
+        ? Math.max(0, Math.min(1, customer.patience / customer.maxPatience))
+        : 1;
+      const isUrgent = customer.state === 'WAITING' && ratio < 0.25;
+      const urgentShake = isUrgent ? Math.sin(elapsed * 26) * 2.2 : 0;
+      const bob = Math.sin(elapsed * 2.5 + (customer.bobOffset || 0)) * 2;
+      const cx = customer.x + customer.width * 0.5 + urgentShake;
+      const cy = customer.y + customer.height * 0.5 + bob;
+
+      ctx.save();
+      if (customer.state === 'LEAVING') {
+        ctx.globalAlpha = Math.max(0.15, Math.min(1, customer.leaveTimer || 0.5));
+      }
+
+      // Guest coat
+      drawRoundedRect(ctx, customer.x + 4 + urgentShake, customer.y + 18 + bob, customer.width - 8, 28, 8);
+      ctx.fillStyle = GUEST_COAT_COLORS[slot % GUEST_COAT_COLORS.length];
+      ctx.fill();
+      ctx.strokeStyle = '#dce8f2';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Head
+      ctx.fillStyle = '#f2c8a8';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 12, 11, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ski beanie
+      ctx.fillStyle = GUEST_BEANIE_COLORS[slot % GUEST_BEANIE_COLORS.length];
+      ctx.beginPath();
+      ctx.arc(cx, cy - 16, 11, Math.PI, 0);
+      ctx.fill();
+
+      // Visual Order Bubble (target dish icon + name + required ingredient icons + patience bar)
+      const recipe = getRecipeById(customer.recipeId);
+      if (customer.state === 'LEAVING') {
+        drawRoundedRect(ctx, cx - 36, customer.y - 46 + bob, 72, 22, 7);
+        ctx.fillStyle = 'rgba(74, 24, 24, 0.94)';
+        ctx.fill();
+        ctx.strokeStyle = '#ef6969';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffd6d6';
+        ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Left!', cx, customer.y - 31 + bob);
+      } else if (recipe) {
+        const bubbleW = 144;
+        const bubbleH = 66;
+        const bubbleX = cx - bubbleW * 0.5;
+        const bubbleY = Math.max(12, customer.y - 96 + bob);
+        const borderCol = ratio < 0.25 ? '#df4747' : ratio < 0.55 ? '#e59d24' : '#d49b4b';
+
+        // Speech bubble card
+        drawRoundedRect(ctx, bubbleX, bubbleY, bubbleW, bubbleH, 9);
+        ctx.fillStyle = 'rgba(253, 248, 238, 0.97)';
+        ctx.fill();
+        ctx.strokeStyle = borderCol;
+        ctx.lineWidth = isUrgent ? 2.4 : 1.7;
+        ctx.stroke();
+
+        // Pointer triangle down toward guest
+        ctx.fillStyle = 'rgba(253, 248, 238, 0.97)';
+        ctx.beginPath();
+        ctx.moveTo(cx - 6, bubbleY + bubbleH - 1);
+        ctx.lineTo(cx + 6, bubbleY + bubbleH - 1);
+        ctx.lineTo(cx, bubbleY + bubbleH + 7);
+        ctx.closePath();
+        ctx.fill();
+
+        // Target banana-leaf dish mini icon + dish name
+        drawBananaLeafDish(recipe.id, bubbleX + 20, bubbleY + 15, 0.45);
+        ctx.fillStyle = '#2a1c12';
+        ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(recipe.name, bubbleX + 38, bubbleY + 18);
+
+        // Required ingredient icons row
+        const ingList = recipe.ingredients || [];
+        const spacing = ingList.length >= 3 ? 42 : 52;
+        const startIx = cx - ((ingList.length - 1) * spacing) * 0.5;
+        const ingY = bubbleY + 35;
+
+        ingList.forEach((ingId, idx) => {
+          const ing = getIngredientById(ingId);
+          const ix = startIx + idx * spacing;
+
+          if (idx > 0) {
+            ctx.fillStyle = '#8b6a4e';
+            ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('+', ix - spacing * 0.5, ingY + 3);
+          }
+
+          ctx.fillStyle = ing ? ing.color : '#e2d2b5';
+          ctx.beginPath();
+          ctx.arc(ix, ingY, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#5c3c24';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          if (ing?.accent) {
+            ctx.fillStyle = ing.accent;
+            ctx.beginPath();
+            ctx.arc(ix - 2, ingY - 2, 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.fillStyle = '#4f3522';
+          ctx.font = 'bold 8px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ing ? ing.shortLabel : ingId, ix, ingY + 14);
+        });
+
+        // Customer Patience indicator bar inside bottom of order bubble
+        const barX = bubbleX + 8;
+        const barY = bubbleY + bubbleH - 9;
+        const barW = bubbleW - 16;
+        const barH = 5;
+        drawRoundedRect(ctx, barX, barY, barW, barH, 2.5);
+        ctx.fillStyle = '#dccbb2';
+        ctx.fill();
+
+        if (ratio > 0) {
+          const fillW = Math.max(4, barW * ratio);
+          drawRoundedRect(ctx, barX, barY, fillW, barH, 2.5);
+          ctx.fillStyle = ratio > 0.55 ? '#3ab06d' : ratio > 0.25 ? '#e59d24' : '#df4747';
+          ctx.fill();
+        }
+      }
+
+      ctx.restore();
+    }
+  }
+
+  function renderLevelTimerBanner(state, elapsed = 0) {
+    const x = 38;
+    const y = 20;
+    const w = 224;
+    const h = 66;
+    const safeSec = Math.max(0, Math.ceil(state.timer || 0));
+    const mins = Math.floor(safeSec / 60);
+    const secs = safeSec % 60;
+    const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    const maxTimer = Math.max(1, state.maxTimer || 90);
+    const ratio = Math.max(0, Math.min(1, (state.timer || 0) / maxTimer));
+    const isUrgent = state.gamePhase === 'PLAYING' && (state.timer || 0) > 0 && (state.timer || 0) < 10;
+    const urgentAlpha = isUrgent ? (0.55 + 0.45 * Math.sin(elapsed * 8)) : 1;
+
+    ctx.save();
+    drawRoundedRect(ctx, x, y, w, h, 11);
+    ctx.fillStyle = isUrgent ? 'rgba(66, 22, 22, 0.92)' : 'rgba(20, 31, 44, 0.9)';
+    ctx.fill();
+    ctx.strokeStyle = isUrgent ? `rgba(242, 92, 92, ${urgentAlpha})` : '#d49b4b';
+    ctx.lineWidth = isUrgent ? 2.4 : 1.8;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f5c26b';
+    ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`SHIFT ${state.currentLevel || 1} CLOCK`, x + 12, y + 18);
+
+    ctx.fillStyle = isUrgent ? '#ffd1d1' : '#fffaf0';
+    ctx.font = 'bold 24px "Cascadia Mono", Consolas, monospace';
+    ctx.fillText(formatted, x + 12, y + 45);
+
+    // Orders progress pill on the right of the timer plaque
+    drawRoundedRect(ctx, x + 118, y + 14, 94, 32, 7);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(212, 155, 75, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#a9bfd4';
+    ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('ORDERS', x + 165, y + 26);
+
+    ctx.fillStyle = '#f8ead6';
+    ctx.font = 'bold 13px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(`${state.ordersServed || 0} / ${state.ordersTarget || 4}`, x + 165, y + 41);
+
+    // Bottom countdown progress track
+    const barX = x + 12;
+    const barY = y + h - 10;
+    const barW = w - 24;
+    drawRoundedRect(ctx, barX, barY, barW, 5, 2.5);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.fill();
+
+    if (ratio > 0) {
+      drawRoundedRect(ctx, barX, barY, Math.max(4, barW * ratio), 5, 2.5);
+      ctx.fillStyle = isUrgent ? '#ef5d5d' : ratio > 0.35 ? '#48b878' : '#e59d24';
+      ctx.fill();
+    }
+
+    // Active Combo multiplier pill tucked neatly below the timer plaque
+    if ((state.combo || 1) >= 2) {
+      drawRoundedRect(ctx, x, y + h + 6, 98, 22, 7);
+      ctx.fillStyle = 'rgba(84, 52, 16, 0.94)';
+      ctx.fill();
+      ctx.strokeStyle = '#f5c26b';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffe594';
+      ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`COMBO x${state.combo}`, x + 49, y + h + 21);
+    }
+
+    ctx.restore();
+  }
+
+  function renderHeadChefBadge(headChefState) {
+    if (!headChefState) return;
+    const bob = Math.sin(headChefState.bobPhase || 0) * 2.4;
+    renderHeadChefSprite(ctx, headChefState, { x: 60, y: 656 + bob });
+  }
+
+  function drawSparkleShape(x, y, r) {
+    const inner = r * 0.34;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x + inner, y - inner);
+    ctx.lineTo(x + r, y);
+    ctx.lineTo(x + inner, y + inner);
+    ctx.lineTo(x, y + r);
+    ctx.lineTo(x - inner, y + inner);
+    ctx.lineTo(x - r, y);
+    ctx.lineTo(x - inner, y - inner);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawStarShape(x, y, outerR) {
+    const innerR = outerR * 0.45;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i += 1) {
+      const ang = -Math.PI * 0.5 + (i * Math.PI) / 5;
+      const rad = i % 2 === 0 ? outerR : innerR;
+      const px = x + Math.cos(ang) * rad;
+      const py = y + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawHeartShape(x, y, r) {
+    ctx.beginPath();
+    ctx.moveTo(x, y + r * 0.55);
+    ctx.quadraticCurveTo(x - r * 1.15, y - r * 0.1, x - r * 0.55, y - r * 0.72);
+    ctx.quadraticCurveTo(x - r * 0.05, y - r * 1.05, x, y - r * 0.35);
+    ctx.quadraticCurveTo(x + r * 0.05, y - r * 1.05, x + r * 0.55, y - r * 0.72);
+    ctx.quadraticCurveTo(x + r * 1.15, y - r * 0.1, x, y + r * 0.55);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function renderFXLayer(state) {
+    // Render sparkle bursts, customer satisfaction hearts/stars, and ember/mist particles
+    if (Array.isArray(state.fxParticles) && state.fxParticles.length > 0) {
+      ctx.save();
+      for (const p of state.fxParticles) {
+        const alpha = Math.max(0, Math.min(1, p.life / (p.maxLife || 0.6)));
+        const r = p.radius || 3.5;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color || '#ffd56b';
+
+        if (p.shape === 'sparkle') {
+          drawSparkleShape(p.x, p.y, r * 1.35);
+        } else if (p.shape === 'star') {
+          drawStarShape(p.x, p.y, r * 1.25);
+        } else if (p.shape === 'heart') {
+          drawHeartShape(p.x, p.y, r);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Render gentle rising floating feedback callouts
+    if (Array.isArray(state.floatingTexts) && state.floatingTexts.length > 0) {
+      ctx.save();
+      ctx.font = 'bold 12px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      for (const ft of state.floatingTexts) {
+        const alpha = Math.max(0, Math.min(1, ft.life / (ft.maxLife || 1.2)));
+        const textW = Math.max(70, ft.text.length * 6.8 + 18);
+        ctx.globalAlpha = alpha;
+        drawRoundedRect(ctx, ft.x - textW * 0.5, ft.y - 14, textW, 22, 8);
+        ctx.fillStyle = ft.bgColor || 'rgba(20, 30, 42, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = ft.borderColor || '#d49b4b';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = ft.color || '#fff8ea';
+        ctx.fillText(ft.text, ft.x, ft.y + 1);
+      }
+      ctx.restore();
+    }
+
+    if (state.gamePhase === 'PAUSED') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 17, 26, 0.55)';
+      ctx.fillRect(0, 0, width, height);
+      drawRoundedRect(ctx, width * 0.5 - 150, height * 0.5 - 48, 300, 96, 14);
+      ctx.fillStyle = 'rgba(34, 24, 19, 0.96)';
+      ctx.fill();
+      ctx.strokeStyle = '#d49b4b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8ead6';
+      ctx.font = 'bold 24px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('SHIFT PAUSED', width * 0.5, height * 0.5 - 4);
+      ctx.fillStyle = '#a9bfd4';
+      ctx.font = '13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillText('Press P or Pause to resume kitchen service', width * 0.5, height * 0.5 + 24);
+      ctx.restore();
+    }
+  }
+
+  function renderTutorialBeacon(stations = [], tutorialGuide = null, elapsed = 0) {
+    if (!tutorialGuide?.targetStationId) return;
+    const station = stations.find((s) => s.id === tutorialGuide.targetStationId);
+    if (!station) return;
+
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 6.5);
+    const pad = 4 + pulse * 5;
+    const cx = station.x + station.width * 0.5;
+    const isTopCounter = station.type === STATION_TYPES.SERVING_COUNTER;
+    const bounce = Math.sin(elapsed * 7) * 4;
+
+    ctx.save();
+
+    // Pulsing outer glow ring around target tutorial station
+    drawRoundedRect(
+      ctx,
+      station.x - pad,
+      station.y - pad,
+      station.width + pad * 2,
+      station.height + pad * 2,
+      13
+    );
+    ctx.fillStyle = `rgba(94, 227, 154, ${(0.08 + pulse * 0.12).toFixed(3)})`;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(116, 242, 174, ${(0.6 + pulse * 0.4).toFixed(3)})`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Floating step pill + pointing triangle (placed below top counters so customer bubbles stay clear)
+    const label = tutorialGuide.badgeText || 'NEXT STEP';
+    const pillW = Math.max(92, label.length * 6.6 + 18);
+    const pillH = 20;
+
+    if (isTopCounter) {
+      const tipY = station.y + station.height + 6 + Math.abs(bounce);
+      const pillY = tipY + 10;
+
+      ctx.fillStyle = '#74f2ae';
+      ctx.beginPath();
+      ctx.moveTo(cx, tipY);
+      ctx.lineTo(cx - 7, tipY + 9);
+      ctx.lineTo(cx + 7, tipY + 9);
+      ctx.closePath();
+      ctx.fill();
+
+      drawRoundedRect(ctx, cx - pillW * 0.5, pillY, pillW, pillH, 6);
+      ctx.fillStyle = 'rgba(15, 36, 28, 0.94)';
+      ctx.fill();
+      ctx.strokeStyle = '#74f2ae';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = '#d9ffe8';
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, cx, pillY + 13.5);
+    } else {
+      const tipY = station.y - 23 - Math.abs(bounce);
+      const pillY = tipY - pillH - 8;
+
+      ctx.fillStyle = '#74f2ae';
+      ctx.beginPath();
+      ctx.moveTo(cx, tipY);
+      ctx.lineTo(cx - 7, tipY - 9);
+      ctx.lineTo(cx + 7, tipY - 9);
+      ctx.closePath();
+      ctx.fill();
+
+      drawRoundedRect(ctx, cx - pillW * 0.5, pillY, pillW, pillH, 6);
+      ctx.fillStyle = 'rgba(15, 36, 28, 0.94)';
+      ctx.fill();
+      ctx.strokeStyle = '#74f2ae';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = '#d9ffe8';
+      ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, cx, pillY + 13.5);
+    }
+
+    ctx.restore();
+  }
+
+  function renderScreenFlash(state) {
+    if (!(state?.screenFlashTimer > 0)) return;
+    const duration = Math.max(0.05, state.screenFlashDuration || 0.2);
+    const ratio = Math.max(0, Math.min(1, state.screenFlashTimer / duration));
+    const alpha = (state.screenFlashAlpha || 0.14) * ratio;
+    if (alpha <= 0.005) return;
+
+    ctx.save();
+    if (typeof ctx.setTransform === 'function') {
+      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    }
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = state.screenFlashColor || '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
+
+  function renderFrame(state, context = {}) {
+    const elapsed = state.elapsedTime || 0;
+    const backingW = canvas.width || width;
+    const backingH = canvas.height || height;
+
+    let shakeX = 0;
+    let shakeY = 0;
+    if (state.screenShakeTimer > 0 && state.screenShakeMagnitude > 0) {
+      const shakeDur = Math.max(0.05, state.screenShakeDuration || 0.2);
+      const decay = Math.max(0, Math.min(1, state.screenShakeTimer / shakeDur));
+      const amp = state.screenShakeMagnitude * decay;
+      shakeX = Math.sin(elapsed * 68) * amp;
+      shakeY = Math.cos(elapsed * 55) * amp * 0.75;
+    }
+
+    if (typeof ctx.setTransform === 'function') {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, backingW, backingH);
+      ctx.setTransform(scaleX, 0, 0, scaleY, shakeX * scaleX, shakeY * scaleY);
+    } else {
+      ctx.clearRect(0, 0, width, height);
+    }
+
+    renderMountainBackdrop(elapsed);
+    renderMistLayer(elapsed);
+    renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state);
+    renderFloatingMistMotes(elapsed);
+    renderTutorialBeacon(state.stations, context.tutorialGuide, elapsed);
+    renderMoveTargetIndicator(state.player, elapsed);
+    renderHazardsAndTelegraphs(state.activeHazards, elapsed);
+    renderCustomers(state.activeCustomers, elapsed);
+    renderLevelTimerBanner(state, elapsed);
+    renderPlayerChef(state.player, elapsed, state.chefTitle);
+    renderHeadChefBadge(context.headChefVisualState);
+    renderFXLayer(state);
+    renderScreenFlash(state);
+  }
+
+  return {
+    resizeCanvas,
+    screenToWorld,
+    renderFrame,
+    renderMountainBackdrop,
+    renderMistLayer,
+    renderFloatingMistMotes,
+    drawRisingDishSteam,
+    renderLodgeArchitecture,
+    renderTimberAndStoneFloor,
+    renderKitchenArena,
+    renderTutorialBeacon,
+    renderHazardsAndTelegraphs,
+    renderPlayerChef,
+    renderCustomers,
+    renderLevelTimerBanner,
+    renderFXLayer,
+    renderScreenFlash,
+  };
+}
+
+    return { createRenderer };
+  })();
+
+  const __mod_main = (() => {
+/**
+ * QuickChef(G0115) — Master Entry Point & Game Loop Orchestrator
+ * Manages requestAnimationFrame with clamped deltaTime, input bindings,
+ * HUD synchronization, and modular subsystem coordination.
+ */
+
+const { GAME_PHASES,
+  calculateServeScore,
+  calculateShiftStars,
+  gameState,
+  getChefDesignation,
+  getChefTierLabel,
+  hydrateStateFromSave,
+  resetForLevel,
+  setGamePhase,
+  setState,
+  subscribe,
+  updateBestScoreInState,
+  updateBestStarsInState } = __mod_state;
+const { loadProgress,
+  markMasterChefEarned,
+  recordLevelHighScore,
+  recordLevelStars,
+  sanitizeChefName,
+  saveChefProfile,
+  setMutedPreference,
+  unlockLevel } = __mod_storage;
+const { TOTAL_LEVELS, getLevelConfig } = __mod_level;
+const { combineAndPlateIngredients,
+  evaluateIngredientPlacement,
+  getIngredientById,
+  getRecipeById,
+  getRecipesForPool,
+  isOrderMatch } = __mod_recipes;
+const { STATION_TYPES,
+  createCustomerSpawner,
+  createDefaultKitchenLayout,
+  createPlatedDish,
+  createPlayerChef,
+  updatePlayerChef } = __mod_entities;
+const { computeStationApproachPoint,
+  findNearestInteractable,
+  findStationAtPoint,
+  withinProximityRadius } = __mod_collision;
+const { HAZARD_EFFECTS, HAZARD_TYPES, createHazardEngine } = __mod_hazards;
+const { computeLevel1TutorialGuide,
+  createHeadChefController } = __mod_headchef;
+const { createRenderer } = __mod_renderer;
+const { createAudioEngine } = __mod_audio;
+
+const MAX_DELTA_SECONDS = 0.05;
+
+function clampDeltaSeconds(nowMs, prevMs, maxDelta = MAX_DELTA_SECONDS) {
+  if (!Number.isFinite(nowMs) || !Number.isFinite(prevMs)) return 0;
+  const rawDt = (nowMs - prevMs) / 1000;
+  if (!Number.isFinite(rawDt) || rawDt <= 0) return 0;
+  return Math.min(rawDt, maxDelta);
+}
+
+function formatTime(seconds) {
+  const safe = Math.max(0, Math.ceil(seconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function getElements() {
+  return {
+    canvas: document.getElementById('game-canvas'),
+    canvasFrame: document.getElementById('canvas-frame'),
+    hudChefName: document.getElementById('hud-chef-name'),
+    hudChefTitle: document.getElementById('hud-chef-title'),
+    hudChefTier: document.getElementById('hud-chef-tier'),
+    hudLevel: document.getElementById('hud-level'),
+    hudLevelName: document.getElementById('hud-level-name'),
+    hudOrders: document.getElementById('hud-orders'),
+    hudWaiting: document.getElementById('hud-waiting'),
+    hudTimer: document.getElementById('hud-timer'),
+    hudTimerBadge: document.getElementById('hud-timer-badge'),
+    hudScore: document.getElementById('hud-score'),
+    hudCombo: document.getElementById('hud-combo'),
+    hudStreak: document.getElementById('hud-streak'),
+    hudComboBadge: document.getElementById('hud-combo-badge'),
+    hudPhasePill: document.getElementById('hud-phase-pill'),
+    hudCalloutBanner: document.getElementById('hud-callout-banner'),
+    hudCalloutTag: document.getElementById('hud-callout-tag'),
+    hudCalloutText: document.getElementById('hud-callout-text'),
+    hudCustomers: document.getElementById('hud-customers'),
+    btnLevels: document.getElementById('btn-levels'),
+    btnRestart: document.getElementById('btn-restart'),
+    btnPause: document.getElementById('btn-pause'),
+    btnMute: document.getElementById('btn-mute'),
+    welcomeModal: document.getElementById('welcome-modal'),
+    welcomeGreeting: document.getElementById('welcome-greeting'),
+    welcomeForm: document.getElementById('welcome-form'),
+    chefNameInput: document.getElementById('chef-name-input'),
+    chefDesignationPreview: document.getElementById('chef-designation-preview'),
+    chefTierBadge: document.getElementById('chef-tier-badge'),
+    welcomeProgressSummary: document.getElementById('welcome-progress-summary'),
+    btnStartGame: document.getElementById('btn-start-game'),
+    btnOpenLevels: document.getElementById('btn-open-levels'),
+    overlayModal: document.getElementById('overlay-modal'),
+    overlayTitle: document.getElementById('overlay-modal-title'),
+    overlaySubtitle: document.getElementById('overlay-modal-subtitle'),
+    overlayBody: document.getElementById('overlay-modal-body'),
+    overlayActions: document.getElementById('overlay-modal-actions'),
+    btnCloseOverlay: document.getElementById('btn-close-overlay'),
+    headchefBubble: document.getElementById('headchef-bubble'),
+    headchefSpeaker: document.getElementById('headchef-speaker'),
+    headchefText: document.getElementById('headchef-text'),
+    headchefTag: document.getElementById('headchef-tag'),
+    headchefStep: document.getElementById('headchef-step'),
+    headchefNext: document.getElementById('headchef-next'),
+    headchefDismiss: document.getElementById('headchef-dismiss'),
+  };
+}
+
+function bootstrap() {
+  if (typeof window !== 'undefined') {
+    if (window.__QUICKCHEF_BOOTED__) return;
+    window.__QUICKCHEF_BOOTED__ = true;
+  }
+  const els = getElements();
+  const saved = loadProgress();
+  hydrateStateFromSave(saved);
+
+  const renderer = createRenderer(els.canvas);
+  const audio = createAudioEngine(gameState.muted);
+  const headChef = createHeadChefController({
+    root: els.headchefBubble,
+    speakerEl: els.headchefSpeaker,
+    textEl: els.headchefText,
+    tagEl: els.headchefTag,
+    stepEl: els.headchefStep,
+    nextBtnEl: els.headchefNext,
+    onPopIn: (mood) => {
+      if (gameState.gamePhase !== GAME_PHASES.WELCOME) {
+        audio.playHeadChefBlip(mood);
+      }
+    },
+  });
+
+  const inputState = {
+    keys: new Set(),
+  };
+
+  let layout = createDefaultKitchenLayout(getLevelConfig(1));
+  let hazardEngine = createHazardEngine([], layout.floorBounds);
+  let customerSpawner = createCustomerSpawner(getLevelConfig(1), layout.customerSlots);
+  let highlightedStationId = null;
+  let tutorialGuide = null;
+  let lastWholeSecond = Math.ceil(gameState.timer);
+  let lastEarnedStars = 0;
+  let lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+  function resolveChefName(rawInput) {
+    const cleaned = sanitizeChefName(rawInput || '');
+    return cleaned || 'Guest';
+  }
+
+  function focusWelcomeInput(selectText = false) {
+    if (!els.chefNameInput) return;
+    if (els.welcomeModal?.classList.contains('is-hidden')) return;
+    els.chefNameInput.focus({ preventScroll: true });
+    if (selectText && els.chefNameInput.value) {
+      els.chefNameInput.select();
+    }
+  }
+
+  function syncDesignationPreview(rawName) {
+    const startShift = gameState.unlockedLevel || 1;
+    const tierLevel = gameState.gamePhase === GAME_PHASES.WELCOME
+      ? startShift
+      : gameState.currentLevel;
+    const designation = getChefDesignation(rawName, tierLevel, gameState.masterChefEarned);
+    if (els.chefDesignationPreview) {
+      els.chefDesignationPreview.textContent = designation;
+    }
+    if (els.chefTierBadge) {
+      els.chefTierBadge.textContent = getChefTierLabel(tierLevel, gameState.masterChefEarned);
+    }
+    if (els.btnStartGame) {
+      els.btnStartGame.textContent = `Start Shift ${startShift}`;
+    }
+    if (els.welcomeGreeting) {
+      const cleaned = sanitizeChefName(rawName || '');
+      els.welcomeGreeting.textContent = cleaned
+        ? `Welcome back to the Grand Alpine Lodge, ${designation}! The mountain hearth is warm and hungry guests await.`
+        : 'Welcome to the Grand Alpine Lodge! Fresh snow is falling outside, the hearth is lit, and hungry mountain guests are gathering at the counter.';
+    }
+  }
+
+  const hudSnapshot = {
+    chefName: null,
+    chefTitle: null,
+    chefTier: null,
+    level: null,
+    levelName: null,
+    orders: null,
+    waiting: null,
+    timer: null,
+    score: null,
+    combo: null,
+    streak: null,
+    phase: null,
+    urgent: null,
+    hotCombo: null,
+    muted: null,
+    paused: null,
+    canControlShift: null,
+    progressSummary: null,
+    calloutTag: null,
+    calloutText: null,
+    calloutMood: null,
+    customersKey: null,
+  };
+
+  function setTextIfChanged(el, key, value) {
+    if (!el || hudSnapshot[key] === value) return;
+    hudSnapshot[key] = value;
+    el.textContent = value;
+  }
+
+  function resolveLiveBannerCallout(state, waitingCount) {
+    const active = headChef.getCurrentCallout();
+    if (active.visible && active.text) {
+      return {
+        tag: active.tag || 'HEAD CHEF',
+        text: active.text,
+        mood: active.mood || 'cheerful',
+      };
+    }
+
+    if (state.gamePhase === GAME_PHASES.WELCOME) {
+      return {
+        tag: 'HEAD CHEF',
+        text: 'Welcome to the Grand Alpine Lodge Kitchen! Enter your name to start.',
+        mood: 'cheerful',
+      };
+    }
+
+    if (state.gamePhase === GAME_PHASES.PAUSED) {
+      return {
+        tag: 'PAUSED',
+        text: 'Kitchen service paused — press P or Resume when ready!',
+        mood: 'cheerful',
+      };
+    }
+
+    if (state.timer > 0 && state.timer < 10) {
+      return {
+        tag: 'FINAL 10s!',
+        text: 'Hurry! Final seconds on the clock — serve those banana-leaf dishes!',
+        mood: 'alert',
+      };
+    }
+
+    if (state.combo >= 2) {
+      return {
+        tag: `COMBO x${state.combo}`,
+        text: `Sizzling streak (${state.comboStreak} served)! Keep delivering before patience runs low!`,
+        mood: 'proud',
+      };
+    }
+
+    const levelCfg = getLevelConfig(state.currentLevel);
+    return {
+      tag: `LEVEL ${state.currentLevel}/12`,
+      text: waitingCount > 0
+        ? `${waitingCount} guest${waitingCount === 1 ? '' : 's'} waiting at the pass — ${levelCfg.name}!`
+        : `${levelCfg.name}: ${state.ordersServed}/${state.ordersTarget} orders served!`,
+      mood: 'cheerful',
+    };
+  }
+
+  function syncHUD(state) {
+    const levelCfg = getLevelConfig(state.currentLevel);
+    const tierLevel = state.gamePhase === GAME_PHASES.WELCOME
+      ? state.unlockedLevel
+      : state.currentLevel;
+    const designation = getChefDesignation(state.chefName, tierLevel, state.masterChefEarned);
+    const waitingCustomers = state.activeCustomers.filter((c) => c.state !== 'LEAVING');
+    const waitingCount = waitingCustomers.length;
+    const isUrgent = state.gamePhase === GAME_PHASES.PLAYING && state.timer > 0 && state.timer < 10;
+    const isHotCombo = state.combo >= 2;
+    const canControlShift = state.gamePhase !== GAME_PHASES.WELCOME;
+
+    setTextIfChanged(els.hudChefName, 'chefName', state.chefName || 'Guest');
+    setTextIfChanged(els.hudChefTitle, 'chefTitle', state.chefTitle || designation);
+    setTextIfChanged(els.hudChefTier, 'chefTier', getChefTierLabel(tierLevel, state.masterChefEarned));
+    setTextIfChanged(els.hudLevel, 'level', String(state.currentLevel));
+    setTextIfChanged(els.hudLevelName, 'levelName', levelCfg.name);
+    setTextIfChanged(els.hudOrders, 'orders', `Served: ${state.ordersServed}/${state.ordersTarget}`);
+    setTextIfChanged(els.hudWaiting, 'waiting', `Waiting: ${waitingCount}`);
+    setTextIfChanged(els.hudTimer, 'timer', formatTime(state.timer));
+    setTextIfChanged(els.hudScore, 'score', String(state.score));
+    setTextIfChanged(els.hudCombo, 'combo', `x${state.combo}`);
+    setTextIfChanged(els.hudStreak, 'streak', `${state.comboStreak || 0} streak`);
+    setTextIfChanged(els.hudPhasePill, 'phase', state.gamePhase);
+
+    if (els.hudTimerBadge && hudSnapshot.urgent !== isUrgent) {
+      hudSnapshot.urgent = isUrgent;
+      els.hudTimerBadge.classList.toggle('is-urgent', isUrgent);
+    }
+    if (els.hudComboBadge && hudSnapshot.hotCombo !== isHotCombo) {
+      hudSnapshot.hotCombo = isHotCombo;
+      els.hudComboBadge.classList.toggle('is-hot', isHotCombo);
+    }
+    if (els.btnMute && hudSnapshot.muted !== state.muted) {
+      hudSnapshot.muted = state.muted;
+      els.btnMute.setAttribute('aria-pressed', String(state.muted));
+      els.btnMute.textContent = state.muted ? 'Sound: Off' : 'Sound: On';
+    }
+    const isPaused = state.gamePhase === GAME_PHASES.PAUSED;
+    if (els.btnPause && hudSnapshot.paused !== isPaused) {
+      hudSnapshot.paused = isPaused;
+      els.btnPause.textContent = isPaused ? 'Resume' : 'Pause';
+    }
+    if (hudSnapshot.canControlShift !== canControlShift) {
+      hudSnapshot.canControlShift = canControlShift;
+      if (els.btnPause) els.btnPause.disabled = !canControlShift;
+      if (els.btnRestart) els.btnRestart.disabled = !canControlShift;
+    }
+    if (els.welcomeProgressSummary) {
+      const bestValues = Object.values(state.highScores || {});
+      const topScore = bestValues.length > 0 ? Math.max(...bestValues) : 0;
+      const totalStars = Object.values(state.bestStars || {}).reduce((acc, s) => acc + (Number(s) || 0), 0);
+      const starSummary = totalStars > 0 ? ` • Stars: ${totalStars}/${TOTAL_LEVELS * 3}` : '';
+      const summaryText = topScore > 0
+        ? `Unlocked Shifts: ${state.unlockedLevel} / ${TOTAL_LEVELS}${starSummary} • Top Score: ${topScore}`
+        : `Unlocked Shifts: ${state.unlockedLevel} / ${TOTAL_LEVELS}${starSummary}`;
+      setTextIfChanged(els.welcomeProgressSummary, 'progressSummary', summaryText);
+    }
+
+    const banner = resolveLiveBannerCallout(state, waitingCount);
+    setTextIfChanged(els.hudCalloutTag, 'calloutTag', banner.tag);
+    setTextIfChanged(els.hudCalloutText, 'calloutText', banner.text);
+    if (els.hudCalloutBanner && hudSnapshot.calloutMood !== banner.mood) {
+      hudSnapshot.calloutMood = banner.mood;
+      els.hudCalloutBanner.dataset.mood = banner.mood;
+    }
+
+    if (els.hudCustomers) {
+      const customersKey = waitingCustomers
+        .map((c) => {
+          const pct = c.maxPatience > 0 ? Math.round((c.patience / c.maxPatience) * 100) : 100;
+          return `${c.id}:${c.recipeId}:${pct}`;
+        })
+        .join('|');
+
+      if (hudSnapshot.customersKey !== customersKey) {
+        hudSnapshot.customersKey = customersKey;
+        els.hudCustomers.replaceChildren();
+        for (const cust of waitingCustomers) {
+          const chip = document.createElement('div');
+          chip.className = 'customer-chip';
+          const nameEl = document.createElement('span');
+          nameEl.className = 'customer-chip__name';
+          nameEl.textContent = cust.name;
+          const dishEl = document.createElement('span');
+          dishEl.className = 'customer-chip__dish';
+          const recipe = getRecipeById(cust.recipeId);
+          dishEl.textContent = recipe ? recipe.name : cust.recipeId.replace(/_/g, ' ');
+
+          const barTrack = document.createElement('div');
+          barTrack.className = 'customer-chip__patience';
+          const barFill = document.createElement('div');
+          barFill.className = 'customer-chip__patience-fill';
+          const ratio = cust.maxPatience > 0 ? Math.max(0, Math.min(1, cust.patience / cust.maxPatience)) : 1;
+          barFill.style.width = `${Math.round(ratio * 100)}%`;
+          barFill.style.backgroundColor = ratio > 0.55 ? '#3ab06d' : ratio > 0.25 ? '#e59d24' : '#df4747';
+          barTrack.appendChild(barFill);
+
+          chip.append(nameEl, dishEl, barTrack);
+          els.hudCustomers.appendChild(chip);
+        }
+      }
+    }
+  }
+
+  function loadShiftArena(levelNumber, targetPhase = GAME_PHASES.PLAYING, options = {}) {
+    const levelCfg = getLevelConfig(levelNumber);
+    inputState.keys.clear();
+    highlightedStationId = null;
+    lastEarnedStars = 0;
+    lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    layout = createDefaultKitchenLayout(levelCfg);
+    const designation = getChefDesignation(
+      gameState.chefName,
+      levelCfg.level,
+      gameState.masterChefEarned
+    );
+    const player = createPlayerChef(618, 480, designation);
+    hazardEngine = createHazardEngine(
+      levelCfg.hazardPatterns,
+      layout.floorBounds,
+      layout.stations
+    );
+    customerSpawner = createCustomerSpawner(levelCfg, layout.customerSlots);
+    headChef.resetShiftTracking();
+
+    resetForLevel(levelCfg, targetPhase);
+
+    // Spawn the first arriving guest immediately so the counter feels alive on shift start
+    const firstGuest = customerSpawner.spawnInOpenSlot([]);
+    if (firstGuest && targetPhase === GAME_PHASES.WELCOME) {
+      firstGuest.y = firstGuest.targetY;
+      firstGuest.state = 'WAITING';
+    }
+
+    setState(
+      {
+        player,
+        stations: layout.stations,
+        activeHazards: hazardEngine.getHazards(),
+        activeCustomers: firstGuest ? [firstGuest] : [],
+      },
+      'loadShiftArena'
+    );
+
+    lastWholeSecond = Math.ceil(gameState.timer);
+    tutorialGuide = computeLevel1TutorialGuide(gameState);
+
+    if (targetPhase === GAME_PHASES.PLAYING) {
+      audio.playBell();
+      if (options.onboarding) {
+        headChef.startOnboardingBriefing(gameState.chefTitle, levelCfg);
+      } else {
+        headChef.triggerEvent('LEVEL_INTRO', {
+          level: levelCfg.level,
+          introText: levelCfg.headChefIntro,
+        });
+      }
+    }
+  }
+
+  function showShiftResultModal(won) {
+    if (!els.overlayModal || !els.overlayBody) return;
+    const currentLvl = gameState.currentLevel || 1;
+    const cfg = getLevelConfig(currentLvl);
+    const isMasterFinale = won && currentLvl === TOTAL_LEVELS;
+    const hasNext = won && currentLvl < TOTAL_LEVELS;
+    const nextCfg = hasNext ? getLevelConfig(currentLvl + 1) : null;
+    const earnedStars = won ? Math.max(1, lastEarnedStars || 1) : 0;
+
+    els.overlayActions?.classList.add('is-hidden');
+    els.overlayTitle.textContent = isMasterFinale
+      ? 'Shift Complete! — Summit Finale'
+      : won
+        ? `Shift Complete! — Shift ${currentLvl}`
+        : `Time's Up! — Shift ${currentLvl}`;
+    els.overlaySubtitle.textContent = isMasterFinale
+      ? `Bravo, ${gameState.chefTitle}! You conquered the Summit Finale (${gameState.ordersServed}/${gameState.ordersTarget} orders served)!`
+      : won
+        ? `Bravo, ${gameState.chefTitle}! You cleared ${cfg.name} (${gameState.ordersServed}/${gameState.ordersTarget} orders served).`
+        : `${gameState.chefTitle}, time ran out on ${cfg.name} (${gameState.ordersServed}/${gameState.ordersTarget} orders) — catch your breath and try again!`;
+
+    els.overlayBody.replaceChildren();
+    const summary = document.createElement('div');
+    summary.className = `result-summary ${won ? 'result-summary--win' : 'result-summary--lose'}`;
+
+    // Star rating display row
+    const starsRow = document.createElement('div');
+    starsRow.className = 'result-stars-row';
+    const starsGlyphs = document.createElement('span');
+    starsGlyphs.className = `result-stars-glyphs${earnedStars === 0 ? ' is-zero' : ''}`;
+    starsGlyphs.textContent = `${'★'.repeat(earnedStars)}${'☆'.repeat(3 - earnedStars)}`;
+    const starsLabel = document.createElement('span');
+    starsLabel.className = 'result-stars-label';
+    starsLabel.textContent = won
+      ? `${earnedStars} / 3 Stars Earned (Best: ${gameState.bestStars[currentLvl] || earnedStars} ★)`
+      : `Best Rating: ${gameState.bestStars[currentLvl] || 0} / 3 ★`;
+    starsRow.append(starsGlyphs, starsLabel);
+    summary.appendChild(starsRow);
+
+    if (isMasterFinale) {
+      const awardEl = document.createElement('div');
+      awardEl.className = 'result-unlock-banner';
+      awardEl.textContent = `Title Earned: ${cfg.rewardTitle || 'Master Mountain Chef'} — ${gameState.chefTitle}!`;
+      summary.appendChild(awardEl);
+    } else if (hasNext && nextCfg) {
+      const unlockEl = document.createElement('div');
+      unlockEl.className = 'result-unlock-banner';
+      const promotionNote = currentLvl === 6
+        ? ` • Promoted for Shift 7+: ${getChefDesignation(gameState.chefName, 7, gameState.masterChefEarned)}`
+        : '';
+      unlockEl.textContent = `Unlocked Next Shift: Shift ${currentLvl + 1} — ${nextCfg.name}${promotionNote}`;
+      summary.appendChild(unlockEl);
+    }
+
+    // Structured 2x2 shift performance breakdown
+    const statsGrid = document.createElement('div');
+    statsGrid.className = 'result-stats-grid';
+    const statItems = [
+      { label: 'Final Score', val: String(gameState.score) },
+      { label: 'Best Shift Score', val: String(gameState.highScores[currentLvl] || gameState.score) },
+      { label: 'Orders Served', val: `${gameState.ordersServed} / ${gameState.ordersTarget}` },
+      { label: 'Combo & Speed Bonus', val: `x${gameState.maxCombo} • +${gameState.totalSpeedBonus}` },
+    ];
+    for (const item of statItems) {
+      const pill = document.createElement('div');
+      pill.className = 'result-stat-pill';
+      const lbl = document.createElement('span');
+      lbl.className = 'result-stat-pill__label';
+      lbl.textContent = item.label;
+      const val = document.createElement('span');
+      val.className = 'result-stat-pill__val';
+      val.textContent = item.val;
+      pill.append(lbl, val);
+      statsGrid.appendChild(pill);
+    }
+    summary.appendChild(statsGrid);
+
+    const btnRow = document.createElement('div');
+    btnRow.className = 'modal-actions';
+
+    const levelSelectBtn = document.createElement('button');
+    levelSelectBtn.id = 'btn-level-select';
+    levelSelectBtn.type = 'button';
+    levelSelectBtn.className = 'btn-secondary';
+    levelSelectBtn.textContent = 'Level Select';
+    levelSelectBtn.addEventListener('click', () => {
+      audio.unlock();
+      openLevelSelectModal();
+    });
+    btnRow.appendChild(levelSelectBtn);
+
+    const retryBtn = document.createElement('button');
+    retryBtn.id = 'btn-retry-level';
+    retryBtn.type = 'button';
+    retryBtn.className = hasNext ? 'btn-secondary' : 'btn-primary';
+    retryBtn.textContent = 'Retry Level';
+    retryBtn.addEventListener('click', () => {
+      audio.unlock();
+      els.overlayModal.classList.add('is-hidden');
+      loadShiftArena(currentLvl, GAME_PHASES.PLAYING);
+    });
+    btnRow.appendChild(retryBtn);
+
+    if (hasNext) {
+      const nextBtn = document.createElement('button');
+      nextBtn.id = 'btn-next-level';
+      nextBtn.type = 'button';
+      nextBtn.className = 'btn-primary';
+      nextBtn.textContent = 'Next Level';
+      nextBtn.addEventListener('click', () => {
+        audio.unlock();
+        els.overlayModal.classList.add('is-hidden');
+        loadShiftArena(currentLvl + 1, GAME_PHASES.PLAYING);
+      });
+      btnRow.appendChild(nextBtn);
+    }
+
+    summary.appendChild(btnRow);
+    els.overlayBody.appendChild(summary);
+    els.overlayModal.classList.remove('is-hidden');
+  }
+
+  function finishShift(won) {
+    if (
+      gameState.gamePhase === GAME_PHASES.LEVEL_COMPLETE ||
+      gameState.gamePhase === GAME_PHASES.GAME_OVER
+    ) {
+      return;
+    }
+    const currentLvl = gameState.currentLevel || 1;
+    const cfg = getLevelConfig(currentLvl);
+    tutorialGuide = null;
+    if (won) {
+      const timeBonus = Math.round(gameState.timer * 5);
+      if (timeBonus > 0) {
+        gameState.score += timeBonus;
+      }
+      lastEarnedStars = calculateShiftStars({
+        score: gameState.score,
+        targetScore: cfg.targetScore,
+        remainingTimer: gameState.timer,
+        maxTimer: gameState.maxTimer,
+      });
+
+      recordLevelHighScore(currentLvl, gameState.score);
+      updateBestScoreInState(currentLvl, gameState.score);
+      recordLevelStars(currentLvl, lastEarnedStars);
+      updateBestStarsInState(currentLvl, lastEarnedStars);
+
+      if (currentLvl < TOTAL_LEVELS) {
+        const savedAfterUnlock = unlockLevel(currentLvl + 1);
+        hydrateStateFromSave(savedAfterUnlock);
+      } else if (currentLvl === TOTAL_LEVELS) {
+        const savedMaster = markMasterChefEarned();
+        hydrateStateFromSave(savedMaster);
+        if (gameState.player) {
+          gameState.player.designation = gameState.chefTitle;
+        }
+      }
+      setGamePhase(GAME_PHASES.LEVEL_COMPLETE, 'levelComplete');
+      audio.playLevelComplete();
+      headChef.triggerEvent('WIN', {
+        chefDesignation: gameState.chefTitle,
+        isMasterFinale: currentLvl === TOTAL_LEVELS,
+      });
+    } else {
+      lastEarnedStars = 0;
+      setGamePhase(GAME_PHASES.GAME_OVER, 'gameOver');
+      audio.playError();
+      headChef.triggerEvent('LOSE', { chefDesignation: gameState.chefTitle });
+    }
+    showShiftResultModal(won);
+  }
+
+  function openLevelSelectModal() {
+    if (!els.overlayModal || !els.overlayBody) return;
+    els.overlayActions?.classList.remove('is-hidden');
+
+    const totalEarnedStars = Array.from(
+      { length: TOTAL_LEVELS },
+      (_, idx) => gameState.bestStars[idx + 1] || 0
+    ).reduce((sum, val) => sum + val, 0);
+    const activeDesignation = gameState.chefTitle
+      || getChefDesignation(gameState.chefName, gameState.unlockedLevel, gameState.masterChefEarned);
+
+    els.overlayTitle.textContent = 'Select Alpine Kitchen Shift (1–12)';
+    els.overlaySubtitle.textContent = `${activeDesignation} • Unlocked: ${gameState.unlockedLevel}/${TOTAL_LEVELS} • Stars: ${totalEarnedStars}/${TOTAL_LEVELS * 3}`;
+    els.overlayBody.replaceChildren();
+
+    for (let lvl = 1; lvl <= TOTAL_LEVELS; lvl += 1) {
+      const cfg = getLevelConfig(lvl);
+      const unlocked = lvl <= gameState.unlockedLevel;
+      const bestScore = gameState.highScores[lvl] || 0;
+      const bestStars = gameState.bestStars[lvl] || 0;
+      const cleared = bestStars > 0 || bestScore > 0 || lvl < gameState.unlockedLevel;
+
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'level-tile';
+      tile.dataset.level = String(lvl);
+      if (!unlocked) tile.classList.add('is-locked');
+      if (unlocked && cleared) tile.classList.add('is-cleared');
+      if (lvl === gameState.currentLevel) tile.classList.add('is-current');
+      tile.disabled = !unlocked;
+
+      const headRow = document.createElement('div');
+      headRow.className = 'level-tile__head';
+      const numEl = document.createElement('span');
+      numEl.className = 'level-tile__num';
+      numEl.textContent = `SHIFT ${lvl}`;
+      const statusEl = document.createElement('span');
+      statusEl.className = 'level-tile__status';
+      statusEl.textContent = !unlocked
+        ? 'LOCKED'
+        : cleared
+          ? 'CLEARED'
+          : 'UNLOCKED';
+      headRow.append(numEl, statusEl);
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'level-tile__name';
+      nameEl.textContent = cfg.name;
+
+      const starsRow = document.createElement('div');
+      starsRow.className = 'level-tile__stars';
+      starsRow.setAttribute('aria-label', `${bestStars} of 3 stars`);
+      for (let s = 1; s <= 3; s += 1) {
+        const starSpan = document.createElement('span');
+        const lit = unlocked && s <= bestStars;
+        starSpan.className = lit ? 'level-tile__star--lit' : 'level-tile__star--dim';
+        starSpan.textContent = lit ? '★' : '☆';
+        starsRow.appendChild(starSpan);
+      }
+
+      const metaEl = document.createElement('span');
+      metaEl.className = 'level-tile__meta';
+      metaEl.textContent = unlocked
+        ? `Best: ${bestScore} • Orders: ${cfg.customerCount}`
+        : `Clear Shift ${lvl - 1} to unlock`;
+
+      tile.append(headRow, nameEl, starsRow, metaEl);
+      if (unlocked) {
+        tile.addEventListener('click', () => {
+          audio.unlock();
+          let fromWelcome = false;
+          if (els.welcomeModal && !els.welcomeModal.classList.contains('is-hidden')) {
+            fromWelcome = true;
+            const name = resolveChefName(els.chefNameInput?.value);
+            const updated = saveChefProfile(name, lvl);
+            hydrateStateFromSave(updated);
+            els.welcomeModal.classList.add('is-hidden');
+            els.chefNameInput?.blur();
+          }
+          els.overlayModal.classList.add('is-hidden');
+          loadShiftArena(lvl, GAME_PHASES.PLAYING, { onboarding: fromWelcome });
+        });
+      }
+      els.overlayBody.appendChild(tile);
+    }
+
+    els.overlayModal.classList.remove('is-hidden');
+  }
+
+  function spawnFloatingText(text, x, y, options = {}) {
+    gameState.floatingTexts.push({
+      text,
+      x,
+      y,
+      vy: options.vy ?? -26,
+      life: options.duration ?? 1.25,
+      maxLife: options.duration ?? 1.25,
+      color: options.color || '#fff8ea',
+      bgColor: options.bgColor || 'rgba(20, 30, 42, 0.92)',
+      borderColor: options.borderColor || '#d49b4b',
+    });
+  }
+
+  function spawnSparkParticles(x, y, color = '#ffd56b', count = 10, options = {}) {
+    const shape = options.shape || 'circle';
+    const minSpeed = options.minSpeed ?? 42;
+    const speedSpan = options.speedSpan ?? 58;
+    const baseRadius = options.radius ?? 3.2;
+    const duration = options.duration ?? 0.65;
+    const gravity = options.gravity ?? 0;
+
+    for (let i = 0; i < count; i += 1) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.35;
+      const speed = minSpeed + Math.random() * speedSpan;
+      gameState.fxParticles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed + (options.vyOffset ?? 0),
+        gravity,
+        shape,
+        radius: baseRadius + Math.random() * 2.2,
+        color,
+        life: duration * 0.72 + Math.random() * (duration * 0.35),
+        maxLife: duration,
+      });
+    }
+  }
+
+  function spawnSatisfactionBurst(x, y, multiplier = 1) {
+    const heartCount = multiplier >= 2 ? 5 : 3;
+    const starCount = multiplier >= 2 ? 7 : 5;
+    for (let i = 0; i < heartCount; i += 1) {
+      const spreadX = (i - (heartCount - 1) * 0.5) * 18;
+      gameState.fxParticles.push({
+        x: x + spreadX,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: spreadX * 0.65,
+        vy: -36 - Math.random() * 24,
+        gravity: -6,
+        shape: 'heart',
+        radius: 6 + Math.random() * 1.8,
+        color: i % 2 === 0 ? '#ff6f94' : '#ff9cb5',
+        life: 0.95 + Math.random() * 0.35,
+        maxLife: 1.25,
+      });
+    }
+    spawnSparkParticles(x, y - 6, '#ffd56b', starCount, {
+      shape: 'star',
+      radius: 5.5,
+      minSpeed: 38,
+      speedSpan: 48,
+      vyOffset: -22,
+      gravity: 18,
+      duration: 0.9,
+    });
+  }
+
+  function triggerScreenFeedback({
+    shakeDuration = 0.16,
+    shakeMagnitude = 3.2,
+    flashDuration = 0.2,
+    flashColor = '#ffffff',
+    flashAlpha = 0.14,
+  } = {}) {
+    if (shakeMagnitude > 0 && shakeDuration > 0) {
+      gameState.screenShakeDuration = shakeDuration;
+      gameState.screenShakeTimer = Math.max(gameState.screenShakeTimer || 0, shakeDuration);
+      gameState.screenShakeMagnitude = Math.max(gameState.screenShakeMagnitude || 0, shakeMagnitude);
+    }
+    if (flashAlpha > 0 && flashDuration > 0) {
+      gameState.screenFlashDuration = flashDuration;
+      gameState.screenFlashTimer = flashDuration;
+      gameState.screenFlashAlpha = flashAlpha;
+      gameState.screenFlashColor = flashColor;
+    }
+  }
+
+  function interactWithStation(station) {
+    const player = gameState.player;
+    if (!player || !station) return false;
+
+    const levelCfg = getLevelConfig(gameState.currentLevel);
+    const stCenterX = station.x + station.width * 0.5;
+    const stTopY = station.y - 12;
+
+    if (gameState.currentLevel === 1 && headChef.isBriefingActive()) {
+      headChef.dismiss();
+    }
+
+    if (station.chilledTimer > 0) {
+      station.invalidFlashTimer = 0.35;
+      audio.playError();
+      spawnFloatingText(
+        `Station chilled (${station.chilledTimer.toFixed(1)}s)!`,
+        stCenterX,
+        stTopY,
+        {
+          duration: 0.9,
+          color: '#dcf5ff',
+          borderColor: '#6ad1f8',
+        }
+      );
+      return false;
+    }
+
+    if (station.type === STATION_TYPES.INGREDIENT_BIN) {
+      if (!player.heldDish) {
+        const ing = getIngredientById(station.ingredientId);
+        const swapped = Boolean(player.heldIngredientId);
+        player.heldIngredientId = station.ingredientId;
+        player.heldType = 'INGREDIENT';
+        audio.playPickup();
+        spawnFloatingText(
+          `${swapped ? 'Swapped:' : 'Picked'} ${ing?.shortLabel || station.ingredientId}`,
+          stCenterX,
+          stTopY,
+          { duration: 0.9, borderColor: '#d49b4b' }
+        );
+        return true;
+      }
+      audio.playError();
+      spawnFloatingText('Serve or plate dish first!', stCenterX, stTopY, {
+        duration: 1.0,
+        color: '#ffd8cc',
+        borderColor: '#f07154',
+      });
+      return false;
+    }
+
+    if (station.type === STATION_TYPES.TRASH_BIN) {
+      if (player.heldIngredientId || player.heldDish) {
+        player.heldIngredientId = null;
+        player.heldDish = null;
+        player.heldType = null;
+        audio.playChime();
+        spawnFloatingText('Composted!', stCenterX, stTopY, {
+          duration: 0.85,
+          borderColor: '#6ec274',
+        });
+        return true;
+      }
+      return false;
+    }
+
+    if (
+      station.type === STATION_TYPES.PREP_COUNTER ||
+      station.type === STATION_TYPES.STOVE
+    ) {
+      if (station.platedDish && !player.heldIngredientId && !player.heldDish) {
+        const recipe = getRecipeById(station.platedDish.recipeId);
+        player.heldDish = station.platedDish;
+        player.heldType = 'DISH';
+        station.platedDish = null;
+        station.ingredients = [];
+        station.matchedRecipeId = null;
+        station.status = 'IDLE';
+        audio.playChime();
+        spawnFloatingText(
+          `Plated ${recipe?.name || 'Dish'}`,
+          stCenterX,
+          stTopY,
+          { duration: 1.0, color: '#d4f5bd', borderColor: '#69d48b' }
+        );
+        return true;
+      }
+
+      if (player.heldIngredientId && !station.platedDish) {
+        const poolIds = levelCfg.recipePool;
+        const evaluation = evaluateIngredientPlacement(
+          station.ingredients,
+          player.heldIngredientId,
+          poolIds
+        );
+
+        if (!evaluation.ok) {
+          station.invalidFlashTimer = 0.7;
+          audio.playError();
+          spawnFloatingText(evaluation.message, stCenterX, stTopY, {
+            duration: 1.45,
+            color: '#ffe0d4',
+            bgColor: 'rgba(62, 24, 20, 0.94)',
+            borderColor: '#f07154',
+          });
+          return false;
+        }
+
+        const addedIng = getIngredientById(player.heldIngredientId);
+        station.ingredients = evaluation.nextIngredients;
+        player.heldIngredientId = null;
+        player.heldType = null;
+
+        if (station.type === STATION_TYPES.STOVE) {
+          audio.playSizzle();
+        } else if (!evaluation.canAutoComplete) {
+          audio.playChime();
+        }
+
+        if (evaluation.matchedRecipe) {
+          station.matchedRecipeId = evaluation.matchedRecipe.id;
+          if (evaluation.canAutoComplete) {
+            station.platedDish = createPlatedDish(evaluation.matchedRecipe.id, station.x, station.y);
+            station.status = 'READY';
+            audio.playCombine();
+            spawnSparkParticles(stCenterX, station.y + station.height * 0.5, '#ffe875', 14, {
+              shape: 'sparkle',
+              radius: 5.2,
+              duration: 0.8,
+            });
+            spawnFloatingText(
+              `${evaluation.matchedRecipe.name} Ready!`,
+              stCenterX,
+              stTopY,
+              { duration: 1.25, color: '#d4f5bd', borderColor: '#69d48b' }
+            );
+          } else {
+            station.status = 'MIXING';
+            spawnFloatingText(
+              `${evaluation.matchedRecipe.name} Ready (or +1)`,
+              stCenterX,
+              stTopY,
+              { duration: 1.2, color: '#ffeaa8', borderColor: '#ffd56b' }
+            );
+          }
+        } else {
+          station.status = 'MIXING';
+          spawnFloatingText(`+ ${addedIng?.shortLabel || 'Ingredient'}`, stCenterX, stTopY, {
+            duration: 0.9,
+          });
+        }
+        return true;
+      }
+
+      // Empty hands while a valid 2-ingredient recipe is ready to combine & plate manually
+      if (!player.heldIngredientId && !player.heldDish && station.ingredients.length >= 2) {
+        const combined = combineAndPlateIngredients(station.ingredients, levelCfg.recipePool);
+        if (combined.ok) {
+          player.heldDish = createPlatedDish(combined.recipe.id, player.x, player.y);
+          player.heldType = 'DISH';
+          station.ingredients = [];
+          station.matchedRecipeId = null;
+          station.status = 'IDLE';
+          audio.playCombine();
+          spawnSparkParticles(stCenterX, station.y + station.height * 0.5, '#ffe875', 12, {
+            shape: 'sparkle',
+            radius: 5.0,
+            duration: 0.78,
+          });
+          spawnFloatingText(`Plated ${combined.dishName}!`, stCenterX, stTopY, {
+            duration: 1.1,
+            color: '#d4f5bd',
+            borderColor: '#69d48b',
+          });
+          return true;
+        }
+      }
+
+      // Holding dish and trying to place on busy prep station
+      if (player.heldDish || (player.heldIngredientId && station.platedDish)) {
+        station.invalidFlashTimer = 0.5;
+        audio.playError();
+        spawnFloatingText('Take plated dish first!', stCenterX, stTopY, {
+          duration: 1.0,
+          color: '#ffe0d4',
+          borderColor: '#f07154',
+        });
+      }
+
+      return false;
+    }
+
+    if (station.type === STATION_TYPES.PLATING_COUNTER) {
+      if (player.heldDish && !station.platedDish) {
+        station.platedDish = player.heldDish;
+        player.heldDish = null;
+        player.heldType = null;
+        audio.playChime();
+        spawnFloatingText('Staged on Banana Leaf', stCenterX, stTopY, { duration: 0.9 });
+        return true;
+      }
+      if (!player.heldDish && !player.heldIngredientId && station.platedDish) {
+        const recipe = getRecipeById(station.platedDish.recipeId);
+        player.heldDish = station.platedDish;
+        player.heldType = 'DISH';
+        station.platedDish = null;
+        audio.playChime();
+        spawnFloatingText(`Picked ${recipe?.name || 'Dish'}`, stCenterX, stTopY, { duration: 0.9 });
+        return true;
+      }
+      return false;
+    }
+
+    if (station.type === STATION_TYPES.SERVING_COUNTER) {
+      if (!player.heldDish) {
+        const bayGuest = gameState.activeCustomers.find(
+          (c) => c.slotIndex === station.slotIndex && c.state !== 'LEAVING'
+        );
+        if (bayGuest) {
+          const wanted = getRecipeById(bayGuest.recipeId);
+          spawnFloatingText(
+            `${bayGuest.name} wants ${wanted?.name || 'an order'}`,
+            stCenterX,
+            stTopY,
+            { duration: 1.05 }
+          );
+        }
+        return false;
+      }
+
+      const dish = player.heldDish;
+      const bayCustomer = gameState.activeCustomers.find(
+        (c) => c.slotIndex === station.slotIndex && c.state !== 'LEAVING'
+      );
+
+      let servedCustomer = null;
+      if (bayCustomer) {
+        if (isOrderMatch(dish.recipeId, bayCustomer.recipeId)) {
+          servedCustomer = bayCustomer;
+        } else {
+          const wanted = getRecipeById(bayCustomer.recipeId);
+          station.invalidFlashTimer = 0.55;
+          audio.playError();
+          spawnFloatingText(
+            `${bayCustomer.name} wants ${wanted?.name || 'another dish'}!`,
+            stCenterX,
+            stTopY,
+            { duration: 1.2, color: '#ffe0d4', borderColor: '#f07154' }
+          );
+          return false;
+        }
+      } else {
+        servedCustomer = gameState.activeCustomers.find(
+          (c) => c.state !== 'LEAVING' && isOrderMatch(dish.recipeId, c.recipeId)
+        );
+      }
+
+      if (!servedCustomer) {
+        station.invalidFlashTimer = 0.55;
+        audio.playError();
+        spawnFloatingText('No guest ordered that dish!', stCenterX, stTopY, {
+          duration: 1.15,
+          color: '#ffe0d4',
+          borderColor: '#f07154',
+        });
+        return false;
+      }
+
+      const recipe = getRecipeById(dish.recipeId);
+      const scoreInfo = calculateServeScore({
+        recipe,
+        combo: gameState.combo,
+        customer: servedCustomer,
+        levelTimer: gameState.timer,
+        maxTimer: gameState.maxTimer,
+      });
+
+      station.servedDish = dish;
+      station.servedFlashTimer = 1.8;
+      player.heldDish = null;
+      player.heldType = null;
+
+      gameState.ordersServed += 1;
+      gameState.score += scoreInfo.totalPoints;
+      gameState.comboStreak += 1;
+      gameState.maxCombo = Math.max(gameState.maxCombo, scoreInfo.multiplier);
+      gameState.totalSpeedBonus += scoreInfo.speedBonus;
+      gameState.combo = scoreInfo.nextCombo;
+      gameState.activeCustomers = gameState.activeCustomers.filter(
+        (c) => c.id !== servedCustomer.id
+      );
+
+      audio.playOrderServed(scoreInfo.multiplier);
+      headChef.reportOrderServed({
+        chefDesignation: gameState.chefTitle,
+        ordersServed: gameState.ordersServed,
+        ordersTarget: gameState.ordersTarget,
+        combo: scoreInfo.multiplier,
+        dishName: recipe?.name || '',
+      });
+
+      spawnSatisfactionBurst(stCenterX, station.y - 16, scoreInfo.multiplier);
+      triggerScreenFeedback({
+        shakeDuration: 0.14,
+        shakeMagnitude: scoreInfo.multiplier >= 2 ? 3.2 : 2.0,
+        flashDuration: 0.22,
+        flashColor: scoreInfo.multiplier >= 2 ? '#ffd56b' : '#7de09c',
+        flashAlpha: scoreInfo.multiplier >= 2 ? 0.15 : 0.11,
+      });
+      const pointsLabel = scoreInfo.multiplier >= 2
+        ? `+${scoreInfo.totalPoints} pts (x${scoreInfo.multiplier}!)`
+        : `+${scoreInfo.totalPoints} pts!`;
+      spawnFloatingText(pointsLabel, stCenterX, stTopY - 8, {
+        duration: 1.25,
+        color: '#ffe999',
+        borderColor: '#f5c26b',
+      });
+
+      if (scoreInfo.speedBonus > 0) {
+        spawnFloatingText(`+${scoreInfo.speedBonus} Speed Bonus`, stCenterX, stTopY + 18, {
+          duration: 1.05,
+          vy: -20,
+          color: '#bce8ff',
+          borderColor: '#5eb8e8',
+        });
+      }
+
+      syncHUD(gameState);
+      return true;
+    }
+
+    return false;
+  }
+
+  function handleCanvasClick(event) {
+    if (event.button !== 0) return;
+    if (gameState.gamePhase !== GAME_PHASES.PLAYING) return;
+    const player = gameState.player;
+    if (!player) return;
+
+    audio.unlock();
+    const world = renderer.screenToWorld(event.clientX, event.clientY);
+    const clickedStation = findStationAtPoint(world.x, world.y, gameState.stations, 12);
+
+    if (clickedStation) {
+      if (withinProximityRadius(player, clickedStation, clickedStation.interactionRadius)) {
+        player.moveTarget = null;
+        player.pendingStationId = null;
+        interactWithStation(clickedStation);
+      } else {
+        const approach = computeStationApproachPoint(
+          player,
+          clickedStation,
+          gameState.stations,
+          layout.floorBounds
+        );
+        if (approach) {
+          player.moveTarget = approach;
+          player.pendingStationId = clickedStation.id;
+          player.stallTimer = 0;
+        }
+      }
+      return;
+    }
+
+    // Open-floor click-to-move within kitchen arena bounds
+    const fb = layout.floorBounds;
+    const halfW = player.width * 0.5;
+    const halfH = player.height * 0.5;
+    player.moveTarget = {
+      x: Math.max(fb.x + halfW, Math.min(fb.x + fb.width - halfW, world.x)),
+      y: Math.max(fb.y + halfH, Math.min(fb.y + fb.height - halfH, world.y)),
+    };
+    player.pendingStationId = null;
+    player.stallTimer = 0;
+  }
+
+  function toggleMute() {
+    const nextMuted = audio.toggleMute();
+    setMutedPreference(nextMuted);
+    setState({ muted: nextMuted }, 'muteToggle');
+  }
+
+  function togglePause() {
+    if (gameState.gamePhase === GAME_PHASES.PLAYING) {
+      inputState.keys.clear();
+      setGamePhase(GAME_PHASES.PAUSED, 'pause');
+    } else if (gameState.gamePhase === GAME_PHASES.PAUSED) {
+      lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      setGamePhase(GAME_PHASES.PLAYING, 'resume');
+    }
+  }
+
+  function restartCurrentShift() {
+    if (gameState.gamePhase === GAME_PHASES.WELCOME) return;
+    audio.unlock();
+    els.overlayModal?.classList.add('is-hidden');
+    loadShiftArena(gameState.currentLevel || 1, GAME_PHASES.PLAYING);
+    headChef.say('Fresh tawa, fresh start! Let us ace this shift!', {
+      tag: 'RESTART',
+      mood: 'excited',
+      duration: 4,
+    });
+  }
+
+  function registerListeners() {
+    window.addEventListener('keydown', (event) => {
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+
+      const code = event.code;
+      inputState.keys.add(code);
+
+      if (code === 'KeyP' || code === 'Escape') {
+        if (els.overlayModal && !els.overlayModal.classList.contains('is-hidden')) {
+          const isEndModal =
+            gameState.gamePhase === GAME_PHASES.LEVEL_COMPLETE ||
+            gameState.gamePhase === GAME_PHASES.GAME_OVER;
+          if (!isEndModal) {
+            els.overlayModal.classList.add('is-hidden');
+            focusWelcomeInput(false);
+          }
+        } else {
+          togglePause();
+        }
+      } else if (code === 'KeyM') {
+        toggleMute();
+      } else if (
+        (code === 'Space' || code === 'KeyE') &&
+        gameState.gamePhase === GAME_PHASES.PLAYING
+      ) {
+        event.preventDefault();
+        audio.unlock();
+        if (!event.repeat) {
+          const target = findNearestInteractable(
+            gameState.player,
+            gameState.stations,
+            gameState.player?.interactRange
+          );
+          if (target) {
+            interactWithStation(target);
+          }
+        }
+      } else if (
+        (code === 'KeyQ' || code === 'KeyR') &&
+        gameState.gamePhase === GAME_PHASES.PLAYING
+      ) {
+        if (!event.repeat && gameState.player) {
+          if (gameState.player.heldIngredientId || gameState.player.heldDish) {
+            gameState.player.heldIngredientId = null;
+            gameState.player.heldDish = null;
+            gameState.player.heldType = null;
+            audio.playChime();
+            spawnFloatingText('Cleared hands', gameState.player.x + 22, gameState.player.y - 10, {
+              duration: 0.8,
+            });
+          } else {
+            const nearby = findNearestInteractable(
+              gameState.player,
+              gameState.stations,
+              gameState.player?.interactRange
+            );
+            if (nearby && nearby.ingredients?.length > 0 && !nearby.platedDish) {
+              nearby.ingredients = [];
+              nearby.matchedRecipeId = null;
+              nearby.status = 'IDLE';
+              audio.playChime();
+              spawnFloatingText('Cleared mix', nearby.x + nearby.width * 0.5, nearby.y - 12, {
+                duration: 0.85,
+              });
+            }
+          }
+        }
+      }
+    });
+
+    els.canvas?.addEventListener('pointerdown', handleCanvasClick);
+
+    window.addEventListener('keyup', (event) => {
+      inputState.keys.delete(event.code);
+    });
+
+    window.addEventListener('blur', () => {
+      inputState.keys.clear();
+    });
+
+    window.addEventListener('focus', () => {
+      lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      inputState.keys.clear();
+      lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (document.hidden && gameState.gamePhase === GAME_PHASES.PLAYING) {
+        setGamePhase(GAME_PHASES.PAUSED, 'tabHidden');
+      }
+    });
+
+    els.chefNameInput?.addEventListener('input', (event) => {
+      syncDesignationPreview(event.target.value);
+    });
+    els.chefNameInput?.addEventListener('keyup', (event) => {
+      syncDesignationPreview(event.target.value);
+    });
+    els.chefNameInput?.addEventListener('change', (event) => {
+      syncDesignationPreview(event.target.value);
+    });
+
+    function handleWelcomeStart(event) {
+      if (event) event.preventDefault();
+      if (!els.welcomeModal || els.welcomeModal.classList.contains('is-hidden')) return;
+      audio.unlock();
+      const startShift = gameState.unlockedLevel || 1;
+      const name = resolveChefName(els.chefNameInput?.value);
+      const updated = saveChefProfile(name, startShift);
+      hydrateStateFromSave(updated);
+      els.chefNameInput?.blur();
+      els.welcomeModal.classList.add('is-hidden');
+      loadShiftArena(startShift, GAME_PHASES.PLAYING, { onboarding: startShift === 1 });
+    }
+
+    els.welcomeForm?.addEventListener('submit', handleWelcomeStart);
+    els.btnStartGame?.addEventListener('click', handleWelcomeStart);
+    els.chefNameInput?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter') {
+        handleWelcomeStart(event);
+      }
+    });
+
+    els.btnOpenLevels?.addEventListener('click', () => {
+      audio.unlock();
+      openLevelSelectModal();
+    });
+
+    els.btnLevels?.addEventListener('click', () => {
+      audio.unlock();
+      openLevelSelectModal();
+    });
+
+    els.btnCloseOverlay?.addEventListener('click', () => {
+      els.overlayModal?.classList.add('is-hidden');
+      focusWelcomeInput(false);
+    });
+
+    els.btnRestart?.addEventListener('click', restartCurrentShift);
+    els.btnPause?.addEventListener('click', togglePause);
+    els.btnMute?.addEventListener('click', toggleMute);
+    els.headchefNext?.addEventListener('click', () => {
+      audio.unlock();
+      const hasMore = headChef.nextStep();
+      if (hasMore) {
+        audio.playChime();
+      } else {
+        audio.playBell();
+      }
+    });
+    els.headchefDismiss?.addEventListener('click', () => headChef.dismiss());
+  }
+
+  function updatePlaying(dt) {
+    const player = gameState.player;
+    if (!player) return;
+
+    let moveX = 0;
+    let moveY = 0;
+    if (inputState.keys.has('KeyA') || inputState.keys.has('ArrowLeft')) moveX -= 1;
+    if (inputState.keys.has('KeyD') || inputState.keys.has('ArrowRight')) moveX += 1;
+    if (inputState.keys.has('KeyW') || inputState.keys.has('ArrowUp')) moveY -= 1;
+    if (inputState.keys.has('KeyS') || inputState.keys.has('ArrowDown')) moveY += 1;
+
+    const moveResult = updatePlayerChef(
+      player,
+      { x: moveX, y: moveY },
+      gameState.stations,
+      layout.floorBounds,
+      dt
+    );
+
+    // Update station feedback timers
+    for (const st of gameState.stations) {
+      if (st.servedFlashTimer > 0) {
+        st.servedFlashTimer = Math.max(0, st.servedFlashTimer - dt);
+        if (st.servedFlashTimer === 0) {
+          st.servedDish = null;
+        }
+      }
+      if (st.invalidFlashTimer > 0) {
+        st.invalidFlashTimer = Math.max(0, st.invalidFlashTimer - dt);
+      }
+      if (st.chilledTimer > 0) {
+        st.chilledTimer = Math.max(0, st.chilledTimer - dt);
+      }
+    }
+
+    // Update spark particles, floating feedback callouts, and subtle screen shake/flash
+    if (gameState.screenShakeTimer > 0) {
+      gameState.screenShakeTimer = Math.max(0, gameState.screenShakeTimer - dt);
+      if (gameState.screenShakeTimer === 0) {
+        gameState.screenShakeMagnitude = 0;
+      }
+    }
+    if (gameState.screenFlashTimer > 0) {
+      gameState.screenFlashTimer = Math.max(0, gameState.screenFlashTimer - dt);
+    }
+
+    if (gameState.fxParticles.length > 0) {
+      for (const p of gameState.fxParticles) {
+        if (p.gravity) {
+          p.vy += p.gravity * dt;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+      }
+      gameState.fxParticles = gameState.fxParticles.filter((p) => p.life > 0);
+    }
+
+    if (gameState.floatingTexts.length > 0) {
+      for (const ft of gameState.floatingTexts) {
+        ft.y += ft.vy * dt;
+        ft.life -= dt;
+      }
+      gameState.floatingTexts = gameState.floatingTexts.filter((ft) => ft.life > 0);
+    }
+
+    // Auto-interact when click-to-station navigation reaches the target station
+    if (player.pendingStationId) {
+      const targetStation = gameState.stations.find((s) => s.id === player.pendingStationId);
+      if (
+        targetStation &&
+        (moveResult.arrivedAtTarget ||
+          withinProximityRadius(player, targetStation, targetStation.interactionRadius))
+      ) {
+        player.moveTarget = null;
+        player.pendingStationId = null;
+        interactWithStation(targetStation);
+      }
+    }
+
+    const nearest = findNearestInteractable(player, gameState.stations, player.interactRange);
+    highlightedStationId = nearest ? nearest.id : null;
+
+    // Seamless bump-to-serve when pushing directly into a matching customer's service bay
+    if (
+      player.heldDish &&
+      nearest &&
+      nearest.type === STATION_TYPES.SERVING_COUNTER &&
+      moveY < 0
+    ) {
+      const playerCenterX = player.x + player.width * 0.5;
+      const touchingFrontFace =
+        player.y <= nearest.y + nearest.height + 3 &&
+        playerCenterX >= nearest.x &&
+        playerCenterX <= nearest.x + nearest.width;
+      if (touchingFrontFace) {
+        const bayGuest = gameState.activeCustomers.find(
+          (c) => c.slotIndex === nearest.slotIndex && c.state !== 'LEAVING'
+        );
+        if (bayGuest && isOrderMatch(player.heldDish.recipeId, bayGuest.recipeId)) {
+          interactWithStation(nearest);
+        }
+      }
+    }
+
+    const hazardEvents = hazardEngine.update(dt, player);
+    for (const evt of hazardEvents) {
+      const hz = evt.hazard;
+      if (evt.kind === 'TELEGRAPH_START') {
+        audio.playHazardWarning(hz?.type);
+        headChef.reportHazardAlert(hz?.type, false, gameState.chefTitle, hz?.label);
+      } else if (evt.kind === 'ACTIVE_START') {
+        if (hz?.effect === HAZARD_EFFECTS.CHILL_STATION && hz.targetStationId) {
+          const frozenStation = gameState.stations.find((s) => s.id === hz.targetStationId);
+          if (frozenStation) {
+            frozenStation.chilledTimer = Math.max(
+              frozenStation.chilledTimer || 0,
+              hz.activeDuration || 2.8
+            );
+            spawnFloatingText(
+              'Station Chilled!',
+              frozenStation.x + frozenStation.width * 0.5,
+              frozenStation.y - 14,
+              {
+                duration: 1.0,
+                color: '#dff6ff',
+                borderColor: '#76d6ff',
+              }
+            );
+          }
+        }
+      } else if (evt.kind === 'ACTIVE_END') {
+        if (hz?.targetStationId) {
+          const frozenStation = gameState.stations.find((s) => s.id === hz.targetStationId);
+          if (frozenStation) {
+            frozenStation.chilledTimer = 0;
+          }
+        }
+      } else if (evt.kind === 'PLAYER_IMPACT') {
+        audio.playHazardImpact();
+        headChef.reportHazardAlert(hz?.type, true, gameState.chefTitle, hz?.label);
+        const px = player.x + player.width * 0.5;
+        const py = player.y - 18;
+        const isFrostOrGust =
+          hz?.type === HAZARD_TYPES.GUST_DRAFT || hz?.type === HAZARD_TYPES.SLIPPERY_FROST;
+        spawnSparkParticles(
+          px,
+          player.y + player.height * 0.5,
+          isFrostOrGust ? '#9be8ff' : '#ff985c',
+          10,
+          { shape: 'sparkle', radius: 4.0, duration: 0.55 }
+        );
+        triggerScreenFeedback({
+          shakeDuration: 0.24,
+          shakeMagnitude: 4.8,
+          flashDuration: 0.22,
+          flashColor: isFrostOrGust ? '#7de0ff' : '#ff6f4c',
+          flashAlpha: 0.16,
+        });
+        if (hz?.type === HAZARD_TYPES.GUST_DRAFT) {
+          spawnFloatingText('Mist Gust!', px, py, {
+            duration: 0.95,
+            color: '#e1f6ff',
+            borderColor: '#8ad4ff',
+          });
+        } else if (hz?.type === HAZARD_TYPES.SLIPPERY_FROST) {
+          spawnFloatingText('Frost Chill!', px, py, {
+            duration: 0.95,
+            color: '#dcf5ff',
+            borderColor: '#6ad1f8',
+          });
+        } else if (hz?.type === HAZARD_TYPES.HOT_PAN_FLARE) {
+          spawnFloatingText(hz?.shape === 'TILE' ? 'Hot Stone!' : 'Tawa Heat!', px, py, {
+            duration: 0.95,
+            color: '#ffe2c2',
+            borderColor: '#ff8a47',
+          });
+        } else {
+          spawnFloatingText('Steam Slow!', px, py, {
+            duration: 0.95,
+            color: '#ffffff',
+            borderColor: '#c8dfee',
+          });
+        }
+      } else if (evt.kind === 'ACTIVE_OVERLAP' && hz) {
+        if (hz.slowMultiplier < 1 && hz.slowDuration > 0) {
+          player.slowTimer = Math.max(player.slowTimer || 0, hz.slowDuration);
+          player.slowFactor = Math.min(player.slowFactor || 1, hz.slowMultiplier);
+          player.hazardLabel =
+            hz.type === HAZARD_TYPES.SLIPPERY_FROST ? 'CHILLED' : 'SLOWED';
+        }
+        if (hz.pushForce > 0) {
+          player.pushVx = (player.pushVx || 0) + (hz.pushX || 0) * hz.pushForce;
+          player.pushVy = (player.pushVy || 0) + (hz.pushY || 0) * hz.pushForce;
+        }
+      }
+    }
+
+    const nextTimer = Math.max(0, gameState.timer - dt);
+    gameState.timer = nextTimer;
+
+    // Update customer arrivals, patience countdowns, and leaving guests
+    const customerUpdate = customerSpawner.update(
+      gameState.activeCustomers,
+      dt,
+      gameState.ordersServed
+    );
+    gameState.activeCustomers = customerUpdate.customers;
+    for (const evt of customerUpdate.events) {
+      if (evt.kind === 'CUSTOMER_ARRIVED') {
+        audio.playChime();
+        const dishName = getRecipeById(evt.customer.recipeId)?.name || 'an order';
+        const waitingCount = gameState.activeCustomers.filter((c) => c.state !== 'LEAVING').length;
+        headChef.reportCustomerWave({
+          chefDesignation: gameState.chefTitle,
+          guestName: evt.customer.name,
+          dishName,
+          waitingCount,
+        });
+      } else if (evt.kind === 'CUSTOMER_LOST') {
+        audio.playError();
+        gameState.combo = 1;
+        gameState.comboStreak = 0;
+        headChef.say(
+          `${evt.customer.name} left! Stay sharp on the pass, ${gameState.chefTitle}!`,
+          { tag: 'PATIENCE LOST', mood: 'alert', duration: 3.6 }
+        );
+        spawnFloatingText(
+          `${evt.customer.name} left!`,
+          evt.customer.x + 23,
+          evt.customer.y + 52,
+          { duration: 1.2, color: '#ffd6d6', borderColor: '#ef5d5d' }
+        );
+      }
+    }
+
+    headChef.observeCountdownMilestones({
+      timer: nextTimer,
+      maxTimer: gameState.maxTimer,
+      chefDesignation: gameState.chefTitle,
+      ordersServed: gameState.ordersServed,
+      ordersTarget: gameState.ordersTarget,
+    });
+
+    const currentWhole = Math.ceil(nextTimer);
+    if (currentWhole !== lastWholeSecond) {
+      lastWholeSecond = currentWhole;
+      if (currentWhole > 0 && currentWhole <= 5) {
+        audio.playCountdownTick(currentWhole);
+      } else if (currentWhole > 5 && currentWhole < 10) {
+        audio.playTick(false);
+      }
+    }
+
+    tutorialGuide = computeLevel1TutorialGuide(gameState);
+    if (tutorialGuide && !headChef.isBriefingActive()) {
+      headChef.syncTutorialStep(tutorialGuide, gameState.chefTitle);
+    }
+
+    if (gameState.ordersServed >= gameState.ordersTarget) {
+      finishShift(true);
+    } else if (nextTimer <= 0) {
+      finishShift(false);
+    }
+  }
+
+  // Subscribe HUD updates to state mutations
+  subscribe((state) => syncHUD(state));
+
+  // Pre-fill saved profile in Welcome modal
+  if (els.chefNameInput && gameState.chefName) {
+    els.chefNameInput.value = gameState.chefName;
+  }
+  syncDesignationPreview(gameState.chefName);
+
+  // Keep canvas crisp & framed cleanly on desktop viewport resizes / DPI changes
+  const handleViewportResize = () => {
+    renderer.resizeCanvas();
+  };
+  window.addEventListener('resize', handleViewportResize);
+  if (typeof ResizeObserver === 'function' && els.canvasFrame) {
+    const frameObserver = new ResizeObserver(handleViewportResize);
+    frameObserver.observe(els.canvasFrame);
+  }
+
+  registerListeners();
+  handleViewportResize();
+  loadShiftArena(1, GAME_PHASES.WELCOME);
+  headChef.triggerEvent('WELCOME');
+  focusWelcomeInput(true);
+  if (typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => focusWelcomeInput(true));
+  }
+
+  // Master requestAnimationFrame loop with clamped deltaTime (max 0.05s)
+  lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+  function gameLoop(now) {
+    const dt = clampDeltaSeconds(now, lastFrameTime, MAX_DELTA_SECONDS);
+    lastFrameTime = now;
+
+    gameState.elapsedTime += dt;
+    headChef.update(dt);
+
+    if (gameState.gamePhase === GAME_PHASES.PLAYING) {
+      updatePlaying(dt);
+    }
+
+    syncHUD(gameState);
+
+    renderer.renderFrame(gameState, {
+      floorBounds: layout.floorBounds,
+      highlightedStationId,
+      tutorialGuide,
+      headChefVisualState: headChef.getVisualState(),
+    });
+
+    window.requestAnimationFrame(gameLoop);
+  }
+
+  window.requestAnimationFrame(gameLoop);
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootstrap);
+  } else {
+    bootstrap();
+  }
+}
+
+    return { MAX_DELTA_SECONDS, clampDeltaSeconds, bootstrap };
+  })();
+})();

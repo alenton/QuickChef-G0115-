@@ -169,7 +169,7 @@
               and hungry mountain guests are gathering at the counter.
             </p>
 
-            <form id="welcome-form" class="welcome-form" autocomplete="off" novalidate>
+            <form id="welcome-form" class="welcome-form" action="javascript:void(0)" autocomplete="off" novalidate>
               <label class="form-field" for="chef-name-input">
                 <span class="field-label">Your Chef Name <span class="field-hint">(optional &mdash; defaults to Guest)</span></span>
                 <input
@@ -248,5 +248,14 @@
   </div>
 
   <script type="module" src="./js/main.js"></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', function () {
+      if (!window.__QUICKCHEF_BOOTED__) {
+        var fallback = document.createElement('script');
+        fallback.src = './js/quickchef.fallback.js';
+        document.body.appendChild(fallback);
+      }
+    });
+  </script>
 </body>
 </html>

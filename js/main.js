@@ -128,6 +128,10 @@ function getElements() {
 }
 
 export function bootstrap() {
+  if (typeof window !== 'undefined') {
+    if (window.__QUICKCHEF_BOOTED__) return;
+    window.__QUICKCHEF_BOOTED__ = true;
+  }
   const els = getElements();
   const saved = loadProgress();
   hydrateStateFromSave(saved);
@@ -1296,17 +1300,32 @@ export function bootstrap() {
     els.chefNameInput?.addEventListener('input', (event) => {
       syncDesignationPreview(event.target.value);
     });
+    els.chefNameInput?.addEventListener('keyup', (event) => {
+      syncDesignationPreview(event.target.value);
+    });
+    els.chefNameInput?.addEventListener('change', (event) => {
+      syncDesignationPreview(event.target.value);
+    });
 
-    els.welcomeForm?.addEventListener('submit', (event) => {
-      event.preventDefault();
+    function handleWelcomeStart(event) {
+      if (event) event.preventDefault();
+      if (!els.welcomeModal || els.welcomeModal.classList.contains('is-hidden')) return;
       audio.unlock();
       const startShift = gameState.unlockedLevel || 1;
       const name = resolveChefName(els.chefNameInput?.value);
       const updated = saveChefProfile(name, startShift);
       hydrateStateFromSave(updated);
       els.chefNameInput?.blur();
-      els.welcomeModal?.classList.add('is-hidden');
+      els.welcomeModal.classList.add('is-hidden');
       loadShiftArena(startShift, GAME_PHASES.PLAYING, { onboarding: startShift === 1 });
+    }
+
+    els.welcomeForm?.addEventListener('submit', handleWelcomeStart);
+    els.btnStartGame?.addEventListener('click', handleWelcomeStart);
+    els.chefNameInput?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.code === 'Enter' || event.code === 'NumpadEnter') {
+        handleWelcomeStart(event);
+      }
     });
 
     els.btnOpenLevels?.addEventListener('click', () => {
