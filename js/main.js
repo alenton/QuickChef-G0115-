@@ -7,6 +7,7 @@
 import {
   GAME_PHASES,
   calculateServeScore,
+  calculateShiftStars,
   gameState,
   getChefDesignation,
   getChefTierLabel,
@@ -16,11 +17,13 @@ import {
   setState,
   subscribe,
   updateBestScoreInState,
+  updateBestStarsInState,
 } from './state.js';
 import {
   loadProgress,
   markMasterChefEarned,
   recordLevelHighScore,
+  recordLevelStars,
   sanitizeChefName,
   saveChefProfile,
   setMutedPreference,
@@ -105,6 +108,7 @@ function getElements() {
     overlayTitle: document.getElementById('overlay-modal-title'),
     overlaySubtitle: document.getElementById('overlay-modal-subtitle'),
     overlayBody: document.getElementById('overlay-modal-body'),
+    overlayActions: document.getElementById('overlay-modal-actions'),
     btnCloseOverlay: document.getElementById('btn-close-overlay'),
     headchefBubble: document.getElementById('headchef-bubble'),
     headchefSpeaker: document.getElementById('headchef-speaker'),
@@ -142,6 +146,7 @@ function bootstrap() {
   let highlightedStationId = null;
   let tutorialGuide = null;
   let lastWholeSecond = Math.ceil(gameState.timer);
+  let lastEarnedStars = 0;
 
   function resolveChefName(rawInput) {
     const cleaned = sanitizeChefName(rawInput || '');
@@ -314,9 +319,11 @@ function bootstrap() {
     if (els.welcomeProgressSummary) {
       const bestValues = Object.values(state.highScores || {});
       const topScore = bestValues.length > 0 ? Math.max(...bestValues) : 0;
+      const totalStars = Object.values(state.bestStars || {}).reduce((acc, s) => acc + (Number(s) || 0), 0);
+      const starSummary = totalStars > 0 ? ` • Stars: ${totalStars}/${TOTAL_LEVELS * 3}` : '';
       const summaryText = topScore > 0
-        ? `Unlocked Shifts: ${state.unlockedLevel} / ${TOTAL_LEVELS} • Top Score: ${topScore}`
-        : `Unlocked Shifts: ${state.unlockedLevel} / ${TOTAL_LEVELS}`;
+        ? `Unlocked Shifts: ${state.unlockedLevel} / ${TOTAL_LEVELS}${starSummary} • Top Score: ${topScore}`
+        : `Unlocked Shifts: ${state.unlockedLevel} / ${TOTAL_LEVELS}${starSummary}`;
       setTextIfChanged(els.welcomeProgressSummary, 'progressSummary', summaryText);
     }
 
@@ -424,64 +431,109 @@ function bootstrap() {
     const cfg = getLevelConfig(currentLvl);
     const isMasterFinale = won && currentLvl === TOTAL_LEVELS;
     const hasNext = won && currentLvl < TOTAL_LEVELS;
+    const nextCfg = hasNext ? getLevelConfig(currentLvl + 1) : null;
+    const earnedStars = won ? Math.max(1, lastEarnedStars || 1) : 0;
 
+    els.overlayActions?.classList.add('is-hidden');
     els.overlayTitle.textContent = isMasterFinale
-      ? 'Summit Finale Conquered!'
+      ? 'Shift Complete! — Summit Finale'
       : won
-        ? `Shift ${currentLvl} Complete!`
-        : `Shift ${currentLvl} Time Up!`;
+        ? `Shift Complete! — Shift ${currentLvl}`
+        : `Time's Up! — Shift ${currentLvl}`;
     els.overlaySubtitle.textContent = isMasterFinale
-      ? `Crown Awarded: ${gameState.chefTitle}!`
+      ? `Bravo, ${gameState.chefTitle}! You conquered the Summit Finale (${gameState.ordersServed}/${gameState.ordersTarget} orders served)!`
       : won
-        ? `${cfg.name} cleared by ${gameState.chefTitle}!`
-        : `Served ${gameState.ordersServed} of ${gameState.ordersTarget} orders — try again, ${gameState.chefTitle}!`;
+        ? `Bravo, ${gameState.chefTitle}! You cleared ${cfg.name} (${gameState.ordersServed}/${gameState.ordersTarget} orders served).`
+        : `${gameState.chefTitle}, time ran out on ${cfg.name} (${gameState.ordersServed}/${gameState.ordersTarget} orders) — catch your breath and try again!`;
 
     els.overlayBody.replaceChildren();
     const summary = document.createElement('div');
-    summary.className = 'designation-card';
-    summary.style.gridColumn = '1 / -1';
+    summary.className = `result-summary ${won ? 'result-summary--win' : 'result-summary--lose'}`;
+
+    // Star rating display row
+    const starsRow = document.createElement('div');
+    starsRow.className = 'result-stars-row';
+    const starsGlyphs = document.createElement('span');
+    starsGlyphs.className = `result-stars-glyphs${earnedStars === 0 ? ' is-zero' : ''}`;
+    starsGlyphs.textContent = `${'★'.repeat(earnedStars)}${'☆'.repeat(3 - earnedStars)}`;
+    const starsLabel = document.createElement('span');
+    starsLabel.className = 'result-stars-label';
+    starsLabel.textContent = won
+      ? `${earnedStars} / 3 Stars Earned (Best: ${gameState.bestStars[currentLvl] || earnedStars} ★)`
+      : `Best Rating: ${gameState.bestStars[currentLvl] || 0} / 3 ★`;
+    starsRow.append(starsGlyphs, starsLabel);
+    summary.appendChild(starsRow);
 
     if (isMasterFinale) {
       const awardEl = document.createElement('div');
-      awardEl.className = 'designation-badge';
-      awardEl.textContent = `Title Earned: ${cfg.rewardTitle || 'Master Mountain Chef'} — ${gameState.chefTitle}`;
+      awardEl.className = 'result-unlock-banner';
+      awardEl.textContent = `Title Earned: ${cfg.rewardTitle || 'Master Mountain Chef'} — ${gameState.chefTitle}!`;
       summary.appendChild(awardEl);
+    } else if (hasNext && nextCfg) {
+      const unlockEl = document.createElement('div');
+      unlockEl.className = 'result-unlock-banner';
+      const promotionNote = currentLvl === 6
+        ? ` • Promoted for Shift 7+: ${getChefDesignation(gameState.chefName, 7, gameState.masterChefEarned)}`
+        : '';
+      unlockEl.textContent = `Unlocked Next Shift: Shift ${currentLvl + 1} — ${nextCfg.name}${promotionNote}`;
+      summary.appendChild(unlockEl);
     }
 
-    const stats = [
-      `Final Score: ${gameState.score} (Best: ${gameState.highScores[currentLvl] || gameState.score})`,
-      `Orders Served: ${gameState.ordersServed} / ${gameState.ordersTarget}`,
-      `Max Combo: x${gameState.maxCombo} • Speed Bonuses: +${gameState.totalSpeedBonus}`,
+    // Structured 2x2 shift performance breakdown
+    const statsGrid = document.createElement('div');
+    statsGrid.className = 'result-stats-grid';
+    const statItems = [
+      { label: 'Final Score', val: String(gameState.score) },
+      { label: 'Best Shift Score', val: String(gameState.highScores[currentLvl] || gameState.score) },
+      { label: 'Orders Served', val: `${gameState.ordersServed} / ${gameState.ordersTarget}` },
+      { label: 'Combo & Speed Bonus', val: `x${gameState.maxCombo} • +${gameState.totalSpeedBonus}` },
     ];
-    for (const line of stats) {
-      const p = document.createElement('div');
-      p.className = 'designation-note';
-      p.style.fontSize = '13px';
-      p.style.color = '#f4f7fb';
-      p.textContent = line;
-      summary.appendChild(p);
+    for (const item of statItems) {
+      const pill = document.createElement('div');
+      pill.className = 'result-stat-pill';
+      const lbl = document.createElement('span');
+      lbl.className = 'result-stat-pill__label';
+      lbl.textContent = item.label;
+      const val = document.createElement('span');
+      val.className = 'result-stat-pill__val';
+      val.textContent = item.val;
+      pill.append(lbl, val);
+      statsGrid.appendChild(pill);
     }
+    summary.appendChild(statsGrid);
 
     const btnRow = document.createElement('div');
     btnRow.className = 'modal-actions';
-    btnRow.style.marginTop = '10px';
 
-    const replayBtn = document.createElement('button');
-    replayBtn.type = 'button';
-    replayBtn.className = 'btn-secondary';
-    replayBtn.textContent = won ? 'Replay Shift' : 'Retry Shift';
-    replayBtn.addEventListener('click', () => {
+    const levelSelectBtn = document.createElement('button');
+    levelSelectBtn.id = 'btn-level-select';
+    levelSelectBtn.type = 'button';
+    levelSelectBtn.className = 'btn-secondary';
+    levelSelectBtn.textContent = 'Level Select';
+    levelSelectBtn.addEventListener('click', () => {
+      audio.unlock();
+      openLevelSelectModal();
+    });
+    btnRow.appendChild(levelSelectBtn);
+
+    const retryBtn = document.createElement('button');
+    retryBtn.id = 'btn-retry-level';
+    retryBtn.type = 'button';
+    retryBtn.className = hasNext ? 'btn-secondary' : 'btn-primary';
+    retryBtn.textContent = 'Retry Level';
+    retryBtn.addEventListener('click', () => {
       audio.unlock();
       els.overlayModal.classList.add('is-hidden');
       loadShiftArena(currentLvl, GAME_PHASES.PLAYING);
     });
-    btnRow.appendChild(replayBtn);
+    btnRow.appendChild(retryBtn);
 
     if (hasNext) {
       const nextBtn = document.createElement('button');
+      nextBtn.id = 'btn-next-level';
       nextBtn.type = 'button';
       nextBtn.className = 'btn-primary';
-      nextBtn.textContent = `Start Shift ${currentLvl + 1}`;
+      nextBtn.textContent = 'Next Level';
       nextBtn.addEventListener('click', () => {
         audio.unlock();
         els.overlayModal.classList.add('is-hidden');
@@ -497,14 +549,25 @@ function bootstrap() {
 
   function finishShift(won) {
     const currentLvl = gameState.currentLevel || 1;
+    const cfg = getLevelConfig(currentLvl);
     tutorialGuide = null;
     if (won) {
       const timeBonus = Math.round(gameState.timer * 5);
       if (timeBonus > 0) {
         gameState.score += timeBonus;
       }
+      lastEarnedStars = calculateShiftStars({
+        score: gameState.score,
+        targetScore: cfg.targetScore,
+        remainingTimer: gameState.timer,
+        maxTimer: gameState.maxTimer,
+      });
+
       recordLevelHighScore(currentLvl, gameState.score);
       updateBestScoreInState(currentLvl, gameState.score);
+      recordLevelStars(currentLvl, lastEarnedStars);
+      updateBestStarsInState(currentLvl, lastEarnedStars);
+
       if (currentLvl < TOTAL_LEVELS) {
         const savedAfterUnlock = unlockLevel(currentLvl + 1);
         hydrateStateFromSave(savedAfterUnlock);
@@ -522,6 +585,7 @@ function bootstrap() {
         isMasterFinale: currentLvl === TOTAL_LEVELS,
       });
     } else {
+      lastEarnedStars = 0;
       setGamePhase(GAME_PHASES.GAME_OVER, 'gameOver');
       audio.playError();
       headChef.triggerEvent('LOSE', { chefDesignation: gameState.chefTitle });
@@ -531,35 +595,71 @@ function bootstrap() {
 
   function openLevelSelectModal() {
     if (!els.overlayModal || !els.overlayBody) return;
-    els.overlayTitle.textContent = 'Select Alpine Kitchen Shift';
-    els.overlaySubtitle.textContent = `Unlocked Shifts: ${gameState.unlockedLevel} of ${TOTAL_LEVELS}`;
+    els.overlayActions?.classList.remove('is-hidden');
+
+    const totalEarnedStars = Array.from(
+      { length: TOTAL_LEVELS },
+      (_, idx) => gameState.bestStars[idx + 1] || 0
+    ).reduce((sum, val) => sum + val, 0);
+    const activeDesignation = gameState.chefTitle
+      || getChefDesignation(gameState.chefName, gameState.unlockedLevel, gameState.masterChefEarned);
+
+    els.overlayTitle.textContent = 'Select Alpine Kitchen Shift (1–12)';
+    els.overlaySubtitle.textContent = `${activeDesignation} • Unlocked: ${gameState.unlockedLevel}/${TOTAL_LEVELS} • Stars: ${totalEarnedStars}/${TOTAL_LEVELS * 3}`;
     els.overlayBody.replaceChildren();
 
     for (let lvl = 1; lvl <= TOTAL_LEVELS; lvl += 1) {
       const cfg = getLevelConfig(lvl);
       const unlocked = lvl <= gameState.unlockedLevel;
-      const best = gameState.highScores[lvl] || 0;
+      const bestScore = gameState.highScores[lvl] || 0;
+      const bestStars = gameState.bestStars[lvl] || 0;
+      const cleared = bestStars > 0 || bestScore > 0 || lvl < gameState.unlockedLevel;
 
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'level-tile';
+      tile.dataset.level = String(lvl);
       if (!unlocked) tile.classList.add('is-locked');
+      if (unlocked && cleared) tile.classList.add('is-cleared');
       if (lvl === gameState.currentLevel) tile.classList.add('is-current');
       tile.disabled = !unlocked;
 
+      const headRow = document.createElement('div');
+      headRow.className = 'level-tile__head';
       const numEl = document.createElement('span');
       numEl.className = 'level-tile__num';
-      numEl.textContent = unlocked ? `SHIFT ${lvl}` : `LOCKED ${lvl}`;
+      numEl.textContent = `SHIFT ${lvl}`;
+      const statusEl = document.createElement('span');
+      statusEl.className = 'level-tile__status';
+      statusEl.textContent = !unlocked
+        ? 'LOCKED'
+        : cleared
+          ? 'CLEARED'
+          : 'UNLOCKED';
+      headRow.append(numEl, statusEl);
 
       const nameEl = document.createElement('span');
       nameEl.className = 'level-tile__name';
       nameEl.textContent = cfg.name;
 
+      const starsRow = document.createElement('div');
+      starsRow.className = 'level-tile__stars';
+      starsRow.setAttribute('aria-label', `${bestStars} of 3 stars`);
+      for (let s = 1; s <= 3; s += 1) {
+        const starSpan = document.createElement('span');
+        const lit = unlocked && s <= bestStars;
+        starSpan.className = lit ? 'level-tile__star--lit' : 'level-tile__star--dim';
+        starSpan.textContent = lit ? '★' : '☆';
+        starsRow.appendChild(starSpan);
+      }
+
       const metaEl = document.createElement('span');
       metaEl.className = 'level-tile__meta';
-      metaEl.textContent = `Orders: ${cfg.customerCount} • Best: ${best}`;
+      metaEl.textContent = unlocked
+        ? `Best: ${bestScore} • Orders: ${cfg.customerCount}`
+        : `Clear Shift ${lvl - 1} to unlock`;
 
-      tile.append(numEl, nameEl, metaEl);
+      tile.append(headRow, nameEl, starsRow, metaEl);
       if (unlocked) {
         tile.addEventListener('click', () => {
           audio.unlock();

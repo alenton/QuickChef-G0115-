@@ -16,6 +16,7 @@ export const DEFAULT_SAVE_DATA = Object.freeze({
   unlockedLevel: 1,
   masterChefEarned: false,
   highScores: {},
+  bestStars: {},
   muted: false,
 });
 
@@ -28,6 +29,7 @@ function cloneDefaults() {
     unlockedLevel: DEFAULT_SAVE_DATA.unlockedLevel,
     masterChefEarned: DEFAULT_SAVE_DATA.masterChefEarned,
     highScores: {},
+    bestStars: {},
     muted: DEFAULT_SAVE_DATA.muted,
   };
 }
@@ -121,6 +123,18 @@ function sanitizeSaveData(raw) {
     }
   }
 
+  const rawStars = raw.bestStars && typeof raw.bestStars === 'object' && !Array.isArray(raw.bestStars)
+    ? raw.bestStars
+    : null;
+  if (rawStars) {
+    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
+      const starsVal = Number(rawStars[lvl]);
+      if (Number.isFinite(starsVal) && starsVal > 0) {
+        safe.bestStars[lvl] = Math.max(1, Math.min(3, Math.floor(starsVal)));
+      }
+    }
+  }
+
   safe.chefTitle = formatChefDesignation(safe.chefName, safe.unlockedLevel, safe.masterChefEarned);
   return safe;
 }
@@ -167,10 +181,20 @@ export function saveProgress(partial = {}) {
     }
   }
 
+  const mergedStars = { ...current.bestStars };
+  if (partial.bestStars && typeof partial.bestStars === 'object' && !Array.isArray(partial.bestStars)) {
+    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
+      if (Object.prototype.hasOwnProperty.call(partial.bestStars, lvl)) {
+        mergedStars[lvl] = partial.bestStars[lvl];
+      }
+    }
+  }
+
   const next = sanitizeSaveData({
     ...current,
     ...partial,
     highScores: mergedScores,
+    bestStars: mergedStars,
   });
   writeStorage(next);
   return next;
@@ -227,6 +251,28 @@ export function getBestScore(levelNumber) {
   const lvl = clampLevel(levelNumber);
   const current = loadProgress();
   return current.highScores[lvl] || 0;
+}
+
+export function recordLevelStars(levelNumber, stars) {
+  const lvl = clampLevel(levelNumber);
+  const cleanStars = Math.max(1, Math.min(3, Math.floor(Number(stars) || 1)));
+  const current = loadProgress();
+  const prevBest = current.bestStars[lvl] || 0;
+  if (cleanStars > prevBest) {
+    return saveProgress({
+      bestStars: {
+        ...current.bestStars,
+        [lvl]: cleanStars,
+      },
+    });
+  }
+  return current;
+}
+
+export function getBestStars(levelNumber) {
+  const lvl = clampLevel(levelNumber);
+  const current = loadProgress();
+  return current.bestStars[lvl] || 0;
 }
 
 export const recordBestScore = recordLevelHighScore;

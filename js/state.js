@@ -66,6 +66,27 @@ export function calculateServeScore({
   };
 }
 
+/**
+ * Computes 1–3 star mastery rating for a completed shift based on
+ * target score and remaining countdown margin.
+ */
+export function calculateShiftStars({
+  score = 0,
+  targetScore = 500,
+  remainingTimer = 0,
+  maxTimer = 90,
+}) {
+  const target = Math.max(1, targetScore || 500);
+  const timeRatio = maxTimer > 0 ? Math.max(0, remainingTimer / maxTimer) : 0;
+  if (score >= target || (score >= Math.round(target * 0.9) && timeRatio >= 0.15)) {
+    return 3;
+  }
+  if (score >= Math.round(target * 0.72) || timeRatio >= 0.2) {
+    return 2;
+  }
+  return 1;
+}
+
 export function createInitialState(savedProgress = {}) {
   const chefName = sanitizeChefName(savedProgress.chefName || '');
   const unlockedLevel = clampLevel(savedProgress.unlockedLevel || 1);
@@ -80,6 +101,7 @@ export function createInitialState(savedProgress = {}) {
     unlockedLevel,
     masterChefEarned,
     highScores: { ...(savedProgress.highScores || {}) },
+    bestStars: { ...(savedProgress.bestStars || {}) },
     muted: Boolean(savedProgress.muted),
 
     // Active shift / HUD metrics
@@ -160,6 +182,7 @@ export function hydrateStateFromSave(savedProgress = {}) {
   gameState.unlockedLevel = clampLevel(savedProgress.unlockedLevel || 1);
   gameState.masterChefEarned = Boolean(savedProgress.masterChefEarned);
   gameState.highScores = { ...(savedProgress.highScores || {}) };
+  gameState.bestStars = { ...(savedProgress.bestStars || {}) };
   gameState.muted = Boolean(savedProgress.muted);
 
   const designationLevel = gameState.gamePhase === GAME_PHASES.WELCOME
@@ -187,6 +210,20 @@ export function updateBestScoreInState(levelNumber, score) {
     notifyStateChange('bestScore');
   }
   return gameState.highScores[lvl] || 0;
+}
+
+export function updateBestStarsInState(levelNumber, stars) {
+  const lvl = clampLevel(levelNumber);
+  const cleanStars = Math.max(1, Math.min(3, Math.floor(Number(stars) || 1)));
+  const prev = gameState.bestStars[lvl] || 0;
+  if (cleanStars > prev) {
+    gameState.bestStars = {
+      ...gameState.bestStars,
+      [lvl]: cleanStars,
+    };
+    notifyStateChange('bestStars');
+  }
+  return gameState.bestStars[lvl] || 0;
 }
 
 export function resetForLevel(levelConfig, nextPhase = GAME_PHASES.PLAYING) {
