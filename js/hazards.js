@@ -272,11 +272,26 @@ function assignStructuredPlacement(slot, floorBounds, stations = [], allSlots = 
   const minY = floorBounds.y + 48;
   const maxY = floorBounds.y + floorBounds.height - 48;
 
-  // 0. Deterministic alternating sequence when pattern supplies explicit lane/tile steps
+  // 0. Deterministic alternating sequence when pattern supplies explicit lane/tile/station steps
   if (Array.isArray(slot.sequence) && slot.sequence.length > 0) {
     const step = slot.sequence[slot.sequenceIdx % slot.sequence.length];
     slot.sequenceIdx = (slot.sequenceIdx + 1) % slot.sequence.length;
     slot.laneName = step.laneName || '';
+
+    if (step.stationId && Array.isArray(stations) && stations.length > 0) {
+      const targetSt = stations.find((candidate) => candidate.id === step.stationId);
+      if (targetSt) {
+        slot.targetStationId = targetSt.id;
+        slot.targetStationLabel = targetSt.label || targetSt.id;
+        slot.x = targetSt.x + targetSt.width * 0.5;
+        slot.y = targetSt.y + targetSt.height * 0.5;
+        slot.cx = slot.x;
+        slot.cy = slot.y;
+        slot.radius = Math.round(Math.max(targetSt.width, targetSt.height) * 0.62);
+        slot.laneName = step.laneName || targetSt.label || targetSt.id;
+        return;
+      }
+    }
 
     if (slot.shape === 'CORRIDOR' || step.pushX !== undefined || step.pushY !== undefined) {
       const w = step.width || 500;
