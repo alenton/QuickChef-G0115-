@@ -134,6 +134,11 @@ function bootstrap() {
     tagEl: els.headchefTag,
     stepEl: els.headchefStep,
     nextBtnEl: els.headchefNext,
+    onPopIn: (mood) => {
+      if (gameState.gamePhase !== GAME_PHASES.WELCOME) {
+        audio.playHeadChefBlip(mood);
+      }
+    },
   });
 
   const inputState = {
@@ -805,7 +810,7 @@ function bootstrap() {
         const swapped = Boolean(player.heldIngredientId);
         player.heldIngredientId = station.ingredientId;
         player.heldType = 'INGREDIENT';
-        audio.playChime();
+        audio.playPickup();
         spawnFloatingText(
           `${swapped ? 'Swapped:' : 'Picked'} ${ing?.shortLabel || station.ingredientId}`,
           stCenterX,
@@ -887,7 +892,7 @@ function bootstrap() {
 
         if (station.type === STATION_TYPES.STOVE) {
           audio.playSizzle();
-        } else {
+        } else if (!evaluation.canAutoComplete) {
           audio.playChime();
         }
 
@@ -896,6 +901,7 @@ function bootstrap() {
           if (evaluation.canAutoComplete) {
             station.platedDish = createPlatedDish(evaluation.matchedRecipe.id, station.x, station.y);
             station.status = 'READY';
+            audio.playCombine();
             spawnSparkParticles(stCenterX, station.y + station.height * 0.5, '#ffe875', 14, {
               shape: 'sparkle',
               radius: 5.2,
@@ -934,7 +940,7 @@ function bootstrap() {
           station.ingredients = [];
           station.matchedRecipeId = null;
           station.status = 'IDLE';
-          audio.playChime();
+          audio.playCombine();
           spawnSparkParticles(stCenterX, station.y + station.height * 0.5, '#ffe875', 12, {
             shape: 'sparkle',
             radius: 5.0,
@@ -1063,10 +1069,7 @@ function bootstrap() {
         (c) => c.id !== servedCustomer.id
       );
 
-      audio.playBell();
-      if (scoreInfo.multiplier >= 2) {
-        audio.playChime();
-      }
+      audio.playOrderServed(scoreInfo.multiplier);
       headChef.reportOrderServed({
         chefDesignation: gameState.chefTitle,
         ordersServed: gameState.ordersServed,
@@ -1408,7 +1411,7 @@ function bootstrap() {
     for (const evt of hazardEvents) {
       const hz = evt.hazard;
       if (evt.kind === 'TELEGRAPH_START') {
-        audio.playHazardWarning();
+        audio.playHazardWarning(hz?.type);
         headChef.reportHazardAlert(hz?.type, false, gameState.chefTitle, hz?.label);
       } else if (evt.kind === 'ACTIVE_START') {
         if (hz?.effect === HAZARD_EFFECTS.CHILL_STATION && hz.targetStationId) {
@@ -1546,8 +1549,10 @@ function bootstrap() {
     const currentWhole = Math.ceil(nextTimer);
     if (currentWhole !== lastWholeSecond) {
       lastWholeSecond = currentWhole;
-      if (currentWhole > 0 && currentWhole < 10) {
-        audio.playTick(currentWhole <= 5);
+      if (currentWhole > 0 && currentWhole <= 5) {
+        audio.playCountdownTick(currentWhole);
+      } else if (currentWhole > 5 && currentWhole < 10) {
+        audio.playTick(false);
       }
     }
 

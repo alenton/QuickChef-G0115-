@@ -450,6 +450,9 @@ export function createHeadChefController(bubbleEls = {}) {
     state.isBriefing = isBriefing;
     syncDOM();
     triggerPopAnimation();
+    if (typeof bubbleEls?.onPopIn === 'function') {
+      bubbleEls.onPopIn(state.mood, entry);
+    }
   }
 
   function say(text, options = {}) {
