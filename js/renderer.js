@@ -1473,15 +1473,16 @@ export function createRenderer(canvas) {
 
     // Overhead Chef [Name] designation nameplate
     const tagLabel = chefTitle || player.designation || 'Chef Guest';
-    const pillW = Math.max(70, Math.min(144, tagLabel.length * 6.8 + 18));
+    const isMaster = tagLabel.startsWith('Master Mountain Chef');
+    const pillW = Math.max(70, Math.min(220, tagLabel.length * 6.5 + 20));
     drawRoundedRect(ctx, cx - pillW * 0.5, player.y - 27 + bob, pillW, 17, 6);
-    ctx.fillStyle = 'rgba(18, 29, 41, 0.88)';
+    ctx.fillStyle = isMaster ? 'rgba(44, 29, 10, 0.94)' : 'rgba(18, 29, 41, 0.88)';
     ctx.fill();
-    ctx.strokeStyle = '#d49b4b';
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = isMaster ? '#f6cc5e' : '#d49b4b';
+    ctx.lineWidth = isMaster ? 1.6 : 1.2;
     ctx.stroke();
 
-    ctx.fillStyle = '#f8ead6';
+    ctx.fillStyle = isMaster ? '#ffefba' : '#f8ead6';
     ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(tagLabel, cx, player.y - 15 + bob);

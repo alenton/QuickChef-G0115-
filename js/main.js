@@ -19,6 +19,7 @@ import {
 } from './state.js';
 import {
   loadProgress,
+  markMasterChefEarned,
   recordLevelHighScore,
   sanitizeChefName,
   saveChefProfile,
@@ -161,12 +162,12 @@ function bootstrap() {
     const tierLevel = gameState.gamePhase === GAME_PHASES.WELCOME
       ? startShift
       : gameState.currentLevel;
-    const designation = getChefDesignation(rawName, tierLevel);
+    const designation = getChefDesignation(rawName, tierLevel, gameState.masterChefEarned);
     if (els.chefDesignationPreview) {
       els.chefDesignationPreview.textContent = designation;
     }
     if (els.chefTierBadge) {
-      els.chefTierBadge.textContent = getChefTierLabel(tierLevel);
+      els.chefTierBadge.textContent = getChefTierLabel(tierLevel, gameState.masterChefEarned);
     }
     if (els.btnStartGame) {
       els.btnStartGame.textContent = `Start Shift ${startShift}`;
@@ -267,7 +268,7 @@ function bootstrap() {
     const tierLevel = state.gamePhase === GAME_PHASES.WELCOME
       ? state.unlockedLevel
       : state.currentLevel;
-    const designation = getChefDesignation(state.chefName, tierLevel);
+    const designation = getChefDesignation(state.chefName, tierLevel, state.masterChefEarned);
     const waitingCustomers = state.activeCustomers.filter((c) => c.state !== 'LEAVING');
     const waitingCount = waitingCustomers.length;
     const isUrgent = state.gamePhase === GAME_PHASES.PLAYING && state.timer > 0 && state.timer < 10;
@@ -276,7 +277,7 @@ function bootstrap() {
 
     setTextIfChanged(els.hudChefName, 'chefName', state.chefName || 'Guest');
     setTextIfChanged(els.hudChefTitle, 'chefTitle', state.chefTitle || designation);
-    setTextIfChanged(els.hudChefTier, 'chefTier', getChefTierLabel(tierLevel));
+    setTextIfChanged(els.hudChefTier, 'chefTier', getChefTierLabel(tierLevel, state.masterChefEarned));
     setTextIfChanged(els.hudLevel, 'level', String(state.currentLevel));
     setTextIfChanged(els.hudLevelName, 'levelName', levelCfg.name);
     setTextIfChanged(els.hudOrders, 'orders', `Served: ${state.ordersServed}/${state.ordersTarget}`);
@@ -368,7 +369,11 @@ function bootstrap() {
   function loadShiftArena(levelNumber, targetPhase = GAME_PHASES.PLAYING, options = {}) {
     const levelCfg = getLevelConfig(levelNumber);
     layout = createDefaultKitchenLayout(levelCfg);
-    const designation = getChefDesignation(gameState.chefName, levelCfg.level);
+    const designation = getChefDesignation(
+      gameState.chefName,
+      levelCfg.level,
+      gameState.masterChefEarned
+    );
     const player = createPlayerChef(618, 480, designation);
     hazardEngine = createHazardEngine(
       levelCfg.hazardPatterns,
@@ -417,19 +422,31 @@ function bootstrap() {
     if (!els.overlayModal || !els.overlayBody) return;
     const currentLvl = gameState.currentLevel || 1;
     const cfg = getLevelConfig(currentLvl);
+    const isMasterFinale = won && currentLvl === TOTAL_LEVELS;
     const hasNext = won && currentLvl < TOTAL_LEVELS;
 
-    els.overlayTitle.textContent = won
-      ? `Shift ${currentLvl} Complete!`
-      : `Shift ${currentLvl} Time Up!`;
-    els.overlaySubtitle.textContent = won
-      ? `${cfg.name} cleared by ${gameState.chefTitle}!`
-      : `Served ${gameState.ordersServed} of ${gameState.ordersTarget} orders — try again, ${gameState.chefTitle}!`;
+    els.overlayTitle.textContent = isMasterFinale
+      ? 'Summit Finale Conquered!'
+      : won
+        ? `Shift ${currentLvl} Complete!`
+        : `Shift ${currentLvl} Time Up!`;
+    els.overlaySubtitle.textContent = isMasterFinale
+      ? `Crown Awarded: ${gameState.chefTitle}!`
+      : won
+        ? `${cfg.name} cleared by ${gameState.chefTitle}!`
+        : `Served ${gameState.ordersServed} of ${gameState.ordersTarget} orders — try again, ${gameState.chefTitle}!`;
 
     els.overlayBody.replaceChildren();
     const summary = document.createElement('div');
     summary.className = 'designation-card';
     summary.style.gridColumn = '1 / -1';
+
+    if (isMasterFinale) {
+      const awardEl = document.createElement('div');
+      awardEl.className = 'designation-badge';
+      awardEl.textContent = `Title Earned: ${cfg.rewardTitle || 'Master Mountain Chef'} — ${gameState.chefTitle}`;
+      summary.appendChild(awardEl);
+    }
 
     const stats = [
       `Final Score: ${gameState.score} (Best: ${gameState.highScores[currentLvl] || gameState.score})`,
@@ -491,10 +508,19 @@ function bootstrap() {
       if (currentLvl < TOTAL_LEVELS) {
         const savedAfterUnlock = unlockLevel(currentLvl + 1);
         hydrateStateFromSave(savedAfterUnlock);
+      } else if (currentLvl === TOTAL_LEVELS) {
+        const savedMaster = markMasterChefEarned();
+        hydrateStateFromSave(savedMaster);
+        if (gameState.player) {
+          gameState.player.designation = gameState.chefTitle;
+        }
       }
       setGamePhase(GAME_PHASES.LEVEL_COMPLETE, 'levelComplete');
       audio.playLevelComplete();
-      headChef.triggerEvent('WIN', { chefDesignation: gameState.chefTitle });
+      headChef.triggerEvent('WIN', {
+        chefDesignation: gameState.chefTitle,
+        isMasterFinale: currentLvl === TOTAL_LEVELS,
+      });
     } else {
       setGamePhase(GAME_PHASES.GAME_OVER, 'gameOver');
       audio.playError();

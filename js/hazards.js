@@ -209,11 +209,13 @@ function createHazardSlot(pattern, index, subIndex = 0) {
   const interval = Math.max(3.5, pattern.interval || 8);
   const telegraphDuration = Math.max(0.8, pattern.telegraph || 1.6);
   const activeDuration = Math.max(1.2, pattern.active || 2.8);
-  const cooldownDuration = Math.max(0.8, pattern.cooldown || defaults.cooldown || 1.4);
+  const cooldownDuration = Math.max(0.6, pattern.cooldown || defaults.cooldown || 1.4);
   const shape = pattern.shape || defaults.shape;
+  const subStagger = pattern.syncGroup ? 0 : (pattern.stagger ?? 1.45);
+  const count = Math.max(1, pattern.count || 1);
   const initialDelay =
     typeof pattern.initialDelay === 'number'
-      ? Math.max(0.4, pattern.initialDelay + subIndex * 1.45)
+      ? Math.max(0.4, pattern.initialDelay + subIndex * subStagger)
       : Math.max(1.4, interval * 0.38 + index * 1.45);
 
   return {
@@ -246,6 +248,7 @@ function createHazardSlot(pattern, index, subIndex = 0) {
     targetStationId: null,
     targetStationLabel: '',
     sequence: Array.isArray(pattern.sequence) ? pattern.sequence : null,
+    sequenceStride: pattern.syncGroup && count > 1 ? count : 1,
     initialSequenceIdx: subIndex,
     sequenceIdx: subIndex,
     phase: HAZARD_PHASES.IDLE,
@@ -285,7 +288,7 @@ function assignStructuredPlacement(slot, floorBounds, stations = [], allSlots = 
   // 0. Deterministic alternating sequence when pattern supplies explicit lane/tile/station steps
   if (Array.isArray(slot.sequence) && slot.sequence.length > 0) {
     const step = slot.sequence[slot.sequenceIdx % slot.sequence.length];
-    slot.sequenceIdx = (slot.sequenceIdx + 1) % slot.sequence.length;
+    slot.sequenceIdx = (slot.sequenceIdx + (slot.sequenceStride || 1)) % slot.sequence.length;
     slot.laneName = step.laneName || '';
 
     if (step.stationId && Array.isArray(stations) && stations.length > 0) {

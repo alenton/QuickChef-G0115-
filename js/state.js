@@ -4,6 +4,7 @@
  */
 
 import {
+  MASTER_CHEF_TITLE,
   SOUS_CHEF_LEVEL_THRESHOLD,
   clampLevel,
   formatChefDesignation,
@@ -20,11 +21,12 @@ export const GAME_PHASES = Object.freeze({
   GAME_OVER: 'GAME_OVER',
 });
 
-export function getChefDesignation(chefName, level = 1) {
-  return formatChefDesignation(chefName, level);
+export function getChefDesignation(chefName, level = 1, masterChefEarned = false) {
+  return formatChefDesignation(chefName, level, masterChefEarned);
 }
 
-export function getChefTierLabel(level = 1) {
+export function getChefTierLabel(level = 1, masterChefEarned = false) {
+  if (masterChefEarned) return MASTER_CHEF_TITLE;
   const lvl = clampLevel(level);
   return lvl >= SOUS_CHEF_LEVEL_THRESHOLD ? 'Levels 7-12' : 'Levels 1-6';
 }
@@ -67,14 +69,16 @@ export function calculateServeScore({
 export function createInitialState(savedProgress = {}) {
   const chefName = sanitizeChefName(savedProgress.chefName || '');
   const unlockedLevel = clampLevel(savedProgress.unlockedLevel || 1);
+  const masterChefEarned = Boolean(savedProgress.masterChefEarned);
   const currentLevel = 1;
 
   return {
     // Core player & progression state
     chefName,
-    chefTitle: getChefDesignation(chefName, unlockedLevel),
+    chefTitle: getChefDesignation(chefName, unlockedLevel, masterChefEarned),
     currentLevel,
     unlockedLevel,
+    masterChefEarned,
     highScores: { ...(savedProgress.highScores || {}) },
     muted: Boolean(savedProgress.muted),
 
@@ -132,7 +136,11 @@ export function setState(patch = {}, reason = 'patch') {
     const tierLevel = gameState.gamePhase === GAME_PHASES.WELCOME
       ? gameState.unlockedLevel
       : gameState.currentLevel;
-    gameState.chefTitle = getChefDesignation(gameState.chefName, tierLevel);
+    gameState.chefTitle = getChefDesignation(
+      gameState.chefName,
+      tierLevel,
+      gameState.masterChefEarned
+    );
   }
   notifyStateChange(reason);
   return gameState;
@@ -150,13 +158,18 @@ export function setGamePhase(nextPhase, reason = 'phase') {
 export function hydrateStateFromSave(savedProgress = {}) {
   gameState.chefName = sanitizeChefName(savedProgress.chefName || '');
   gameState.unlockedLevel = clampLevel(savedProgress.unlockedLevel || 1);
+  gameState.masterChefEarned = Boolean(savedProgress.masterChefEarned);
   gameState.highScores = { ...(savedProgress.highScores || {}) };
   gameState.muted = Boolean(savedProgress.muted);
 
   const designationLevel = gameState.gamePhase === GAME_PHASES.WELCOME
     ? gameState.unlockedLevel
     : gameState.currentLevel;
-  gameState.chefTitle = getChefDesignation(gameState.chefName, designationLevel);
+  gameState.chefTitle = getChefDesignation(
+    gameState.chefName,
+    designationLevel,
+    gameState.masterChefEarned
+  );
 
   notifyStateChange('hydrate');
   return gameState;
@@ -185,7 +198,11 @@ export function resetForLevel(levelConfig, nextPhase = GAME_PHASES.PLAYING) {
   const designationLevel = nextPhase === GAME_PHASES.WELCOME
     ? gameState.unlockedLevel
     : levelNum;
-  gameState.chefTitle = getChefDesignation(gameState.chefName, designationLevel);
+  gameState.chefTitle = getChefDesignation(
+    gameState.chefName,
+    designationLevel,
+    gameState.masterChefEarned
+  );
 
   gameState.timer = timerSeconds;
   gameState.maxTimer = timerSeconds;

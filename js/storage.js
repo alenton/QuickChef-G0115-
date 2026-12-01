@@ -8,11 +8,13 @@ export const STORAGE_KEY = 'quickchef_g0115_progress_v1';
 export const MIN_LEVEL = 1;
 export const MAX_LEVEL = 12;
 export const SOUS_CHEF_LEVEL_THRESHOLD = 7;
+export const MASTER_CHEF_TITLE = 'Master Mountain Chef';
 
 export const DEFAULT_SAVE_DATA = Object.freeze({
   chefName: '',
   chefTitle: 'Chef Guest',
   unlockedLevel: 1,
+  masterChefEarned: false,
   highScores: {},
   muted: false,
 });
@@ -24,6 +26,7 @@ function cloneDefaults() {
     chefName: DEFAULT_SAVE_DATA.chefName,
     chefTitle: DEFAULT_SAVE_DATA.chefTitle,
     unlockedLevel: DEFAULT_SAVE_DATA.unlockedLevel,
+    masterChefEarned: DEFAULT_SAVE_DATA.masterChefEarned,
     highScores: {},
     muted: DEFAULT_SAVE_DATA.muted,
   };
@@ -42,13 +45,21 @@ export function sanitizeChefName(rawName) {
 
 /**
  * Computes the chef designation for a level:
+ *  - After clearing Level 12: "Master Mountain Chef [Name]"
  *  - Levels 1..6:  "Chef [Name]"
  *  - Levels 7..12: "Sous Chef [Name]"
  */
-export function formatChefDesignation(chefName, level = MIN_LEVEL) {
-  const clean = sanitizeChefName(chefName);
-  const stripped = clean.replace(/^(?:sous\s+chef|chef)\s+/i, '').trim();
-  const displayName = stripped || clean || 'Guest';
+export function formatChefDesignation(chefName, level = MIN_LEVEL, masterEarned = false) {
+  const normalized = typeof chefName === 'string'
+    ? chefName.replace(/\s+/g, ' ').trim()
+    : '';
+  const stripped = normalized
+    .replace(/^(?:master\s+mountain\s+chef|sous\s+chef|chef)\s+/i, '')
+    .trim();
+  const displayName = sanitizeChefName(stripped || normalized) || 'Guest';
+  if (masterEarned) {
+    return `${MASTER_CHEF_TITLE} ${displayName}`;
+  }
   const lvl = clampLevel(level);
   return lvl >= SOUS_CHEF_LEVEL_THRESHOLD
     ? `Sous Chef ${displayName}`
@@ -86,12 +97,13 @@ export function isStorageAvailable() {
 function sanitizeSaveData(raw) {
   const safe = cloneDefaults();
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    safe.chefTitle = formatChefDesignation(safe.chefName, safe.unlockedLevel);
+    safe.chefTitle = formatChefDesignation(safe.chefName, safe.unlockedLevel, safe.masterChefEarned);
     return safe;
   }
 
   safe.chefName = sanitizeChefName(raw.chefName);
   safe.unlockedLevel = clampLevel(raw.unlockedLevel ?? MIN_LEVEL);
+  safe.masterChefEarned = Boolean(raw.masterChefEarned);
   safe.muted = Boolean(raw.muted);
 
   const rawScores = raw.highScores && typeof raw.highScores === 'object' && !Array.isArray(raw.highScores)
@@ -109,7 +121,7 @@ function sanitizeSaveData(raw) {
     }
   }
 
-  safe.chefTitle = formatChefDesignation(safe.chefName, safe.unlockedLevel);
+  safe.chefTitle = formatChefDesignation(safe.chefName, safe.unlockedLevel, safe.masterChefEarned);
   return safe;
 }
 
@@ -170,7 +182,7 @@ export function saveChefProfile(chefName, levelForTitle = null) {
   const titleLevel = levelForTitle !== null ? clampLevel(levelForTitle) : current.unlockedLevel;
   return saveProgress({
     chefName: cleanName,
-    chefTitle: formatChefDesignation(cleanName, titleLevel),
+    chefTitle: formatChefDesignation(cleanName, titleLevel, current.masterChefEarned),
   });
 }
 
@@ -180,10 +192,19 @@ export function unlockLevel(levelNumber) {
   if (target > current.unlockedLevel) {
     return saveProgress({
       unlockedLevel: target,
-      chefTitle: formatChefDesignation(current.chefName, target),
+      chefTitle: formatChefDesignation(current.chefName, target, current.masterChefEarned),
     });
   }
   return current;
+}
+
+export function markMasterChefEarned() {
+  const current = loadProgress();
+  return saveProgress({
+    unlockedLevel: MAX_LEVEL,
+    masterChefEarned: true,
+    chefTitle: formatChefDesignation(current.chefName, MAX_LEVEL, true),
+  });
 }
 
 export function recordLevelHighScore(levelNumber, score) {

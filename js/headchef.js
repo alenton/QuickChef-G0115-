@@ -709,11 +709,22 @@ export function createHeadChefController(bubbleEls = {}) {
         say(TUTORIAL_SCRIPTS.TIME_LOW, { tag: 'HURRY', mood: HEAD_CHEF_MOODS.ALERT, duration: 4.5 });
         break;
       case 'WIN':
-        say(`Bravo, ${nameTag}! The lodge guests are raving — next mountain shift unlocked!`, {
-          tag: 'BRAVO',
-          mood: HEAD_CHEF_MOODS.PROUD,
-          duration: 6,
-        });
+        if (context.isMasterFinale) {
+          say(
+            `Historic summit victory, ${nameTag}! You conquered the Grand Banana-Leaf Sadya and earned the Master Mountain Chef crown!`,
+            {
+              tag: 'MASTER CHEF!',
+              mood: HEAD_CHEF_MOODS.EXCITED,
+              duration: 7.5,
+            }
+          );
+        } else {
+          say(`Bravo, ${nameTag}! The lodge guests are raving — next mountain shift unlocked!`, {
+            tag: 'BRAVO',
+            mood: HEAD_CHEF_MOODS.PROUD,
+            duration: 6,
+          });
+        }
         break;
       case 'LOSE':
         say(`The blizzard beat the clock this time, ${nameTag}. Catch your breath and try again!`, {
