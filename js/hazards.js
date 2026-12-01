@@ -234,6 +234,11 @@ function createHazardSlot(pattern, index, subIndex = 0) {
     pushY: 0,
     dirLabel: '',
     laneName: '',
+    isMoving: false,
+    startCx: 0,
+    startCy: 0,
+    endCx: 0,
+    endCy: 0,
     pushForce: pattern.pushForce ?? defaults.pushForce ?? 0,
     slowMultiplier: pattern.slowMultiplier ?? defaults.slowMultiplier ?? 0.5,
     slowDuration: pattern.slowDuration ?? defaults.slowDuration ?? 1.4,
@@ -266,6 +271,11 @@ function assignStructuredPlacement(slot, floorBounds, stations = [], allSlots = 
   slot.pushY = 0;
   slot.dirLabel = '';
   slot.laneName = '';
+  slot.isMoving = false;
+  slot.startCx = 0;
+  slot.startCy = 0;
+  slot.endCx = 0;
+  slot.endCy = 0;
 
   const minX = floorBounds.x + 56;
   const maxX = floorBounds.x + floorBounds.width - 56;
@@ -296,15 +306,28 @@ function assignStructuredPlacement(slot, floorBounds, stations = [], allSlots = 
     if (slot.shape === 'CORRIDOR' || step.pushX !== undefined || step.pushY !== undefined) {
       const w = step.width || 500;
       const h = step.height || 82;
-      const cx = clamp(step.cx ?? step.x ?? 640, floorBounds.x + w * 0.5 + 10, floorBounds.x + floorBounds.width - w * 0.5 - 10);
-      const cy = clamp(step.cy ?? step.y ?? 310, floorBounds.y + h * 0.5 + 10, floorBounds.y + floorBounds.height - h * 0.5 - 10);
+      const minCorridorX = floorBounds.x + w * 0.5 + 10;
+      const maxCorridorX = floorBounds.x + floorBounds.width - w * 0.5 - 10;
+      const minCorridorY = floorBounds.y + h * 0.5 + 10;
+      const maxCorridorY = floorBounds.y + floorBounds.height - h * 0.5 - 10;
+
+      const startCx = clamp(step.startCx ?? step.cx ?? step.x ?? 640, minCorridorX, maxCorridorX);
+      const startCy = clamp(step.startCy ?? step.cy ?? step.y ?? 310, minCorridorY, maxCorridorY);
+      const endCx = clamp(step.endCx ?? step.cx ?? startCx, minCorridorX, maxCorridorX);
+      const endCy = clamp(step.endCy ?? step.cy ?? startCy, minCorridorY, maxCorridorY);
+
       slot.radius = null;
       slot.width = w;
       slot.height = h;
-      slot.cx = cx;
-      slot.cy = cy;
-      slot.x = cx - w * 0.5;
-      slot.y = cy - h * 0.5;
+      slot.isMoving = Math.abs(endCx - startCx) > 1 || Math.abs(endCy - startCy) > 1;
+      slot.startCx = startCx;
+      slot.startCy = startCy;
+      slot.endCx = endCx;
+      slot.endCy = endCy;
+      slot.cx = startCx;
+      slot.cy = startCy;
+      slot.x = startCx - w * 0.5;
+      slot.y = startCy - h * 0.5;
       slot.pushX = step.pushX ?? 1;
       slot.pushY = step.pushY ?? 0;
       slot.dirLabel = step.dirLabel || '';
@@ -487,6 +510,7 @@ export function createHazardEngine(hazardPatterns = [], floorBounds, stations = 
       s.targetStationId = null;
       s.targetStationLabel = '';
       s.laneName = '';
+      s.isMoving = false;
       s.sequenceIdx = s.initialSequenceIdx || 0;
       s.idleTimer = s.initialDelay;
       s.impactTriggeredThisCycle = false;
@@ -530,6 +554,18 @@ export function createHazardEngine(hazardPatterns = [], floorBounds, stations = 
       slot.remaining = Math.max(0, slot.phaseTimer);
       slot.progress = clamp(1 - slot.remaining / slot.activeDuration, 0, 1);
 
+      if (slot.isMoving) {
+        slot.cx = slot.startCx + (slot.endCx - slot.startCx) * slot.progress;
+        slot.cy = slot.startCy + (slot.endCy - slot.startCy) * slot.progress;
+        if (typeof slot.radius === 'number') {
+          slot.x = slot.cx;
+          slot.y = slot.cy;
+        } else {
+          slot.x = slot.cx - slot.width * 0.5;
+          slot.y = slot.cy - slot.height * 0.5;
+        }
+      }
+
       if (slot.phaseTimer <= 0) {
         slot.phase = HAZARD_PHASES.COOLDOWN;
         slot.phaseDuration = slot.cooldownDuration;
@@ -552,11 +588,12 @@ export function createHazardEngine(hazardPatterns = [], floorBounds, stations = 
         slot.phaseTimer = 0;
         slot.remaining = 0;
         slot.progress = 0;
+        slot.isMoving = false;
         slot.targetStationId = null;
         slot.targetStationLabel = '';
         const quietWait =
           slot.interval - slot.telegraphDuration - slot.activeDuration - slot.cooldownDuration;
-        slot.idleTimer = Math.max(1.25, quietWait);
+        slot.idleTimer = Math.max(0.45, quietWait);
         events.push({ kind: 'COOLDOWN_END', hazard: slot });
       }
     }

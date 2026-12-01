@@ -1062,6 +1062,22 @@ export function createRenderer(canvas) {
         const warnStroke = isFrost ? '#8ae6ff' : isGust ? '#9ce0ff' : '#ffd24c';
 
         if (isCorridor) {
+          if (hazard.isMoving) {
+            ctx.strokeStyle = 'rgba(156, 224, 255, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(hazard.startCx, hazard.startCy);
+            ctx.lineTo(hazard.endCx, hazard.endCy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = 'rgba(156, 224, 255, 0.55)';
+            ctx.beginPath();
+            ctx.arc(hazard.endCx, hazard.endCy, 7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
           drawRoundedRect(ctx, hazard.x, hazard.y, hazard.width, hazard.height, 14);
           ctx.fillStyle = warnFill;
           ctx.fill();
@@ -1071,17 +1087,19 @@ export function createRenderer(canvas) {
           ctx.stroke();
           ctx.setLineDash([]);
 
-          // Preview wind direction chevrons
+          // Preview wind direction chevrons scaled inside corridor bounds
+          const chevronSpreadX = hazard.pushY ? Math.min(16, hazard.width * 0.22) : Math.min(46, hazard.width * 0.24);
+          const chevronSpreadY = hazard.pushX ? Math.min(14, hazard.height * 0.2) : Math.min(36, hazard.height * 0.22);
           ctx.strokeStyle = warnStroke;
           ctx.lineWidth = 2.2;
           for (let i = -1; i <= 1; i += 1) {
             drawWindArrow(
               ctx,
-              cx + (hazard.pushX || 0) * i * 54 + (hazard.pushY ? i * 16 : 0),
-              cy + (hazard.pushY || 0) * i * 42 + (hazard.pushX ? i * 14 : 0),
+              cx + (hazard.pushX || 0) * i * chevronSpreadX + (hazard.pushY ? i * chevronSpreadX : 0),
+              cy + (hazard.pushY || 0) * i * chevronSpreadY + (hazard.pushX ? i * chevronSpreadY : 0),
               hazard.pushX || 1,
               hazard.pushY || 0,
-              8
+              7
             );
           }
         } else if (isTile) {
@@ -1137,7 +1155,7 @@ export function createRenderer(canvas) {
 
         // Countdown label badge
         const warnTitle = isGust
-          ? `GUST ${remainingText}`
+          ? `${hazard.isMoving ? 'SWEEP' : 'GUST'} ${remainingText}`
           : isTile
             ? `STONE ${remainingText}`
             : isFrost
@@ -1158,6 +1176,17 @@ export function createRenderer(canvas) {
         ctx.fillText(warnTitle, cx, cy + 2.5);
       } else if (hazard.phase === HAZARD_PHASES.ACTIVE) {
         if (isCorridor) {
+          if (hazard.isMoving) {
+            ctx.strokeStyle = 'rgba(182, 238, 255, 0.34)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 6]);
+            ctx.beginPath();
+            ctx.moveTo(hazard.startCx, hazard.startCy);
+            ctx.lineTo(hazard.endCx, hazard.endCy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
           drawRoundedRect(ctx, hazard.x, hazard.y, hazard.width, hazard.height, 14);
           ctx.fillStyle = 'rgba(155, 218, 250, 0.32)';
           ctx.fill();
@@ -1165,24 +1194,36 @@ export function createRenderer(canvas) {
           ctx.lineWidth = 2.8;
           ctx.stroke();
 
-          // Animated directional mist gust streaks & chevrons
-          const flowSpeed = 160;
+          // Animated directional mist gust streaks & chevrons fitted to corridor span
+          const flowSpeed = 140;
+          const axisHalf = Math.max(24, (Math.abs(hazard.pushX || 0) > 0.5 ? hazard.width : hazard.height) * 0.36);
+          const streakHalf = Math.min(16, axisHalf * 0.4);
+          const crossHalf = Math.max(8, (Math.abs(hazard.pushX || 0) > 0.5 ? hazard.height : hazard.width) * 0.24);
+          const loopSpan = Math.max(40, axisHalf * 1.8);
           for (let i = -2; i <= 2; i += 1) {
-            const laneShift = (((elapsed * flowSpeed) + (i + 2) * 58) % 210) - 105;
-            const px = cx + (hazard.pushX || 0) * laneShift + (hazard.pushY ? i * 16 : 0);
-            const py = cy + (hazard.pushY || 0) * laneShift + (hazard.pushX ? i * 14 : 0);
+            const laneShift = (((elapsed * flowSpeed) + (i + 2) * (loopSpan * 0.2)) % loopSpan) - loopSpan * 0.5;
+            const px = cx + (hazard.pushX || 0) * laneShift + (hazard.pushY ? i * (crossHalf * 0.5) : 0);
+            const py = cy + (hazard.pushY || 0) * laneShift + (hazard.pushX ? i * (crossHalf * 0.5) : 0);
 
             ctx.strokeStyle = 'rgba(235, 249, 255, 0.88)';
             ctx.lineWidth = 2.4;
             ctx.beginPath();
-            ctx.moveTo(px - (hazard.pushX || 0) * 18, py - (hazard.pushY || 0) * 18);
-            ctx.lineTo(px + (hazard.pushX || 0) * 18, py + (hazard.pushY || 0) * 18);
+            ctx.moveTo(px - (hazard.pushX || 0) * streakHalf, py - (hazard.pushY || 0) * streakHalf);
+            ctx.lineTo(px + (hazard.pushX || 0) * streakHalf, py + (hazard.pushY || 0) * streakHalf);
             ctx.stroke();
 
-            drawWindArrow(ctx, px + (hazard.pushX || 0) * 14, py + (hazard.pushY || 0) * 14, hazard.pushX || 1, hazard.pushY || 0, 6);
+            drawWindArrow(
+              ctx,
+              px + (hazard.pushX || 0) * (streakHalf * 0.8),
+              py + (hazard.pushY || 0) * (streakHalf * 0.8),
+              hazard.pushX || 1,
+              hazard.pushY || 0,
+              6
+            );
           }
 
-          drawRoundedRect(ctx, cx - 42, hazard.y - 12, 84, 17, 5);
+          const gustLabel = hazard.isMoving ? `MIST WAVE ${remainingText}` : `MIST GUST ${remainingText}`;
+          drawRoundedRect(ctx, cx - 44, hazard.y - 12, 88, 17, 5);
           ctx.fillStyle = 'rgba(20, 44, 62, 0.92)';
           ctx.fill();
           ctx.strokeStyle = '#9ee2ff';
@@ -1191,7 +1232,7 @@ export function createRenderer(canvas) {
           ctx.fillStyle = '#e5f8ff';
           ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(`MIST GUST ${remainingText}`, cx, hazard.y - 1);
+          ctx.fillText(gustLabel, cx, hazard.y - 1);
         } else if (isTile) {
           // Heated dark granite tile with glowing ember cracks
           drawRoundedRect(ctx, hazard.x, hazard.y, hazard.width, hazard.height, 12);
