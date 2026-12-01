@@ -48,7 +48,7 @@ import {
   findStationAtPoint,
   withinProximityRadius,
 } from './collision.js';
-import { createHazardEngine } from './hazards.js';
+import { HAZARD_EFFECTS, HAZARD_TYPES, createHazardEngine } from './hazards.js';
 import {
   computeLevel1TutorialGuide,
   createHeadChefController,
@@ -370,7 +370,11 @@ function bootstrap() {
     layout = createDefaultKitchenLayout(levelCfg);
     const designation = getChefDesignation(gameState.chefName, levelCfg.level);
     const player = createPlayerChef(618, 480, designation);
-    hazardEngine = createHazardEngine(levelCfg.hazardPatterns, layout.floorBounds);
+    hazardEngine = createHazardEngine(
+      levelCfg.hazardPatterns,
+      layout.floorBounds,
+      layout.stations
+    );
     customerSpawner = createCustomerSpawner(levelCfg, layout.customerSlots);
     headChef.resetShiftTracking();
 
@@ -593,6 +597,22 @@ function bootstrap() {
 
     if (gameState.currentLevel === 1 && headChef.isBriefingActive()) {
       headChef.dismiss();
+    }
+
+    if (station.chilledTimer > 0) {
+      station.invalidFlashTimer = 0.35;
+      audio.playError();
+      spawnFloatingText(
+        `Station chilled (${station.chilledTimer.toFixed(1)}s)!`,
+        stCenterX,
+        stTopY,
+        {
+          duration: 0.9,
+          color: '#dcf5ff',
+          borderColor: '#6ad1f8',
+        }
+      );
+      return false;
     }
 
     if (station.type === STATION_TYPES.INGREDIENT_BIN) {
@@ -1110,6 +1130,9 @@ function bootstrap() {
       if (st.invalidFlashTimer > 0) {
         st.invalidFlashTimer = Math.max(0, st.invalidFlashTimer - dt);
       }
+      if (st.chilledTimer > 0) {
+        st.chilledTimer = Math.max(0, st.chilledTimer - dt);
+      }
     }
 
     // Update spark particles and floating feedback callouts
@@ -1171,13 +1194,78 @@ function bootstrap() {
 
     const hazardEvents = hazardEngine.update(dt, player);
     for (const evt of hazardEvents) {
+      const hz = evt.hazard;
       if (evt.kind === 'TELEGRAPH_START') {
         audio.playHazardWarning();
-        headChef.reportHazardAlert(evt.hazard?.type, false, gameState.chefTitle);
+        headChef.reportHazardAlert(hz?.type, false, gameState.chefTitle);
+      } else if (evt.kind === 'ACTIVE_START') {
+        if (hz?.effect === HAZARD_EFFECTS.CHILL_STATION && hz.targetStationId) {
+          const frozenStation = gameState.stations.find((s) => s.id === hz.targetStationId);
+          if (frozenStation) {
+            frozenStation.chilledTimer = Math.max(
+              frozenStation.chilledTimer || 0,
+              hz.activeDuration || 2.8
+            );
+            spawnFloatingText(
+              'Station Chilled!',
+              frozenStation.x + frozenStation.width * 0.5,
+              frozenStation.y - 14,
+              {
+                duration: 1.0,
+                color: '#dff6ff',
+                borderColor: '#76d6ff',
+              }
+            );
+          }
+        }
+      } else if (evt.kind === 'ACTIVE_END') {
+        if (hz?.targetStationId) {
+          const frozenStation = gameState.stations.find((s) => s.id === hz.targetStationId);
+          if (frozenStation) {
+            frozenStation.chilledTimer = 0;
+          }
+        }
       } else if (evt.kind === 'PLAYER_IMPACT') {
         audio.playHazardImpact();
-        player.stunTimer = 0.6;
-        headChef.reportHazardAlert(evt.hazard?.type, true, gameState.chefTitle);
+        headChef.reportHazardAlert(hz?.type, true, gameState.chefTitle);
+        const px = player.x + player.width * 0.5;
+        const py = player.y - 18;
+        if (hz?.type === HAZARD_TYPES.GUST_DRAFT) {
+          spawnFloatingText('Mist Gust!', px, py, {
+            duration: 0.95,
+            color: '#e1f6ff',
+            borderColor: '#8ad4ff',
+          });
+        } else if (hz?.type === HAZARD_TYPES.SLIPPERY_FROST) {
+          spawnFloatingText('Frost Chill!', px, py, {
+            duration: 0.95,
+            color: '#dcf5ff',
+            borderColor: '#6ad1f8',
+          });
+        } else if (hz?.type === HAZARD_TYPES.HOT_PAN_FLARE) {
+          spawnFloatingText('Tawa Heat!', px, py, {
+            duration: 0.95,
+            color: '#ffe2c2',
+            borderColor: '#ff8a47',
+          });
+        } else {
+          spawnFloatingText('Steam Slow!', px, py, {
+            duration: 0.95,
+            color: '#ffffff',
+            borderColor: '#c8dfee',
+          });
+        }
+      } else if (evt.kind === 'ACTIVE_OVERLAP' && hz) {
+        if (hz.slowMultiplier < 1 && hz.slowDuration > 0) {
+          player.slowTimer = Math.max(player.slowTimer || 0, hz.slowDuration);
+          player.slowFactor = Math.min(player.slowFactor || 1, hz.slowMultiplier);
+          player.hazardLabel =
+            hz.type === HAZARD_TYPES.SLIPPERY_FROST ? 'CHILLED' : 'SLOWED';
+        }
+        if (hz.pushForce > 0) {
+          player.pushVx = (player.pushVx || 0) + (hz.pushX || 0) * hz.pushForce;
+          player.pushVy = (player.pushVy || 0) + (hz.pushY || 0) * hz.pushForce;
+        }
       }
     }
 

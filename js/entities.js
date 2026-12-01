@@ -50,6 +50,11 @@ export function createPlayerChef(x = 618, y = 480, designation = 'Chef Guest') {
     heldDish: null,
     stunTimer: 0,
     slipTimer: 0,
+    slowTimer: 0,
+    slowFactor: 1,
+    pushVx: 0,
+    pushVy: 0,
+    hazardLabel: '',
     walkCycle: 0,
     interactRange: 84,
     moveTarget: null, // { x, y } world center target for click-to-move
@@ -73,16 +78,36 @@ export function resolveFacingDirection(dx, dy, fallback = 'down') {
 export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt) {
   if (!player) return { arrivedAtTarget: false };
 
+  if (player.slowTimer > 0) {
+    player.slowTimer = Math.max(0, player.slowTimer - dt);
+    if (player.slowTimer === 0) {
+      player.slowFactor = 1;
+      player.hazardLabel = '';
+    }
+  }
+
+  const pushVx = player.pushVx || 0;
+  const pushVy = player.pushVy || 0;
+
   if (player.stunTimer > 0) {
     player.stunTimer = Math.max(0, player.stunTimer - dt);
     player.vx = 0;
     player.vy = 0;
+    if (Math.abs(pushVx) > 0.1 || Math.abs(pushVy) > 0.1) {
+      resolveAABBMovement(player, pushVx * dt, pushVy * dt, stations, floorBounds);
+    }
+    player.pushVx = 0;
+    player.pushVy = 0;
     return { arrivedAtTarget: false };
   }
+
+  const slowScale = player.slowTimer > 0 ? Math.max(0.25, Math.min(1, player.slowFactor || 0.5)) : 1;
+  const effectiveSpeed = player.speed * slowScale;
 
   let dirX = keyboardVec?.x || 0;
   let dirY = keyboardVec?.y || 0;
   const hasKeyboardMove = dirX !== 0 || dirY !== 0;
+  let arrivedAtTarget = false;
 
   // Keyboard input immediately takes priority over click-to-move
   if (hasKeyboardMove) {
@@ -100,49 +125,53 @@ export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt)
 
     if (dist <= 6) {
       player.moveTarget = null;
-      player.vx = 0;
-      player.vy = 0;
       player.stallTimer = 0;
-      return { arrivedAtTarget: true };
-    }
+      arrivedAtTarget = true;
+      dirX = 0;
+      dirY = 0;
+    } else {
+      dirX = dx / dist;
+      dirY = dy / dist;
 
-    dirX = dx / dist;
-    dirY = dy / dist;
-
-    // Prevent snapping past target on single frame
-    const maxStep = player.speed * dt;
-    if (dist < maxStep && maxStep > 0) {
-      const scale = dist / maxStep;
-      dirX *= scale;
-      dirY *= scale;
+      // Prevent snapping past target on single frame
+      const maxStep = effectiveSpeed * dt;
+      if (dist < maxStep && maxStep > 0) {
+        const scale = dist / maxStep;
+        dirX *= scale;
+        dirY *= scale;
+      }
     }
   }
 
-  player.vx = dirX * player.speed;
-  player.vy = dirY * player.speed;
+  player.vx = dirX * effectiveSpeed;
+  player.vy = dirY * effectiveSpeed;
 
   if (Math.abs(dirX) > 0.01 || Math.abs(dirY) > 0.01) {
     const norm = Math.hypot(dirX, dirY) || 1;
     player.facingX = dirX / norm;
     player.facingY = dirY / norm;
     player.facing = resolveFacingDirection(player.facingX, player.facingY, player.facing);
-    player.walkCycle += dt * 13;
+    player.walkCycle += dt * (13 * slowScale);
   }
 
   const prevX = player.x;
   const prevY = player.y;
   resolveAABBMovement(
     player,
-    player.vx * dt,
-    player.vy * dt,
+    (player.vx + pushVx) * dt,
+    (player.vy + pushVy) * dt,
     stations,
     floorBounds
   );
 
+  // Clear one-frame external mist-gust impulse cleanly after AABB-resolved motion
+  player.pushVx = 0;
+  player.pushVy = 0;
+
   // Stop click-to-move gracefully if blocked against a solid kitchen counter
   if (player.moveTarget && !hasKeyboardMove) {
     const moved = Math.hypot(player.x - prevX, player.y - prevY);
-    const minExpectedStep = Math.max(0.05, player.speed * dt * 0.15);
+    const minExpectedStep = Math.max(0.05, effectiveSpeed * dt * 0.15);
     if (moved < minExpectedStep) {
       player.stallTimer += dt;
       if (player.stallTimer >= 0.18) {
@@ -157,7 +186,7 @@ export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt)
     }
   }
 
-  return { arrivedAtTarget: false };
+  return { arrivedAtTarget };
 }
 
 export function createStation(config) {
@@ -186,6 +215,7 @@ export function createStation(config) {
     servedFlashTimer: 0,
     invalidFlashTimer: 0,
     readyPulseTimer: 0,
+    chilledTimer: 0,
   };
 }
 

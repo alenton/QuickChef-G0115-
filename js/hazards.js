@@ -1,9 +1,16 @@
 /**
- * QuickChef(G0115) — Competing 2D Arena Hazard Pattern Engine
- * Implements telegraph warning -> active phase -> cooldown lifecycle and player impact checks.
+ * QuickChef(G0115) — Structured 2D Arena Hazard Pattern Engine
+ * Implements structured, readable spatial hazard patterns with explicit:
+ *   1. TELEGRAPH warning (visual outline, countdown ring/timer, wind/station preview)
+ *   2. ACTIVE hazard (movement slow, brief station chill/block, or directional mist gust push)
+ *   3. COOLDOWN recovery state
  */
 
-import { checkHazardCollisions } from './collision.js';
+import {
+  checkHazardCollisions,
+  circleRectOverlap,
+  rectsOverlap,
+} from './collision.js';
 
 export const HAZARD_PHASES = Object.freeze({
   IDLE: 'IDLE',
@@ -19,95 +26,503 @@ export const HAZARD_TYPES = Object.freeze({
   GUST_DRAFT: 'GUST_DRAFT',
 });
 
-const HAZARD_DEFAULTS = Object.freeze({
-  [HAZARD_TYPES.STEAM_VENT]: { radius: 46, effect: 'STUN', stunDuration: 0.75 },
-  [HAZARD_TYPES.SLIPPERY_FROST]: { radius: 54, effect: 'SLIP', slipDuration: 1.2 },
-  [HAZARD_TYPES.HOT_PAN_FLARE]: { radius: 50, effect: 'STUN', stunDuration: 0.9 },
-  [HAZARD_TYPES.GUST_DRAFT]: { radius: 64, effect: 'PUSH', pushForce: 150 },
+export const HAZARD_EFFECTS = Object.freeze({
+  SLOW: 'SLOW',
+  CHILL_STATION: 'CHILL_STATION',
+  PUSH: 'PUSH',
 });
 
-function createHazardSlot(pattern, index, floorBounds) {
-  const meta = HAZARD_DEFAULTS[pattern.type] || HAZARD_DEFAULTS.STEAM_VENT;
-  const padding = 95;
-  const minX = floorBounds.x + padding;
-  const maxX = floorBounds.x + floorBounds.width - padding;
-  const minY = floorBounds.y + 70;
-  const maxY = floorBounds.y + floorBounds.height - 70;
+export const HAZARD_DEFAULTS = Object.freeze({
+  [HAZARD_TYPES.STEAM_VENT]: {
+    label: 'Steam Vent',
+    shape: 'CIRCLE',
+    radius: 48,
+    effect: HAZARD_EFFECTS.SLOW,
+    slowMultiplier: 0.44,
+    slowDuration: 1.5,
+    cooldown: 1.35,
+    pushForce: 0,
+  },
+  [HAZARD_TYPES.SLIPPERY_FROST]: {
+    label: 'Frost Chill',
+    shape: 'CIRCLE',
+    radius: 54,
+    effect: HAZARD_EFFECTS.CHILL_STATION,
+    slowMultiplier: 0.52,
+    slowDuration: 1.25,
+    chillDuration: 2.8,
+    cooldown: 1.5,
+    pushForce: 0,
+  },
+  [HAZARD_TYPES.HOT_PAN_FLARE]: {
+    label: 'Tawa Flare',
+    shape: 'CIRCLE',
+    radius: 52,
+    effect: HAZARD_EFFECTS.SLOW,
+    slowMultiplier: 0.48,
+    slowDuration: 1.35,
+    cooldown: 1.4,
+    pushForce: 95,
+  },
+  [HAZARD_TYPES.GUST_DRAFT]: {
+    label: 'Mist Gust',
+    shape: 'CORRIDOR',
+    radius: null,
+    effect: HAZARD_EFFECTS.PUSH,
+    slowMultiplier: 1,
+    slowDuration: 0,
+    cooldown: 1.45,
+    pushForce: 195,
+  },
+});
 
+// Structured walkable lane anchors inside the 1280x720 alpine kitchen arena
+const LANE_WAYPOINTS = Object.freeze([
+  { x: 255, y: 244, zone: 'UPPER_AISLE' },
+  { x: 430, y: 244, zone: 'UPPER_AISLE' },
+  { x: 640, y: 244, zone: 'UPPER_AISLE' },
+  { x: 850, y: 244, zone: 'UPPER_AISLE' },
+  { x: 1015, y: 244, zone: 'UPPER_AISLE' },
+  { x: 348, y: 396, zone: 'MID_AISLE' },
+  { x: 640, y: 400, zone: 'CENTER_LANE' },
+  { x: 926, y: 396, zone: 'MID_AISLE' },
+  { x: 280, y: 528, zone: 'LOWER_AISLE' },
+  { x: 495, y: 528, zone: 'LOWER_AISLE' },
+  { x: 785, y: 528, zone: 'LOWER_AISLE' },
+  { x: 995, y: 528, zone: 'LOWER_AISLE' },
+]);
+
+// Readable horizontal and vertical mist-gust corridors across kitchen aisles
+const GUST_CORRIDORS = Object.freeze([
+  {
+    cx: 480,
+    cy: 244,
+    width: 310,
+    height: 86,
+    pushX: 1,
+    pushY: 0,
+    dirLabel: 'EAST',
+  },
+  {
+    cx: 810,
+    cy: 244,
+    width: 310,
+    height: 86,
+    pushX: -1,
+    pushY: 0,
+    dirLabel: 'WEST',
+  },
+  {
+    cx: 485,
+    cy: 526,
+    width: 300,
+    height: 88,
+    pushX: -1,
+    pushY: 0,
+    dirLabel: 'WEST',
+  },
+  {
+    cx: 795,
+    cy: 526,
+    width: 300,
+    height: 88,
+    pushX: 1,
+    pushY: 0,
+    dirLabel: 'EAST',
+  },
+  {
+    cx: 348,
+    cy: 394,
+    width: 92,
+    height: 215,
+    pushX: 0,
+    pushY: 1,
+    dirLabel: 'SOUTH',
+  },
+  {
+    cx: 926,
+    cy: 394,
+    width: 92,
+    height: 215,
+    pushX: 0,
+    pushY: -1,
+    dirLabel: 'NORTH',
+  },
+]);
+
+const CHILLABLE_STATION_TYPES = new Set([
+  'INGREDIENT_BIN',
+  'PREP_COUNTER',
+  'STOVE',
+]);
+
+function clamp(val, min, max) {
+  return Math.max(min, Math.min(max, val));
+}
+
+function getHazardCenter(hazard) {
+  if (typeof hazard.radius === 'number') {
+    return { x: hazard.x, y: hazard.y };
+  }
   return {
-    id: `hz_${pattern.type}_${index}`,
-    type: pattern.type,
-    phase: HAZARD_PHASES.IDLE,
-    x: minX + ((index + 1) / ((pattern.count || 1) + 1)) * (maxX - minX),
-    y: (minY + maxY) * 0.5,
-    radius: meta.radius,
-    effect: meta.effect,
-    interval: pattern.interval ?? 8.0,
-    telegraphDuration: pattern.telegraph ?? 1.5,
-    activeDuration: pattern.active ?? 2.4,
-    cooldownDuration: 1.4,
-    phaseTimer: (pattern.interval ?? 8.0) * (0.4 + index * 0.25),
-    hasImpactedThisCycle: false,
-    bounds: { minX, maxX, minY, maxY },
+    x: hazard.cx ?? hazard.x + (hazard.width || 0) * 0.5,
+    y: hazard.cy ?? hazard.y + (hazard.height || 0) * 0.5,
   };
 }
 
-function relocateHazard(hazard) {
-  const { minX, maxX, minY, maxY } = hazard.bounds;
-  hazard.x = minX + Math.random() * Math.max(10, maxX - minX);
-  hazard.y = minY + Math.random() * Math.max(10, maxY - minY);
+function isCircleBlockedByStations(cx, cy, radius, stations = []) {
+  const paddedRadius = Math.max(12, radius - 8);
+  for (const st of stations) {
+    if (!st?.solid) continue;
+    if (circleRectOverlap({ x: cx, y: cy, radius: paddedRadius }, st)) {
+      return true;
+    }
+  }
+  return false;
 }
 
-export function createHazardEngine(hazardPatterns = [], floorBounds) {
-  let hazards = [];
+function overlapsOtherSlot(candidate, candidateIsCircle, allSlots, selfId) {
+  for (const other of allSlots) {
+    if (!other || other.id === selfId) continue;
+    if (other.phase === HAZARD_PHASES.IDLE) continue;
 
-  function reset(patterns = [], bounds = floorBounds) {
-    hazards = [];
-    if (!Array.isArray(patterns) || !bounds) return hazards;
-    patterns.forEach((pattern) => {
-      const count = Math.max(1, pattern.count || 1);
-      for (let i = 0; i < count; i += 1) {
-        hazards.push(createHazardSlot(pattern, i, bounds));
-      }
-    });
-    return hazards;
+    if (candidateIsCircle && typeof other.radius === 'number') {
+      const dx = candidate.x - other.x;
+      const dy = candidate.y - other.y;
+      const minDist = (candidate.radius || 46) + other.radius + 14;
+      if (dx * dx + dy * dy < minDist * minDist) return true;
+    } else if (!candidateIsCircle && typeof other.radius !== 'number') {
+      if (rectsOverlap(candidate, other)) return true;
+    }
   }
+  return false;
+}
 
-  reset(hazardPatterns, floorBounds);
+function createHazardSlot(pattern, index) {
+  const defaults = HAZARD_DEFAULTS[pattern.type] || HAZARD_DEFAULTS[HAZARD_TYPES.STEAM_VENT];
+  const interval = Math.max(3.5, pattern.interval || 8);
+  const telegraphDuration = Math.max(0.8, pattern.telegraph || 1.6);
+  const activeDuration = Math.max(1.2, pattern.active || 2.8);
+  const cooldownDuration = Math.max(0.8, pattern.cooldown || defaults.cooldown || 1.4);
 
-  function update(dt, player) {
-    const events = [];
+  return {
+    id: `hazard_${index}_${pattern.type}`,
+    slotIndex: index,
+    type: pattern.type,
+    label: defaults.label,
+    shape: defaults.shape,
+    effect: defaults.effect,
+    radius: defaults.radius,
+    x: 0,
+    y: 0,
+    cx: 0,
+    cy: 0,
+    width: defaults.shape === 'CORRIDOR' ? 280 : 0,
+    height: defaults.shape === 'CORRIDOR' ? 86 : 0,
+    pushX: 0,
+    pushY: 0,
+    dirLabel: '',
+    pushForce: defaults.pushForce || 0,
+    slowMultiplier: defaults.slowMultiplier ?? 0.5,
+    slowDuration: defaults.slowDuration ?? 1.4,
+    chillDuration: defaults.chillDuration ?? activeDuration,
+    targetStationId: null,
+    targetStationLabel: '',
+    phase: HAZARD_PHASES.IDLE,
+    interval,
+    telegraphDuration,
+    activeDuration,
+    cooldownDuration,
+    phaseDuration: telegraphDuration,
+    phaseTimer: 0,
+    progress: 0,
+    remaining: 0,
+    idleTimer: Math.max(1.4, interval * 0.38 + index * 1.45),
+    cursor: index * 3,
+    impactTriggeredThisCycle: false,
+  };
+}
 
-    for (const hazard of hazards) {
-      hazard.phaseTimer -= dt;
+function assignStructuredPlacement(slot, floorBounds, stations = [], allSlots = [], player = null) {
+  slot.targetStationId = null;
+  slot.targetStationLabel = '';
+  slot.pushX = 0;
+  slot.pushY = 0;
+  slot.dirLabel = '';
 
-      if (hazard.phaseTimer <= 0) {
-        if (hazard.phase === HAZARD_PHASES.IDLE) {
-          relocateHazard(hazard);
-          hazard.phase = HAZARD_PHASES.TELEGRAPH;
-          hazard.phaseTimer = hazard.telegraphDuration;
-          hazard.hasImpactedThisCycle = false;
-          events.push({ kind: 'TELEGRAPH_START', hazard });
-        } else if (hazard.phase === HAZARD_PHASES.TELEGRAPH) {
-          hazard.phase = HAZARD_PHASES.ACTIVE;
-          hazard.phaseTimer = hazard.activeDuration;
-          events.push({ kind: 'ACTIVE_START', hazard });
-        } else if (hazard.phase === HAZARD_PHASES.ACTIVE) {
-          hazard.phase = HAZARD_PHASES.COOLDOWN;
-          hazard.phaseTimer = hazard.cooldownDuration;
-        } else {
-          hazard.phase = HAZARD_PHASES.IDLE;
-          hazard.phaseTimer = Math.max(2.0, hazard.interval - hazard.telegraphDuration);
-        }
+  const minX = floorBounds.x + 56;
+  const maxX = floorBounds.x + floorBounds.width - 56;
+  const minY = floorBounds.y + 48;
+  const maxY = floorBounds.y + floorBounds.height - 48;
+
+  // 1. Directional Mist Gust Corridor (PUSH)
+  if (slot.type === HAZARD_TYPES.GUST_DRAFT) {
+    for (let attempt = 0; attempt < GUST_CORRIDORS.length; attempt += 1) {
+      const idx = (slot.cursor + attempt) % GUST_CORRIDORS.length;
+      const corridor = GUST_CORRIDORS[idx];
+      const clampedCx = clamp(corridor.cx, floorBounds.x + corridor.width * 0.5 + 14, floorBounds.x + floorBounds.width - corridor.width * 0.5 - 14);
+      const clampedCy = clamp(corridor.cy, floorBounds.y + corridor.height * 0.5 + 14, floorBounds.y + floorBounds.height - corridor.height * 0.5 - 14);
+      const rect = {
+        x: clampedCx - corridor.width * 0.5,
+        y: clampedCy - corridor.height * 0.5,
+        width: corridor.width,
+        height: corridor.height,
+      };
+      if (!overlapsOtherSlot(rect, false, allSlots, slot.id)) {
+        slot.x = rect.x;
+        slot.y = rect.y;
+        slot.cx = clampedCx;
+        slot.cy = clampedCy;
+        slot.width = corridor.width;
+        slot.height = corridor.height;
+        slot.pushX = corridor.pushX;
+        slot.pushY = corridor.pushY;
+        slot.dirLabel = corridor.dirLabel;
+        slot.cursor = idx + 1;
+        return;
       }
     }
 
-    if (player) {
-      const hits = checkHazardCollisions(player, hazards);
-      for (const hit of hits) {
-        if (!hit.hasImpactedThisCycle) {
-          hit.hasImpactedThisCycle = true;
-          events.push({ kind: 'PLAYER_IMPACT', hazard: hit });
+    const fallback = GUST_CORRIDORS[slot.cursor % GUST_CORRIDORS.length];
+    slot.cx = clamp(fallback.cx, minX + 90, maxX - 90);
+    slot.cy = clamp(fallback.cy, minY + 40, maxY - 40);
+    slot.width = fallback.width;
+    slot.height = fallback.height;
+    slot.x = slot.cx - slot.width * 0.5;
+    slot.y = slot.cy - slot.height * 0.5;
+    slot.pushX = fallback.pushX;
+    slot.pushY = fallback.pushY;
+    slot.dirLabel = fallback.dirLabel;
+    slot.cursor += 1;
+    return;
+  }
+
+  // 2. Frost Chill Station Hazard (CHILL_STATION)
+  if (slot.type === HAZARD_TYPES.SLIPPERY_FROST && Array.isArray(stations) && stations.length > 0) {
+    const busyTargets = new Set(
+      allSlots
+        .filter((other) => other.id !== slot.id && other.targetStationId && other.phase !== HAZARD_PHASES.IDLE)
+        .map((other) => other.targetStationId)
+    );
+    const chillables = stations.filter((st) => CHILLABLE_STATION_TYPES.has(st.type));
+    if (chillables.length > 0) {
+      for (let attempt = 0; attempt < chillables.length; attempt += 1) {
+        const idx = (slot.cursor + attempt) % chillables.length;
+        const candidateStation = chillables[idx];
+        if (busyTargets.has(candidateStation.id)) continue;
+
+        slot.targetStationId = candidateStation.id;
+        slot.targetStationLabel = candidateStation.label || candidateStation.id;
+        slot.x = candidateStation.x + candidateStation.width * 0.5;
+        slot.y = candidateStation.y + candidateStation.height * 0.5;
+        slot.cx = slot.x;
+        slot.cy = slot.y;
+        slot.radius = Math.round(Math.max(candidateStation.width, candidateStation.height) * 0.62);
+        slot.cursor = idx + 1;
+        return;
+      }
+    }
+  }
+
+  // 3. Hot Pan Flare (near Stoves / center aisles) or Steam Vent (walkable kitchen lanes)
+  let preferredAnchors = LANE_WAYPOINTS;
+  if (slot.type === HAZARD_TYPES.HOT_PAN_FLARE && Array.isArray(stations) && stations.length > 0) {
+    const stoveWaypoints = [];
+    for (const st of stations) {
+      if (st.type === 'STOVE') {
+        const scx = st.x + st.width * 0.5;
+        const aboveY = st.y - 46;
+        const belowY = st.y + st.height + 46;
+        if (aboveY >= minY && aboveY <= maxY) {
+          stoveWaypoints.push({ x: scx, y: aboveY, zone: 'STOVE_AISLE' });
+        }
+        if (belowY >= minY && belowY <= maxY) {
+          stoveWaypoints.push({ x: scx, y: belowY, zone: 'STOVE_AISLE' });
+        }
+      }
+    }
+    if (stoveWaypoints.length > 0) {
+      preferredAnchors = [...stoveWaypoints, ...LANE_WAYPOINTS];
+    }
+  }
+
+  const playerCx = player ? player.x + player.width * 0.5 : null;
+  const playerCy = player ? player.y + player.height * 0.5 : null;
+
+  for (let attempt = 0; attempt < preferredAnchors.length; attempt += 1) {
+    const idx = (slot.cursor + attempt) % preferredAnchors.length;
+    const anchor = preferredAnchors[idx];
+    const cx = clamp(anchor.x, minX, maxX);
+    const cy = clamp(anchor.y, minY, maxY);
+
+    if (isCircleBlockedByStations(cx, cy, slot.radius || 48, stations)) {
+      continue;
+    }
+    if (overlapsOtherSlot({ x: cx, y: cy, radius: slot.radius || 48 }, true, allSlots, slot.id)) {
+      continue;
+    }
+    // Slight preference not to spawn directly on top of a stationary chef if alternatives exist
+    if (playerCx !== null && attempt < preferredAnchors.length - 1) {
+      const distSq = (cx - playerCx) ** 2 + (cy - playerCy) ** 2;
+      if (distSq < 42 * 42) continue;
+    }
+
+    slot.x = cx;
+    slot.y = cy;
+    slot.cx = cx;
+    slot.cy = cy;
+    slot.cursor = idx + 1;
+    return;
+  }
+
+  // Fallback safe center-aisle point inside floorBounds
+  const fallbackAnchor = LANE_WAYPOINTS[slot.cursor % LANE_WAYPOINTS.length];
+  slot.x = clamp(fallbackAnchor.x, minX, maxX);
+  slot.y = clamp(fallbackAnchor.y, minY, maxY);
+  slot.cx = slot.x;
+  slot.cy = slot.y;
+  slot.cursor += 1;
+}
+
+export function createHazardEngine(hazardPatterns = [], floorBounds, stations = []) {
+  const slots = [];
+  let patternIdx = 0;
+
+  for (const pattern of hazardPatterns) {
+    const count = Math.max(1, pattern.count || 1);
+    for (let i = 0; i < count; i += 1) {
+      slots.push(createHazardSlot(pattern, patternIdx));
+      patternIdx += 1;
+    }
+  }
+
+  function reset() {
+    for (let i = 0; i < slots.length; i += 1) {
+      const s = slots[i];
+      s.phase = HAZARD_PHASES.IDLE;
+      s.phaseTimer = 0;
+      s.progress = 0;
+      s.remaining = 0;
+      s.targetStationId = null;
+      s.targetStationLabel = '';
+      s.idleTimer = Math.max(1.4, s.interval * 0.38 + i * 1.45);
+      s.impactTriggeredThisCycle = false;
+    }
+  }
+
+  function stepSingleSlot(slot, stepDt, player, events) {
+    if (slot.phase === HAZARD_PHASES.IDLE) {
+      slot.idleTimer -= stepDt;
+      if (slot.idleTimer <= 0) {
+        assignStructuredPlacement(slot, floorBounds, stations, slots, player);
+        slot.phase = HAZARD_PHASES.TELEGRAPH;
+        slot.phaseDuration = slot.telegraphDuration;
+        slot.phaseTimer = slot.telegraphDuration;
+        slot.remaining = slot.telegraphDuration;
+        slot.progress = 0;
+        slot.impactTriggeredThisCycle = false;
+        events.push({ kind: 'TELEGRAPH_START', hazard: slot });
+      }
+      return;
+    }
+
+    if (slot.phase === HAZARD_PHASES.TELEGRAPH) {
+      slot.phaseTimer -= stepDt;
+      slot.remaining = Math.max(0, slot.phaseTimer);
+      slot.progress = clamp(1 - slot.remaining / slot.telegraphDuration, 0, 1);
+
+      if (slot.phaseTimer <= 0) {
+        slot.phase = HAZARD_PHASES.ACTIVE;
+        slot.phaseDuration = slot.activeDuration;
+        slot.phaseTimer = slot.activeDuration;
+        slot.remaining = slot.activeDuration;
+        slot.progress = 0;
+        events.push({ kind: 'ACTIVE_START', hazard: slot });
+      }
+      return;
+    }
+
+    if (slot.phase === HAZARD_PHASES.ACTIVE) {
+      slot.phaseTimer -= stepDt;
+      slot.remaining = Math.max(0, slot.phaseTimer);
+      slot.progress = clamp(1 - slot.remaining / slot.activeDuration, 0, 1);
+
+      if (slot.phaseTimer <= 0) {
+        slot.phase = HAZARD_PHASES.COOLDOWN;
+        slot.phaseDuration = slot.cooldownDuration;
+        slot.phaseTimer = slot.cooldownDuration;
+        slot.remaining = slot.cooldownDuration;
+        slot.progress = 0;
+        events.push({ kind: 'ACTIVE_END', hazard: slot });
+        events.push({ kind: 'COOLDOWN_START', hazard: slot });
+      }
+      return;
+    }
+
+    if (slot.phase === HAZARD_PHASES.COOLDOWN) {
+      slot.phaseTimer -= stepDt;
+      slot.remaining = Math.max(0, slot.phaseTimer);
+      slot.progress = clamp(1 - slot.remaining / slot.cooldownDuration, 0, 1);
+
+      if (slot.phaseTimer <= 0) {
+        slot.phase = HAZARD_PHASES.IDLE;
+        slot.phaseTimer = 0;
+        slot.remaining = 0;
+        slot.progress = 0;
+        slot.targetStationId = null;
+        slot.targetStationLabel = '';
+        const quietWait =
+          slot.interval - slot.telegraphDuration - slot.activeDuration - slot.cooldownDuration;
+        slot.idleTimer = Math.max(1.25, quietWait);
+        events.push({ kind: 'COOLDOWN_END', hazard: slot });
+      }
+    }
+  }
+
+  function update(dt, player) {
+    const events = [];
+    // Sub-step large test deltas cleanly so state transitions fire in order
+    const maxStep = 0.25;
+    let remainingDt = Math.max(0, dt);
+
+    while (remainingDt > 0.0001) {
+      const stepDt = Math.min(maxStep, remainingDt);
+      remainingDt -= stepDt;
+
+      for (const slot of slots) {
+        stepSingleSlot(slot, stepDt, player, events);
+      }
+
+      if (player) {
+        const activeHits = checkHazardCollisions(player, slots);
+        for (const slot of activeHits) {
+          if (slot.type === HAZARD_TYPES.HOT_PAN_FLARE) {
+            const pCenter = {
+              x: player.x + player.width * 0.5,
+              y: player.y + player.height * 0.5,
+            };
+            const hCenter = getHazardCenter(slot);
+            const dx = pCenter.x - hCenter.x;
+            const dy = pCenter.y - hCenter.y;
+            const len = Math.hypot(dx, dy) || 1;
+            slot.pushX = dx / len;
+            slot.pushY = dy / len;
+          }
+
+          if (!slot.impactTriggeredThisCycle) {
+            slot.impactTriggeredThisCycle = true;
+            events.push({
+              kind: 'PLAYER_IMPACT',
+              hazard: slot,
+              effect: slot.effect,
+            });
+          }
+
+          events.push({
+            kind: 'ACTIVE_OVERLAP',
+            hazard: slot,
+            effect: slot.effect,
+          });
         }
       }
     }
@@ -115,10 +530,28 @@ export function createHazardEngine(hazardPatterns = [], floorBounds) {
     return events;
   }
 
+  function getHazards() {
+    return slots;
+  }
+
+  function getActiveHazards() {
+    return slots.filter((s) => s.phase === HAZARD_PHASES.ACTIVE);
+  }
+
+  function getTelegraphingHazards() {
+    return slots.filter((s) => s.phase === HAZARD_PHASES.TELEGRAPH);
+  }
+
+  function getCooldownHazards() {
+    return slots.filter((s) => s.phase === HAZARD_PHASES.COOLDOWN);
+  }
+
   return {
     reset,
     update,
-    getHazards: () => hazards,
-    getActiveHazards: () => hazards.filter((h) => h.phase === HAZARD_PHASES.ACTIVE),
+    getHazards,
+    getActiveHazards,
+    getTelegraphingHazards,
+    getCooldownHazards,
   };
 }
