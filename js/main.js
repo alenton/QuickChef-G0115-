@@ -370,7 +370,7 @@ function bootstrap() {
     layout = createDefaultKitchenLayout(levelCfg);
     const designation = getChefDesignation(gameState.chefName, levelCfg.level);
     const player = createPlayerChef(618, 480, designation);
-    hazardEngine = createHazardEngine(levelCfg.hazardPatterns, layout.floorBounds);
+    hazardEngine = createHazardEngine(levelCfg.hazardPatterns, layout.floorBounds, layout.stations);
     customerSpawner = createCustomerSpawner(levelCfg, layout.customerSlots);
     headChef.resetShiftTracking();
 
@@ -593,6 +593,29 @@ function bootstrap() {
 
     if (gameState.currentLevel === 1 && headChef.isBriefingActive()) {
       headChef.dismiss();
+    }
+
+    if (
+      station.blockedTimer > 0 &&
+      station.type !== STATION_TYPES.TRASH_BIN &&
+      station.type !== STATION_TYPES.SERVING_COUNTER
+    ) {
+      const waitSecs = Math.max(0.1, station.blockedTimer).toFixed(1);
+      const isFlare = station.blockedKind === 'FLARE';
+      station.invalidFlashTimer = Math.max(station.invalidFlashTimer || 0, 0.35);
+      audio.playError();
+      spawnFloatingText(
+        isFlare ? `Tawa flare! Wait ${waitSecs}s` : `Station chilled! Wait ${waitSecs}s`,
+        stCenterX,
+        stTopY,
+        {
+          duration: 1.05,
+          color: isFlare ? '#ffe1cc' : '#d8f6ff',
+          bgColor: isFlare ? 'rgba(66, 26, 18, 0.94)' : 'rgba(18, 42, 60, 0.94)',
+          borderColor: isFlare ? '#ff7b47' : '#7ad6ff',
+        }
+      );
+      return false;
     }
 
     if (station.type === STATION_TYPES.INGREDIENT_BIN) {
@@ -1110,6 +1133,15 @@ function bootstrap() {
       if (st.invalidFlashTimer > 0) {
         st.invalidFlashTimer = Math.max(0, st.invalidFlashTimer - dt);
       }
+      if (st.blockedTimer > 0) {
+        st.blockedTimer = Math.max(0, st.blockedTimer - dt);
+        if (st.blockedTimer === 0) {
+          st.blockedKind = null;
+        }
+      }
+      if (st.chilledTimer > 0) {
+        st.chilledTimer = Math.max(0, st.chilledTimer - dt);
+      }
     }
 
     // Update spark particles and floating feedback callouts
@@ -1174,10 +1206,55 @@ function bootstrap() {
       if (evt.kind === 'TELEGRAPH_START') {
         audio.playHazardWarning();
         headChef.reportHazardAlert(evt.hazard?.type, false, gameState.chefTitle);
+      } else if (evt.kind === 'STATION_BLOCKED' && evt.station) {
+        const stCx = evt.station.x + evt.station.width * 0.5;
+        const stTop = evt.station.y - 12;
+        const isFlare = evt.blockKind === 'FLARE';
+        if (isFlare) {
+          audio.playSizzle();
+        } else {
+          audio.playHazardWarning();
+        }
+        spawnSparkParticles(stCx, evt.station.y + evt.station.height * 0.4, isFlare ? '#ff7b47' : '#9ee8ff', 10);
+        spawnFloatingText(
+          isFlare ? 'Overheated!' : 'Station Chilled!',
+          stCx,
+          stTop,
+          {
+            duration: 1.15,
+            color: isFlare ? '#ffe1cc' : '#d8f6ff',
+            bgColor: isFlare ? 'rgba(66, 26, 18, 0.94)' : 'rgba(18, 42, 60, 0.94)',
+            borderColor: isFlare ? '#ff7b47' : '#7ad6ff',
+          }
+        );
+      } else if (evt.kind === 'HAZARD_EFFECT') {
+        if (evt.slowDuration > 0) {
+          player.slowTimer = Math.max(player.slowTimer || 0, evt.slowDuration);
+          player.slowMultiplier = Math.min(player.slowMultiplier || 1, evt.slowMultiplier ?? 0.5);
+        }
+        if (evt.pushVx || evt.pushVy) {
+          player.pushVx = evt.pushVx || 0;
+          player.pushVy = evt.pushVy || 0;
+          player.pushTimer = Math.max(player.pushTimer || 0, 0.14);
+        }
       } else if (evt.kind === 'PLAYER_IMPACT') {
         audio.playHazardImpact();
-        player.stunTimer = 0.6;
         headChef.reportHazardAlert(evt.hazard?.type, true, gameState.chefTitle);
+        const hType = evt.hazard?.type;
+        const impactText =
+          hType === 'GUST_DRAFT'
+            ? 'Mist Gust Push!'
+            : hType === 'SLIPPERY_FROST'
+              ? 'Frost Slow!'
+              : hType === 'HOT_PAN_FLARE'
+                ? 'Tawa Flare!'
+                : 'Steam Slow!';
+        spawnSparkParticles(player.x + player.width * 0.5, player.y + player.height * 0.5, '#aee9ff', 8);
+        spawnFloatingText(impactText, player.x + player.width * 0.5, player.y - 12, {
+          duration: 0.95,
+          color: '#fff3d4',
+          borderColor: '#ff9457',
+        });
       }
     }
 
