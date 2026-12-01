@@ -127,7 +127,7 @@ function getElements() {
   };
 }
 
-function bootstrap() {
+export function bootstrap() {
   const els = getElements();
   const saved = loadProgress();
   hydrateStateFromSave(saved);
@@ -1306,7 +1306,7 @@ function bootstrap() {
       hydrateStateFromSave(updated);
       els.chefNameInput?.blur();
       els.welcomeModal?.classList.add('is-hidden');
-      loadShiftArena(startShift, GAME_PHASES.PLAYING, { onboarding: true });
+      loadShiftArena(startShift, GAME_PHASES.PLAYING, { onboarding: startShift === 1 });
     });
 
     els.btnOpenLevels?.addEventListener('click', () => {
