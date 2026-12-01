@@ -460,10 +460,10 @@ const LEVELS = Object.freeze([
         slowMultiplier: 0.5,
         count: 1,
         sequence: [
-          { stationId: 'stove_1', cx: 432, cy: 420, laneName: 'West Tawa Wing' },
-          { stationId: 'stove_2', cx: 848, cy: 420, laneName: 'East Hearth Wing' },
-          { stationId: 'bin_masala', cx: 165, cy: 345, laneName: 'West Pantry Wing' },
+          { stationId: 'bin_batter', cx: 165, cy: 267, laneName: 'West Pantry Wing' },
           { stationId: 'bin_chutney', cx: 1115, cy: 345, laneName: 'East Pantry Wing' },
+          { stationId: 'bin_masala', cx: 165, cy: 345, laneName: 'West Masala Wing' },
+          { stationId: 'plate_1', cx: 640, cy: 586, laneName: 'Plating Counter' },
         ],
       },
     ],
@@ -558,8 +558,8 @@ const LEVELS = Object.freeze([
         sequence: [
           { stationId: 'bin_ghee', cx: 1115, cy: 267, laneName: 'East Ghee Vessel' },
           { stationId: 'bin_sambar', cx: 165, cy: 423, laneName: 'West Sambar Vessel' },
-          { stationId: 'stove_2', cx: 848, cy: 420, laneName: 'East Hearth Zone' },
-          { stationId: 'stove_1', cx: 432, cy: 420, laneName: 'West Tawa Zone' },
+          { stationId: 'bin_rava', cx: 1115, cy: 423, laneName: 'East Rava Vessel' },
+          { stationId: 'bin_masala', cx: 165, cy: 345, laneName: 'West Masala Vessel' },
         ],
       },
     ],
@@ -671,8 +671,8 @@ const LEVELS = Object.freeze([
         sequence: [
           { stationId: 'bin_rava', cx: 1115, cy: 423, laneName: 'East Rava Vessel' },
           { stationId: 'bin_masala', cx: 165, cy: 345, laneName: 'West Masala Vessel' },
-          { stationId: 'stove_2', cx: 848, cy: 420, laneName: 'East Hearth' },
-          { stationId: 'stove_1', cx: 432, cy: 420, laneName: 'West Tawa' },
+          { stationId: 'bin_ghee', cx: 1115, cy: 267, laneName: 'East Ghee' },
+          { stationId: 'bin_batter', cx: 165, cy: 267, laneName: 'West Batter' },
         ],
       },
     ],
@@ -736,10 +736,10 @@ const LEVELS = Object.freeze([
         slowMultiplier: 0.45,
         count: 1,
         sequence: [
-          { stationId: 'stove_1', cx: 432, cy: 420, laneName: 'West Tawa Chill' },
+          { stationId: 'plate_1', cx: 640, cy: 586, laneName: 'Plating Chill' },
           { stationId: 'bin_ghee', cx: 1115, cy: 267, laneName: 'East Ghee Chill' },
           { stationId: 'bin_sambar', cx: 165, cy: 423, laneName: 'West Sambar Chill' },
-          { stationId: 'stove_2', cx: 848, cy: 420, laneName: 'East Hearth Chill' },
+          { stationId: 'bin_rava', cx: 1115, cy: 423, laneName: 'East Rava Chill' },
         ],
       },
     ],
@@ -881,8 +881,8 @@ const LEVELS = Object.freeze([
         sequence: [
           { stationId: 'bin_sambar', cx: 165, cy: 423, laneName: 'West Sambar Chill' },
           { stationId: 'bin_ghee', cx: 1115, cy: 267, laneName: 'East Ghee Chill' },
-          { stationId: 'stove_1', cx: 432, cy: 420, laneName: 'West Tawa Chill' },
-          { stationId: 'stove_2', cx: 848, cy: 420, laneName: 'East Hearth Chill' },
+          { stationId: 'bin_batter', cx: 165, cy: 267, laneName: 'West Batter Chill' },
+          { stationId: 'plate_1', cx: 640, cy: 586, laneName: 'Plating Bay Chill' },
         ],
       },
     ],
@@ -1308,6 +1308,39 @@ function evaluateIngredientPlacement(
 }
 
 /**
+ * Evaluates placing 1 to 3 carried ingredients simultaneously onto a Prep/Plating
+ * station containing `currentIngredients`.
+ */
+function evaluateMultiIngredientPlacement(
+  currentIngredients = [],
+  addedIngredients = [],
+  allowedRecipeIds = null
+) {
+  let working = Array.isArray(currentIngredients) ? [...currentIngredients] : [];
+  let lastResult = null;
+  const toPlace = Array.isArray(addedIngredients) ? addedIngredients : [];
+
+  if (toPlace.length === 0) {
+    return {
+      ok: false,
+      reason: 'EMPTY',
+      message: 'Pick an ingredient first!',
+    };
+  }
+
+  for (let i = 0; i < toPlace.length; i += 1) {
+    const res = evaluateIngredientPlacement(working, toPlace[i], allowedRecipeIds);
+    if (!res.ok) {
+      return { ...res, failedIndex: i, failedIngredientId: toPlace[i] };
+    }
+    working = res.nextIngredients;
+    lastResult = res;
+  }
+
+  return lastResult;
+}
+
+/**
  * Combines 2-3 ingredients manually or automatically into a finished South Indian dish.
  */
 function combineAndPlateIngredients(currentIngredients = [], allowedRecipeIds = null) {
@@ -1350,7 +1383,7 @@ function isOrderMatch(platedRecipeId, customerOrderRecipeId) {
   return platedRecipeId === customerOrderRecipeId;
 }
 
-    return { INGREDIENTS, RECIPES, normalizeIngredients, getIngredientById, getRecipeById, getRecipesForPool, findMatchingRecipe, getPotentialRecipes, evaluateIngredientPlacement, combineAndPlateIngredients, canAddIngredient, isOrderMatch };
+    return { INGREDIENTS, RECIPES, normalizeIngredients, getIngredientById, getRecipeById, getRecipesForPool, findMatchingRecipe, getPotentialRecipes, evaluateIngredientPlacement, evaluateMultiIngredientPlacement, combineAndPlateIngredients, canAddIngredient, isOrderMatch };
   })();
 
   const __mod_audio = (() => {
@@ -1902,7 +1935,17 @@ function computeStationApproachPoint(player, station, solidStations = [], bounds
 
     if (!canOccupy(testRect, solidStations, bounds)) continue;
 
-    const d = distanceBetweenPoints(pCenter.x, pCenter.y, pt.x, pt.y);
+    let d = distanceBetweenPoints(pCenter.x, pCenter.y, pt.x, pt.y);
+    if (!isSegmentUnblocked(pCenter.x, pCenter.y, pt.x, pt.y, solidStations, bounds, pw * 0.5, ph * 0.5)) {
+      const pathPts = findShortestPath(pCenter, pt, solidStations, bounds, pw, ph);
+      let pathLen = 0;
+      let prev = pCenter;
+      for (const wp of pathPts) {
+        pathLen += distanceBetweenPoints(prev.x, prev.y, wp.x, wp.y);
+        prev = wp;
+      }
+      if (pathLen > 0) d = pathLen;
+    }
     if (d < bestDist) {
       bestDist = d;
       bestPoint = pt;
@@ -1910,6 +1953,250 @@ function computeStationApproachPoint(player, station, solidStations = [], bounds
   }
 
   return bestPoint;
+}
+
+function isSegmentUnblocked(ax, ay, bx, by, solidStations = [], bounds = null, halfW = 22, halfH = 22) {
+  const dist = Math.hypot(bx - ax, by - ay);
+  const steps = Math.max(1, Math.ceil(dist / 10));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const px = ax + (bx - ax) * t;
+    const py = ay + (by - ay) * t;
+    const box = {
+      x: px - halfW,
+      y: py - halfH,
+      width: halfW * 2,
+      height: halfH * 2,
+    };
+    if (!canOccupy(box, solidStations, bounds)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Finds the shortest obstacle-free 2D path around kitchen counters using
+ * an 8-directional grid A* search with string-pulled diagonal path smoothing.
+ */
+function findShortestPath(
+  startPt,
+  goalPt,
+  solidStations = [],
+  bounds = null,
+  entityWidth = 44,
+  entityHeight = 44
+) {
+  if (!startPt || !goalPt) return [];
+  const halfW = (entityWidth || 44) * 0.5;
+  const halfH = (entityHeight || 44) * 0.5;
+
+  const clampPt = (pt) => {
+    if (!bounds) return { x: pt.x, y: pt.y };
+    return {
+      x: Math.max(bounds.x + halfW + 1, Math.min(bounds.x + bounds.width - halfW - 1, pt.x)),
+      y: Math.max(bounds.y + halfH + 1, Math.min(bounds.y + bounds.height - halfH - 1, pt.y)),
+    };
+  };
+
+  const start = clampPt(startPt);
+  const rawGoal = clampPt(goalPt);
+
+  if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
+    return [rawGoal];
+  }
+
+  // Fast direct straight-line check when unobstructed
+  if (
+    canOccupy(
+      { x: rawGoal.x - halfW, y: rawGoal.y - halfH, width: halfW * 2, height: halfH * 2 },
+      solidStations,
+      bounds
+    ) &&
+    isSegmentUnblocked(start.x, start.y, rawGoal.x, rawGoal.y, solidStations, bounds, halfW, halfH)
+  ) {
+    return [rawGoal];
+  }
+
+  const cellSize = 20;
+  const cols = Math.max(4, Math.floor(bounds.width / cellSize));
+  const rows = Math.max(4, Math.floor(bounds.height / cellSize));
+  const walkable = new Uint8Array(cols * rows);
+
+  const cellCenter = (c, r) => ({
+    x: bounds.x + (c + 0.5) * cellSize,
+    y: bounds.y + (r + 0.5) * cellSize,
+  });
+
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const ctr = cellCenter(c, r);
+      const box = {
+        x: ctr.x - halfW,
+        y: ctr.y - halfH,
+        width: halfW * 2,
+        height: halfH * 2,
+      };
+      walkable[r * cols + c] = canOccupy(box, solidStations, bounds) ? 1 : 0;
+    }
+  }
+
+  const toCell = (pt) => ({
+    c: Math.max(0, Math.min(cols - 1, Math.floor((pt.x - bounds.x) / cellSize))),
+    r: Math.max(0, Math.min(rows - 1, Math.floor((pt.y - bounds.y) / cellSize))),
+  });
+
+  const findNearestWalkable = (cell, refPt) => {
+    if (walkable[cell.r * cols + cell.c]) return cell;
+    let best = null;
+    let bestD2 = Infinity;
+    for (let rad = 1; rad <= 7; rad += 1) {
+      for (let dr = -rad; dr <= rad; dr += 1) {
+        for (let dc = -rad; dc <= rad; dc += 1) {
+          const nc = cell.c + dc;
+          const nr = cell.r + dr;
+          if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+          if (!walkable[nr * cols + nc]) continue;
+          const ctr = cellCenter(nc, nr);
+          const d2 = (ctr.x - refPt.x) ** 2 + (ctr.y - refPt.y) ** 2;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            best = { c: nc, r: nr };
+          }
+        }
+      }
+      if (best) return best;
+    }
+    return cell;
+  };
+
+  const sCell = findNearestWalkable(toCell(start), start);
+  const gCell = findNearestWalkable(toCell(rawGoal), rawGoal);
+  const startIsExactClear = canOccupy(
+    { x: start.x - halfW, y: start.y - halfH, width: halfW * 2, height: halfH * 2 },
+    solidStations,
+    bounds
+  );
+  const effectiveStart = startIsExactClear ? start : cellCenter(sCell.c, sCell.r);
+  const goalIsExactClear = canOccupy(
+    { x: rawGoal.x - halfW, y: rawGoal.y - halfH, width: halfW * 2, height: halfH * 2 },
+    solidStations,
+    bounds
+  );
+  const finalGoal = goalIsExactClear ? rawGoal : cellCenter(gCell.c, gCell.r);
+
+  if (sCell.c === gCell.c && sCell.r === gCell.r) {
+    return [finalGoal];
+  }
+
+  const total = cols * rows;
+  const gScore = new Float64Array(total).fill(Infinity);
+  const fScore = new Float64Array(total).fill(Infinity);
+  const cameFrom = new Int32Array(total).fill(-1);
+  const closed = new Uint8Array(total);
+  const startIdx = sCell.r * cols + sCell.c;
+  const goalIdx = gCell.r * cols + gCell.c;
+
+  const octile = (c1, r1, c2, r2) => {
+    const dx = Math.abs(c1 - c2);
+    const dy = Math.abs(r1 - r2);
+    return dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy);
+  };
+
+  gScore[startIdx] = 0;
+  fScore[startIdx] = octile(sCell.c, sCell.r, gCell.c, gCell.r);
+  const open = [startIdx];
+  const dirs = [
+    [1, 0, 1],
+    [-1, 0, 1],
+    [0, 1, 1],
+    [0, -1, 1],
+    [1, 1, Math.SQRT2],
+    [1, -1, Math.SQRT2],
+    [-1, 1, Math.SQRT2],
+    [-1, -1, Math.SQRT2],
+  ];
+
+  let found = false;
+  while (open.length > 0) {
+    let bestPos = 0;
+    let bestF = fScore[open[0]];
+    for (let i = 1; i < open.length; i += 1) {
+      const f = fScore[open[i]];
+      if (f < bestF) {
+        bestF = f;
+        bestPos = i;
+      }
+    }
+    const currIdx = open.splice(bestPos, 1)[0];
+    if (currIdx === goalIdx) {
+      found = true;
+      break;
+    }
+    closed[currIdx] = 1;
+    const cc = currIdx % cols;
+    const cr = (currIdx - cc) / cols;
+
+    for (const [dc, dr, stepCost] of dirs) {
+      const nc = cc + dc;
+      const nr = cr + dr;
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+      const nIdx = nr * cols + nc;
+      if (closed[nIdx] || !walkable[nIdx]) continue;
+      // Disallow diagonal squeezing across blocked orthogonal corners
+      if (dc !== 0 && dr !== 0) {
+        if (!walkable[cr * cols + nc] || !walkable[nr * cols + cc]) continue;
+      }
+
+      const tentativeG = gScore[currIdx] + stepCost;
+      if (tentativeG < gScore[nIdx]) {
+        cameFrom[nIdx] = currIdx;
+        gScore[nIdx] = tentativeG;
+        fScore[nIdx] = tentativeG + octile(nc, nr, gCell.c, gCell.r);
+        if (!open.includes(nIdx)) {
+          open.push(nIdx);
+        }
+      }
+    }
+  }
+
+  if (!found) {
+    return [finalGoal];
+  }
+
+  const rawPoints = [];
+  let trace = goalIdx;
+  while (trace !== -1 && trace !== startIdx) {
+    const tc = trace % cols;
+    const tr = (trace - tc) / cols;
+    rawPoints.push(cellCenter(tc, tr));
+    trace = cameFrom[trace];
+  }
+  rawPoints.reverse();
+  if (rawPoints.length > 0) {
+    rawPoints[rawPoints.length - 1] = finalGoal;
+  } else {
+    rawPoints.push(finalGoal);
+  }
+
+  // Greedy string-pulling smoother for short clean diagonal segments
+  const smoothed = [];
+  let anchor = effectiveStart;
+  let i = 0;
+  while (i < rawPoints.length) {
+    let farthest = i;
+    for (let j = rawPoints.length - 1; j > i; j -= 1) {
+      if (isSegmentUnblocked(anchor.x, anchor.y, rawPoints[j].x, rawPoints[j].y, solidStations, bounds, halfW, halfH)) {
+        farthest = j;
+        break;
+      }
+    }
+    smoothed.push(rawPoints[farthest]);
+    anchor = rawPoints[farthest];
+    i = farthest + 1;
+  }
+
+  return smoothed.length > 0 ? smoothed : [finalGoal];
 }
 
 /**
@@ -1970,7 +2257,522 @@ function checkHazardCollisions(player, hazards = []) {
   return hits;
 }
 
-    return { DEFAULT_INTERACT_PADDING, rectsOverlap, expandRect, getEntityCenter, distanceBetweenPoints, distancePointToRect, circleRectOverlap, getStationInteractionZone, withinProximityRadius, resolveAABBMovement, findStationAtPoint, computeStationApproachPoint, findNearestInteractable, checkHazardCollisions };
+    return { DEFAULT_INTERACT_PADDING, rectsOverlap, expandRect, getEntityCenter, distanceBetweenPoints, distancePointToRect, circleRectOverlap, getStationInteractionZone, withinProximityRadius, resolveAABBMovement, findStationAtPoint, computeStationApproachPoint, isSegmentUnblocked, findShortestPath, findNearestInteractable, checkHazardCollisions };
+  })();
+
+  const __mod_entities = (() => {
+/**
+ * QuickChef(G0115) — South Indian Kitchen Arena Entities & Station Layout
+ * Defines player chef, copper/stone ingredient stations, central prep counter,
+ * compost/trash bin, banana-leaf plating pass, and customer service bays.
+ */
+
+const { INGREDIENTS, getRecipesForPool } = __mod_recipes;
+const { distanceBetweenPoints,
+  getEntityCenter,
+  resolveAABBMovement } = __mod_collision;
+
+const ARENA_CONFIG = Object.freeze({
+  canvasWidth: 1280,
+  canvasHeight: 720,
+  floorBounds: {
+    x: 110,
+    y: 190,
+    width: 1060,
+    height: 450,
+  },
+});
+
+const STATION_TYPES = Object.freeze({
+  INGREDIENT_BIN: 'INGREDIENT_BIN',
+  PREP_COUNTER: 'PREP_COUNTER',
+  STOVE: 'STOVE',
+  PLATING_COUNTER: 'PLATING_COUNTER',
+  SERVING_COUNTER: 'SERVING_COUNTER',
+  TRASH_BIN: 'TRASH_BIN',
+});
+
+function createPlayerChef(x = 618, y = 480, designation = 'Chef Guest') {
+  return {
+    id: 'player_chef',
+    designation,
+    x,
+    y,
+    width: 44,
+    height: 44,
+    vx: 0,
+    vy: 0,
+    speed: 430,
+    facing: 'down',
+    facingX: 0,
+    facingY: 1,
+    heldType: null, // 'INGREDIENT' | 'DISH' | null
+    heldIngredientId: null,
+    heldIngredients: [], // multi-ingredient carry stack (up to 3 for 2- or 3-ing dishes)
+    maxHeldIngredients: 3,
+    heldDish: null,
+    stunTimer: 0,
+    slipTimer: 0,
+    slowTimer: 0,
+    slowFactor: 1,
+    pushVx: 0,
+    pushVy: 0,
+    hazardLabel: '',
+    walkCycle: 0,
+    interactRange: 84,
+    moveTarget: null, // { x, y } current waypoint world center target
+    pathQueue: [], // remaining A* waypoints for obstacle-free tap/click navigation
+    pendingStationId: null,
+    stallTimer: 0,
+  };
+}
+
+/**
+ * Returns the normalized array of currently carried ingredient IDs (0..3),
+ * preserving backward compatibility with direct single heldIngredientId assignments.
+ */
+function getHeldIngredients(player) {
+  if (!player) return [];
+  if (Array.isArray(player.heldIngredients) && player.heldIngredients.length > 0) {
+    return player.heldIngredients;
+  }
+  return player.heldIngredientId ? [player.heldIngredientId] : [];
+}
+
+function resolveFacingDirection(dx, dy, fallback = 'down') {
+  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return fallback;
+  const horiz = dx > 0.25 ? 'right' : dx < -0.25 ? 'left' : '';
+  const vert = dy > 0.25 ? 'down' : dy < -0.25 ? 'up' : '';
+  if (vert && horiz) return `${vert}-${horiz}`;
+  return vert || horiz || fallback;
+}
+
+/**
+ * Updates 2D Chef movement cleanly from either 8-directional keyboard input
+ * or mouse click-to-move waypoints, resolving solid station collisions.
+ */
+function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt) {
+  if (!player) return { arrivedAtTarget: false };
+
+  if (player.slowTimer > 0) {
+    player.slowTimer = Math.max(0, player.slowTimer - dt);
+    if (player.slowTimer === 0) {
+      player.slowFactor = 1;
+      player.hazardLabel = '';
+    }
+  }
+
+  const pushVx = player.pushVx || 0;
+  const pushVy = player.pushVy || 0;
+
+  if (player.stunTimer > 0) {
+    player.stunTimer = Math.max(0, player.stunTimer - dt);
+    player.vx = 0;
+    player.vy = 0;
+    if (Math.abs(pushVx) > 0.1 || Math.abs(pushVy) > 0.1) {
+      resolveAABBMovement(player, pushVx * dt, pushVy * dt, stations, floorBounds);
+    }
+    player.pushVx = 0;
+    player.pushVy = 0;
+    return { arrivedAtTarget: false };
+  }
+
+  const slowScale = player.slowTimer > 0 ? Math.max(0.52, Math.min(1, player.slowFactor || 0.6)) : 1;
+  const effectiveSpeed = player.speed * slowScale;
+
+  let dirX = keyboardVec?.x || 0;
+  let dirY = keyboardVec?.y || 0;
+  const hasKeyboardMove = dirX !== 0 || dirY !== 0;
+  let arrivedAtTarget = false;
+
+  // Keyboard input immediately takes priority over click-to-move & clears path waypoints
+  if (hasKeyboardMove) {
+    player.moveTarget = null;
+    player.pathQueue = [];
+    player.pendingStationId = null;
+    player.stallTimer = 0;
+    const len = Math.hypot(dirX, dirY) || 1;
+    dirX /= len;
+    dirY /= len;
+  } else {
+    if (!player.moveTarget && Array.isArray(player.pathQueue) && player.pathQueue.length > 0) {
+      player.moveTarget = player.pathQueue.shift();
+    }
+
+    if (player.moveTarget) {
+      const center = getEntityCenter(player);
+      const hasMoreWaypoints = Array.isArray(player.pathQueue) && player.pathQueue.length > 0;
+      const arriveThreshold = hasMoreWaypoints ? 12 : 6;
+      let dist = distanceBetweenPoints(center.x, center.y, player.moveTarget.x, player.moveTarget.y);
+
+      while (dist <= arriveThreshold && Array.isArray(player.pathQueue) && player.pathQueue.length > 0) {
+        player.moveTarget = player.pathQueue.shift();
+        dist = distanceBetweenPoints(center.x, center.y, player.moveTarget.x, player.moveTarget.y);
+      }
+
+      const finalThreshold = Array.isArray(player.pathQueue) && player.pathQueue.length > 0 ? 12 : 6;
+      if (dist <= finalThreshold) {
+        player.moveTarget = null;
+        player.pathQueue = [];
+        player.stallTimer = 0;
+        arrivedAtTarget = true;
+        dirX = 0;
+        dirY = 0;
+      } else {
+        const dx = player.moveTarget.x - center.x;
+        const dy = player.moveTarget.y - center.y;
+        dirX = dx / dist;
+        dirY = dy / dist;
+
+        // Prevent snapping past final destination on a single frame
+        const hasRemaining = Array.isArray(player.pathQueue) && player.pathQueue.length > 0;
+        const maxStep = effectiveSpeed * dt;
+        if (!hasRemaining && dist < maxStep && maxStep > 0) {
+          const scale = dist / maxStep;
+          dirX *= scale;
+          dirY *= scale;
+        }
+      }
+    }
+  }
+
+  player.vx = dirX * effectiveSpeed;
+  player.vy = dirY * effectiveSpeed;
+
+  if (Math.abs(dirX) > 0.01 || Math.abs(dirY) > 0.01) {
+    const norm = Math.hypot(dirX, dirY) || 1;
+    player.facingX = dirX / norm;
+    player.facingY = dirY / norm;
+    player.facing = resolveFacingDirection(player.facingX, player.facingY, player.facing);
+    player.walkCycle += dt * (16 * slowScale);
+  }
+
+  const prevX = player.x;
+  const prevY = player.y;
+  resolveAABBMovement(
+    player,
+    (player.vx + pushVx) * dt,
+    (player.vy + pushVy) * dt,
+    stations,
+    floorBounds
+  );
+
+  // Clear one-frame external mist-gust impulse cleanly after AABB-resolved motion
+  player.pushVx = 0;
+  player.pushVy = 0;
+
+  // Stop click-to-move gracefully if blocked against a solid kitchen counter
+  if (player.moveTarget && !hasKeyboardMove) {
+    const moved = Math.hypot(player.x - prevX, player.y - prevY);
+    const minExpectedStep = Math.max(0.05, effectiveSpeed * dt * 0.15);
+    if (moved < minExpectedStep) {
+      player.stallTimer += dt;
+      if (player.stallTimer >= 0.18) {
+        player.moveTarget = null;
+        player.pathQueue = [];
+        player.pendingStationId = null;
+        player.stallTimer = 0;
+        player.vx = 0;
+        player.vy = 0;
+      }
+    } else {
+      player.stallTimer = 0;
+    }
+  }
+
+  return { arrivedAtTarget };
+}
+
+function createStation(config) {
+  return {
+    id: config.id,
+    type: config.type,
+    label: config.label || config.type,
+    x: config.x,
+    y: config.y,
+    width: config.width ?? 82,
+    height: config.height ?? 62,
+    solid: config.solid !== false,
+    interactionRadius: config.interactionRadius ?? 90,
+    interactionPadding: config.interactionPadding ?? 26,
+    vesselType: config.vesselType || null, // 'copper' | 'stone' | null
+    activeInLevel: config.activeInLevel !== false,
+    slotIndex: config.slotIndex ?? null,
+    ingredientId: config.ingredientId || null,
+    ingredients: [],
+    matchedRecipeId: null,
+    cookProgress: 0,
+    cookDuration: config.cookDuration ?? 2.5,
+    status: 'IDLE', // 'IDLE' | 'MIXING' | 'COOKING' | 'READY'
+    platedDish: null,
+    servedDish: null,
+    servedFlashTimer: 0,
+    invalidFlashTimer: 0,
+    readyPulseTimer: 0,
+    chilledTimer: 0,
+  };
+}
+
+function createPlatedDish(recipeId, x = 0, y = 0) {
+  return {
+    id: `dish_${recipeId}_${Math.random().toString(36).slice(2, 7)}`,
+    recipeId,
+    x,
+    y,
+    width: 38,
+    height: 30,
+    servedOn: 'banana_leaf',
+    freshness: 1,
+  };
+}
+
+const CUSTOMER_NAMES = [
+  'Skier Priya',
+  'Ranger Arjun',
+  'Climber Meera',
+  'Guide Karthik',
+  'Hiker Divya',
+  'Captain Vikram',
+];
+
+function createCustomer({
+  id,
+  name,
+  recipeId,
+  patienceSeconds = 36,
+  slotIndex = 0,
+  x = 393,
+  y = 120,
+  startY = null,
+}) {
+  return {
+    id: id || `cust_${Date.now()}_${slotIndex}_${Math.random().toString(36).slice(2, 5)}`,
+    name: name || CUSTOMER_NAMES[slotIndex % CUSTOMER_NAMES.length],
+    recipeId,
+    patience: patienceSeconds,
+    maxPatience: patienceSeconds,
+    slotIndex,
+    x,
+    y: startY ?? y - 30,
+    targetX: x,
+    targetY: y,
+    width: 46,
+    height: 52,
+    state: 'ENTERING', // 'ENTERING' | 'WAITING' | 'SERVED' | 'ANGRY' | 'LEAVING'
+    leaveTimer: 0,
+    bobOffset: slotIndex * 1.1,
+  };
+}
+
+/**
+ * Manages staggered guest arrivals at open Service Counter slots, smooth entrance motion,
+ * patience countdowns, and replacement spawning until shift orders are filled.
+ */
+function createCustomerSpawner(levelConfig, customerSlots = []) {
+  const maxConcurrent = Math.max(1, levelConfig?.maxConcurrentCustomers ?? 2);
+  const ordersTarget = Math.max(1, levelConfig?.customerCount ?? 4);
+  const patienceSeconds = levelConfig?.customerPatienceSeconds ?? 36;
+  const recipePool = Array.isArray(levelConfig?.recipePool) && levelConfig.recipePool.length > 0
+    ? levelConfig.recipePool
+    : ['filter_kaapi'];
+
+  let spawnTimer = 0.25;
+  let spawnCounter = 0;
+
+  function pickNextRecipeId() {
+    const idx = spawnCounter % recipePool.length;
+    if (spawnCounter < recipePool.length) {
+      return recipePool[idx];
+    }
+    return recipePool[Math.floor(Math.random() * recipePool.length)];
+  }
+
+  function spawnInOpenSlot(activeCustomers) {
+    const occupiedSlots = new Set(activeCustomers.map((c) => c.slotIndex));
+    const openSlot = customerSlots.find((s) => !occupiedSlots.has(s.slotIndex));
+    if (!openSlot) return null;
+
+    const recipeId = pickNextRecipeId();
+    const guestName = CUSTOMER_NAMES[spawnCounter % CUSTOMER_NAMES.length];
+    spawnCounter += 1;
+
+    return createCustomer({
+      id: `cust_${spawnCounter}_${openSlot.slotIndex}`,
+      name: guestName,
+      recipeId,
+      patienceSeconds,
+      slotIndex: openSlot.slotIndex,
+      x: openSlot.x,
+      y: openSlot.y,
+      startY: openSlot.y - 34,
+    });
+  }
+
+  function update(activeCustomers = [], dt = 0, ordersServed = 0) {
+    const events = [];
+    const nextCustomers = [];
+
+    for (const customer of activeCustomers) {
+      if (customer.state === 'ENTERING') {
+        const dy = customer.targetY - customer.y;
+        if (Math.abs(dy) > 1.5) {
+          customer.y += Math.sign(dy) * Math.min(Math.abs(dy), 72 * dt);
+        }
+        if (Math.abs(customer.targetY - customer.y) <= 1.5) {
+          customer.y = customer.targetY;
+          customer.state = 'WAITING';
+        }
+        nextCustomers.push(customer);
+      } else if (customer.state === 'WAITING') {
+        customer.patience = Math.max(0, customer.patience - dt);
+        if (customer.patience <= 0) {
+          customer.state = 'LEAVING';
+          customer.leaveTimer = 1.05;
+          events.push({ kind: 'CUSTOMER_LOST', customer });
+        }
+        nextCustomers.push(customer);
+      } else if (customer.state === 'LEAVING') {
+        customer.leaveTimer -= dt;
+        customer.y -= 28 * dt;
+        if (customer.leaveTimer > 0) {
+          nextCustomers.push(customer);
+        }
+      } else {
+        nextCustomers.push(customer);
+      }
+    }
+
+    const activeWaitingOrEntering = nextCustomers.filter((c) => c.state !== 'LEAVING').length;
+    const stillNeeded = ordersServed + activeWaitingOrEntering < ordersTarget;
+
+    if (stillNeeded && nextCustomers.length < maxConcurrent) {
+      spawnTimer -= dt;
+      if (spawnTimer <= 0) {
+        const spawned = spawnInOpenSlot(nextCustomers);
+        if (spawned) {
+          nextCustomers.push(spawned);
+          events.push({ kind: 'CUSTOMER_ARRIVED', customer: spawned });
+          spawnTimer = nextCustomers.length < Math.min(2, maxConcurrent) ? 1.1 : 2.1;
+        }
+      }
+    }
+
+    return { customers: nextCustomers, events };
+  }
+
+  return {
+    update,
+    spawnInOpenSlot,
+    getTotalSpawned: () => spawnCounter,
+  };
+}
+
+/**
+ * Generates the single-screen 2D South Indian kitchen arena layout:
+ *  - Top Service Counter with 4 customer slots & fresh banana-leaf mats
+ *  - Left & Right Copper/Stone South Indian Ingredient Stations
+ *  - Central Prep Counter flanked by Dosa Tawa & Hearth Stove
+ *  - Bottom Banana-Leaf Plating Pass & Compost/Trash Bin
+ */
+function createDefaultKitchenLayout(levelConfig) {
+  const poolRecipes = getRecipesForPool(levelConfig?.recipePool);
+  const activeIngredients = [];
+  for (const recipe of poolRecipes) {
+    for (const ing of recipe.ingredients) {
+      if (!activeIngredients.includes(ing)) {
+        activeIngredients.push(ing);
+      }
+    }
+  }
+
+  const stations = [];
+
+  // 1. Top Service Counter Bays aligned directly opposite the 4 Customer Slots
+  const serviceBayPositions = [
+    { slotIndex: 0, x: 342, customerX: 393 },
+    { slotIndex: 1, x: 494, customerX: 545 },
+    { slotIndex: 2, x: 646, customerX: 697 },
+    { slotIndex: 3, x: 798, customerX: 849 },
+  ];
+
+  const customerSlots = serviceBayPositions.map(({ slotIndex, x, customerX }) => {
+    stations.push(
+      createStation({
+        id: `serve_${slotIndex}`,
+        type: STATION_TYPES.SERVING_COUNTER,
+        label: `Leaf Bay ${slotIndex + 1}`,
+        slotIndex,
+        x,
+        y: 186,
+        width: 146,
+        height: 54,
+        interactionRadius: 96,
+      })
+    );
+    return { slotIndex, x: customerX, y: 120 };
+  });
+
+  // 2. Clean Minimal Kitchen Island: ONLY Central Prep Counter & Banana-Leaf Plating Counter
+  //    Wide unobstructed walkways on left, right, upper, and lower lanes.
+  stations.push(
+    createStation({
+      id: 'prep_center',
+      type: STATION_TYPES.PREP_COUNTER,
+      label: 'Prep Counter',
+      x: 560,
+      y: 372,
+      width: 160,
+      height: 76,
+      interactionRadius: 102,
+    }),
+    createStation({
+      id: 'plate_1',
+      type: STATION_TYPES.PLATING_COUNTER,
+      label: 'Plating Counter',
+      x: 568,
+      y: 556,
+      width: 144,
+      height: 60,
+      interactionRadius: 96,
+    })
+  );
+
+  // 4. Copper & Stone Ingredient Stations along Left & Right Kitchen Wings
+  const allIngredientIds = Object.keys(INGREDIENTS);
+  const leftX = 122;
+  const rightX = 1072;
+  const startY = 236;
+  const stepY = 78;
+
+  allIngredientIds.forEach((ingredientId, idx) => {
+    const ing = INGREDIENTS[ingredientId];
+    const isLeft = idx % 2 === 0;
+    const row = Math.floor(idx / 2);
+    stations.push(
+      createStation({
+        id: `bin_${ingredientId}`,
+        type: STATION_TYPES.INGREDIENT_BIN,
+        label: ing.shortLabel,
+        ingredientId,
+        vesselType: ing.vesselType || (isLeft ? 'copper' : 'stone'),
+        activeInLevel: activeIngredients.includes(ingredientId),
+        x: isLeft ? leftX : rightX,
+        y: startY + row * stepY,
+        width: 86,
+        height: 62,
+      })
+    );
+  });
+
+  return {
+    floorBounds: { ...ARENA_CONFIG.floorBounds },
+    stations,
+    customerSlots,
+    activeIngredients,
+  };
+}
+
+    return { ARENA_CONFIG, STATION_TYPES, createPlayerChef, getHeldIngredients, resolveFacingDirection, updatePlayerChef, createStation, createPlatedDish, createCustomer, createCustomerSpawner, createDefaultKitchenLayout };
   })();
 
   const __mod_headchef = (() => {
@@ -1980,6 +2782,7 @@ function checkHazardCollisions(player, hazards = []) {
  * onboarding rules, mountain-lodge banter, combo cheers, and hazard alerts.
  */
 
+const { getHeldIngredients } = __mod_entities;
 const { getIngredientById, getRecipeById } = __mod_recipes;
 
 const HEAD_CHEF_MOODS = Object.freeze({
@@ -2130,13 +2933,13 @@ function buildIntroSequence(chefDesignation = 'Chef Guest', levelConfig = null) 
       tag: 'COOKING 101',
       mood: HEAD_CHEF_MOODS.EXCITED,
       duration: 7.5,
-      text: 'Grab South Indian staples from the copper & stone bins with WASD + Space/E! Mix at the Central Prep Counter or cook at the Dosa Tawa & Hearth Stove!',
+      text: 'Grab 2 or 3 ingredients at once from the culinary pods using click-to-path or WASD + Space/E! Mix them at the Central Prep Counter!',
     },
     {
       tag: 'BANANA LEAF SERVICE',
       mood: HEAD_CHEF_MOODS.CHEERFUL,
       duration: 7.5,
-      text: 'Plate dishes onto fresh green Banana Leaves and serve matching guests at the top Service Counter! Compost mistakes at the Compost Bin, and dodge steam & frost!',
+      text: 'Plate dishes onto fresh Banana Leaves at the Plating Counter and serve guests at the top Service Counter while dodging frost & mist!',
     },
     {
       tag: `SHIFT ${shiftNum}`,
@@ -2857,9 +3660,10 @@ function computeLevel1TutorialGuide(state) {
     };
   }
 
-  // Step 2 / Step 3: A prep or stove station already holds 1 ingredient
+  // Step 2 / Step 3: A prep or plating station already holds 1+ ingredient(s)
+  const held = getHeldIngredients(player);
   const partialStation = stations.find(
-    (s) => (s.type === 'PREP_COUNTER' || s.type === 'STOVE') && s.ingredients?.length === 1
+    (s) => (s.type === 'PREP_COUNTER' || s.type === 'PLATING_COUNTER') && s.ingredients?.length >= 1
   );
   if (partialStation) {
     const ingAId = partialStation.ingredients[0];
@@ -2870,17 +3674,19 @@ function computeLevel1TutorialGuide(state) {
         .map((id) => getRecipeById(id))
         .find((r) => r && r.ingredients.includes(ingAId));
 
-    const ingBId = matchingRecipe?.ingredients.find((id) => id !== ingAId);
+    const ingBId = matchingRecipe?.ingredients.find(
+      (id) => !partialStation.ingredients.includes(id)
+    );
     const ingB = getIngredientById(ingBId);
 
-    if (ingB && player.heldIngredientId === ingB.id) {
+    if (ingB && held.includes(ingB.id)) {
       return {
         stepNumber: 3,
         stepKey: `3_combine_${partialStation.id}_${ingB.id}`,
         targetStationId: partialStation.id,
         badgeText: 'STEP 3: COMBINE!',
         recipeName: matchingRecipe?.name || 'Dish',
-        instruction: `Combine ${ingB.shortLabel} at the ${partialStation.label} to make ${matchingRecipe?.name || 'the dish'}!`,
+        instruction: `Combine ${ingB.shortLabel} at the ${partialStation.label} to plate ${matchingRecipe?.name || 'the dish'}!`,
       };
     }
 
@@ -2896,16 +3702,31 @@ function computeLevel1TutorialGuide(state) {
     }
   }
 
-  // Step 3a: Chef already picked Ingredient A -> guide to Central Prep Counter
-  if (player.heldIngredientId && prepCenter) {
-    const heldIng = getIngredientById(player.heldIngredientId);
+  // Step 3a / Multi-ingredient carry: Chef holds 2+ ingredients -> combine at Prep Counter!
+  if (held.length >= 2 && prepCenter) {
+    const labelSummary = held
+      .map((id) => getIngredientById(id)?.shortLabel || id)
+      .join(' + ');
     return {
       stepNumber: 3,
-      stepKey: `1_place_${prepCenter.id}_${player.heldIngredientId}`,
+      stepKey: `3_combine_${prepCenter.id}_${held.join('_')}`,
+      targetStationId: prepCenter.id,
+      badgeText: 'STEP 3: COMBINE!',
+      recipeName: '',
+      instruction: `Bring ${labelSummary} to the Central Prep Counter and press Space / E or Click!`,
+    };
+  }
+
+  // Step 3a: Chef already picked 1 ingredient -> guide to Central Prep Counter (or grab 2nd!)
+  if (held.length === 1 && prepCenter) {
+    const heldIng = getIngredientById(held[0]);
+    return {
+      stepNumber: 3,
+      stepKey: `1_place_${prepCenter.id}_${held[0]}`,
       targetStationId: prepCenter.id,
       badgeText: 'PLACE AT PREP!',
       recipeName: '',
-      instruction: `Bring ${heldIng?.shortLabel || 'ingredient'} to the Central Prep Counter and press Space / E!`,
+      instruction: `Grab another ingredient (up to 3!) or bring ${heldIng?.shortLabel || 'ingredient'} to the Prep Counter!`,
     };
   }
 
@@ -3215,518 +4036,6 @@ function resetForLevel(levelConfig, nextPhase = GAME_PHASES.PLAYING) {
     return { GAME_PHASES, MAX_COMBO_MULTIPLIER, gameState, getChefDesignation, getChefTierLabel, calculateServeScore, calculateShiftStars, createInitialState, getState, subscribe, notifyStateChange, setState, setGamePhase, hydrateStateFromSave, updateBestScoreInState, updateBestStarsInState, resetForLevel };
   })();
 
-  const __mod_entities = (() => {
-/**
- * QuickChef(G0115) — South Indian Kitchen Arena Entities & Station Layout
- * Defines player chef, copper/stone ingredient stations, central prep counter,
- * compost/trash bin, banana-leaf plating pass, and customer service bays.
- */
-
-const { INGREDIENTS, getRecipesForPool } = __mod_recipes;
-const { distanceBetweenPoints,
-  getEntityCenter,
-  resolveAABBMovement } = __mod_collision;
-
-const ARENA_CONFIG = Object.freeze({
-  canvasWidth: 1280,
-  canvasHeight: 720,
-  floorBounds: {
-    x: 110,
-    y: 190,
-    width: 1060,
-    height: 450,
-  },
-});
-
-const STATION_TYPES = Object.freeze({
-  INGREDIENT_BIN: 'INGREDIENT_BIN',
-  PREP_COUNTER: 'PREP_COUNTER',
-  STOVE: 'STOVE',
-  PLATING_COUNTER: 'PLATING_COUNTER',
-  SERVING_COUNTER: 'SERVING_COUNTER',
-  TRASH_BIN: 'TRASH_BIN',
-});
-
-function createPlayerChef(x = 618, y = 480, designation = 'Chef Guest') {
-  return {
-    id: 'player_chef',
-    designation,
-    x,
-    y,
-    width: 44,
-    height: 44,
-    vx: 0,
-    vy: 0,
-    speed: 275,
-    facing: 'down',
-    facingX: 0,
-    facingY: 1,
-    heldType: null, // 'INGREDIENT' | 'DISH' | null
-    heldIngredientId: null,
-    heldDish: null,
-    stunTimer: 0,
-    slipTimer: 0,
-    slowTimer: 0,
-    slowFactor: 1,
-    pushVx: 0,
-    pushVy: 0,
-    hazardLabel: '',
-    walkCycle: 0,
-    interactRange: 84,
-    moveTarget: null, // { x, y } world center target for click-to-move
-    pendingStationId: null,
-    stallTimer: 0,
-  };
-}
-
-function resolveFacingDirection(dx, dy, fallback = 'down') {
-  if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return fallback;
-  const horiz = dx > 0.25 ? 'right' : dx < -0.25 ? 'left' : '';
-  const vert = dy > 0.25 ? 'down' : dy < -0.25 ? 'up' : '';
-  if (vert && horiz) return `${vert}-${horiz}`;
-  return vert || horiz || fallback;
-}
-
-/**
- * Updates 2D Chef movement cleanly from either 8-directional keyboard input
- * or mouse click-to-move waypoints, resolving solid station collisions.
- */
-function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt) {
-  if (!player) return { arrivedAtTarget: false };
-
-  if (player.slowTimer > 0) {
-    player.slowTimer = Math.max(0, player.slowTimer - dt);
-    if (player.slowTimer === 0) {
-      player.slowFactor = 1;
-      player.hazardLabel = '';
-    }
-  }
-
-  const pushVx = player.pushVx || 0;
-  const pushVy = player.pushVy || 0;
-
-  if (player.stunTimer > 0) {
-    player.stunTimer = Math.max(0, player.stunTimer - dt);
-    player.vx = 0;
-    player.vy = 0;
-    if (Math.abs(pushVx) > 0.1 || Math.abs(pushVy) > 0.1) {
-      resolveAABBMovement(player, pushVx * dt, pushVy * dt, stations, floorBounds);
-    }
-    player.pushVx = 0;
-    player.pushVy = 0;
-    return { arrivedAtTarget: false };
-  }
-
-  const slowScale = player.slowTimer > 0 ? Math.max(0.25, Math.min(1, player.slowFactor || 0.5)) : 1;
-  const effectiveSpeed = player.speed * slowScale;
-
-  let dirX = keyboardVec?.x || 0;
-  let dirY = keyboardVec?.y || 0;
-  const hasKeyboardMove = dirX !== 0 || dirY !== 0;
-  let arrivedAtTarget = false;
-
-  // Keyboard input immediately takes priority over click-to-move
-  if (hasKeyboardMove) {
-    player.moveTarget = null;
-    player.pendingStationId = null;
-    player.stallTimer = 0;
-    const len = Math.hypot(dirX, dirY) || 1;
-    dirX /= len;
-    dirY /= len;
-  } else if (player.moveTarget) {
-    const center = getEntityCenter(player);
-    const dx = player.moveTarget.x - center.x;
-    const dy = player.moveTarget.y - center.y;
-    const dist = distanceBetweenPoints(center.x, center.y, player.moveTarget.x, player.moveTarget.y);
-
-    if (dist <= 6) {
-      player.moveTarget = null;
-      player.stallTimer = 0;
-      arrivedAtTarget = true;
-      dirX = 0;
-      dirY = 0;
-    } else {
-      dirX = dx / dist;
-      dirY = dy / dist;
-
-      // Prevent snapping past target on single frame
-      const maxStep = effectiveSpeed * dt;
-      if (dist < maxStep && maxStep > 0) {
-        const scale = dist / maxStep;
-        dirX *= scale;
-        dirY *= scale;
-      }
-    }
-  }
-
-  player.vx = dirX * effectiveSpeed;
-  player.vy = dirY * effectiveSpeed;
-
-  if (Math.abs(dirX) > 0.01 || Math.abs(dirY) > 0.01) {
-    const norm = Math.hypot(dirX, dirY) || 1;
-    player.facingX = dirX / norm;
-    player.facingY = dirY / norm;
-    player.facing = resolveFacingDirection(player.facingX, player.facingY, player.facing);
-    player.walkCycle += dt * (13 * slowScale);
-  }
-
-  const prevX = player.x;
-  const prevY = player.y;
-  resolveAABBMovement(
-    player,
-    (player.vx + pushVx) * dt,
-    (player.vy + pushVy) * dt,
-    stations,
-    floorBounds
-  );
-
-  // Clear one-frame external mist-gust impulse cleanly after AABB-resolved motion
-  player.pushVx = 0;
-  player.pushVy = 0;
-
-  // Stop click-to-move gracefully if blocked against a solid kitchen counter
-  if (player.moveTarget && !hasKeyboardMove) {
-    const moved = Math.hypot(player.x - prevX, player.y - prevY);
-    const minExpectedStep = Math.max(0.05, effectiveSpeed * dt * 0.15);
-    if (moved < minExpectedStep) {
-      player.stallTimer += dt;
-      if (player.stallTimer >= 0.18) {
-        player.moveTarget = null;
-        player.pendingStationId = null;
-        player.stallTimer = 0;
-        player.vx = 0;
-        player.vy = 0;
-      }
-    } else {
-      player.stallTimer = 0;
-    }
-  }
-
-  return { arrivedAtTarget };
-}
-
-function createStation(config) {
-  return {
-    id: config.id,
-    type: config.type,
-    label: config.label || config.type,
-    x: config.x,
-    y: config.y,
-    width: config.width ?? 82,
-    height: config.height ?? 62,
-    solid: config.solid !== false,
-    interactionRadius: config.interactionRadius ?? 90,
-    interactionPadding: config.interactionPadding ?? 26,
-    vesselType: config.vesselType || null, // 'copper' | 'stone' | null
-    activeInLevel: config.activeInLevel !== false,
-    slotIndex: config.slotIndex ?? null,
-    ingredientId: config.ingredientId || null,
-    ingredients: [],
-    matchedRecipeId: null,
-    cookProgress: 0,
-    cookDuration: config.cookDuration ?? 2.5,
-    status: 'IDLE', // 'IDLE' | 'MIXING' | 'COOKING' | 'READY'
-    platedDish: null,
-    servedDish: null,
-    servedFlashTimer: 0,
-    invalidFlashTimer: 0,
-    readyPulseTimer: 0,
-    chilledTimer: 0,
-  };
-}
-
-function createPlatedDish(recipeId, x = 0, y = 0) {
-  return {
-    id: `dish_${recipeId}_${Math.random().toString(36).slice(2, 7)}`,
-    recipeId,
-    x,
-    y,
-    width: 38,
-    height: 30,
-    servedOn: 'banana_leaf',
-    freshness: 1,
-  };
-}
-
-const CUSTOMER_NAMES = [
-  'Skier Priya',
-  'Ranger Arjun',
-  'Climber Meera',
-  'Guide Karthik',
-  'Hiker Divya',
-  'Captain Vikram',
-];
-
-function createCustomer({
-  id,
-  name,
-  recipeId,
-  patienceSeconds = 36,
-  slotIndex = 0,
-  x = 393,
-  y = 120,
-  startY = null,
-}) {
-  return {
-    id: id || `cust_${Date.now()}_${slotIndex}_${Math.random().toString(36).slice(2, 5)}`,
-    name: name || CUSTOMER_NAMES[slotIndex % CUSTOMER_NAMES.length],
-    recipeId,
-    patience: patienceSeconds,
-    maxPatience: patienceSeconds,
-    slotIndex,
-    x,
-    y: startY ?? y - 30,
-    targetX: x,
-    targetY: y,
-    width: 46,
-    height: 52,
-    state: 'ENTERING', // 'ENTERING' | 'WAITING' | 'SERVED' | 'ANGRY' | 'LEAVING'
-    leaveTimer: 0,
-    bobOffset: slotIndex * 1.1,
-  };
-}
-
-/**
- * Manages staggered guest arrivals at open Service Counter slots, smooth entrance motion,
- * patience countdowns, and replacement spawning until shift orders are filled.
- */
-function createCustomerSpawner(levelConfig, customerSlots = []) {
-  const maxConcurrent = Math.max(1, levelConfig?.maxConcurrentCustomers ?? 2);
-  const ordersTarget = Math.max(1, levelConfig?.customerCount ?? 4);
-  const patienceSeconds = levelConfig?.customerPatienceSeconds ?? 36;
-  const recipePool = Array.isArray(levelConfig?.recipePool) && levelConfig.recipePool.length > 0
-    ? levelConfig.recipePool
-    : ['filter_kaapi'];
-
-  let spawnTimer = 0.25;
-  let spawnCounter = 0;
-
-  function pickNextRecipeId() {
-    const idx = spawnCounter % recipePool.length;
-    if (spawnCounter < recipePool.length) {
-      return recipePool[idx];
-    }
-    return recipePool[Math.floor(Math.random() * recipePool.length)];
-  }
-
-  function spawnInOpenSlot(activeCustomers) {
-    const occupiedSlots = new Set(activeCustomers.map((c) => c.slotIndex));
-    const openSlot = customerSlots.find((s) => !occupiedSlots.has(s.slotIndex));
-    if (!openSlot) return null;
-
-    const recipeId = pickNextRecipeId();
-    const guestName = CUSTOMER_NAMES[spawnCounter % CUSTOMER_NAMES.length];
-    spawnCounter += 1;
-
-    return createCustomer({
-      id: `cust_${spawnCounter}_${openSlot.slotIndex}`,
-      name: guestName,
-      recipeId,
-      patienceSeconds,
-      slotIndex: openSlot.slotIndex,
-      x: openSlot.x,
-      y: openSlot.y,
-      startY: openSlot.y - 34,
-    });
-  }
-
-  function update(activeCustomers = [], dt = 0, ordersServed = 0) {
-    const events = [];
-    const nextCustomers = [];
-
-    for (const customer of activeCustomers) {
-      if (customer.state === 'ENTERING') {
-        const dy = customer.targetY - customer.y;
-        if (Math.abs(dy) > 1.5) {
-          customer.y += Math.sign(dy) * Math.min(Math.abs(dy), 72 * dt);
-        }
-        if (Math.abs(customer.targetY - customer.y) <= 1.5) {
-          customer.y = customer.targetY;
-          customer.state = 'WAITING';
-        }
-        nextCustomers.push(customer);
-      } else if (customer.state === 'WAITING') {
-        customer.patience = Math.max(0, customer.patience - dt);
-        if (customer.patience <= 0) {
-          customer.state = 'LEAVING';
-          customer.leaveTimer = 1.05;
-          events.push({ kind: 'CUSTOMER_LOST', customer });
-        }
-        nextCustomers.push(customer);
-      } else if (customer.state === 'LEAVING') {
-        customer.leaveTimer -= dt;
-        customer.y -= 28 * dt;
-        if (customer.leaveTimer > 0) {
-          nextCustomers.push(customer);
-        }
-      } else {
-        nextCustomers.push(customer);
-      }
-    }
-
-    const activeWaitingOrEntering = nextCustomers.filter((c) => c.state !== 'LEAVING').length;
-    const stillNeeded = ordersServed + activeWaitingOrEntering < ordersTarget;
-
-    if (stillNeeded && nextCustomers.length < maxConcurrent) {
-      spawnTimer -= dt;
-      if (spawnTimer <= 0) {
-        const spawned = spawnInOpenSlot(nextCustomers);
-        if (spawned) {
-          nextCustomers.push(spawned);
-          events.push({ kind: 'CUSTOMER_ARRIVED', customer: spawned });
-          spawnTimer = nextCustomers.length < Math.min(2, maxConcurrent) ? 1.1 : 2.1;
-        }
-      }
-    }
-
-    return { customers: nextCustomers, events };
-  }
-
-  return {
-    update,
-    spawnInOpenSlot,
-    getTotalSpawned: () => spawnCounter,
-  };
-}
-
-/**
- * Generates the single-screen 2D South Indian kitchen arena layout:
- *  - Top Service Counter with 4 customer slots & fresh banana-leaf mats
- *  - Left & Right Copper/Stone South Indian Ingredient Stations
- *  - Central Prep Counter flanked by Dosa Tawa & Hearth Stove
- *  - Bottom Banana-Leaf Plating Pass & Compost/Trash Bin
- */
-function createDefaultKitchenLayout(levelConfig) {
-  const poolRecipes = getRecipesForPool(levelConfig?.recipePool);
-  const activeIngredients = [];
-  for (const recipe of poolRecipes) {
-    for (const ing of recipe.ingredients) {
-      if (!activeIngredients.includes(ing)) {
-        activeIngredients.push(ing);
-      }
-    }
-  }
-
-  const stations = [];
-
-  // 1. Top Service Counter Bays aligned directly opposite the 4 Customer Slots
-  const serviceBayPositions = [
-    { slotIndex: 0, x: 342, customerX: 393 },
-    { slotIndex: 1, x: 494, customerX: 545 },
-    { slotIndex: 2, x: 646, customerX: 697 },
-    { slotIndex: 3, x: 798, customerX: 849 },
-  ];
-
-  const customerSlots = serviceBayPositions.map(({ slotIndex, x, customerX }) => {
-    stations.push(
-      createStation({
-        id: `serve_${slotIndex}`,
-        type: STATION_TYPES.SERVING_COUNTER,
-        label: `Leaf Bay ${slotIndex + 1}`,
-        slotIndex,
-        x,
-        y: 186,
-        width: 146,
-        height: 54,
-        interactionRadius: 96,
-      })
-    );
-    return { slotIndex, x: customerX, y: 120 };
-  });
-
-  // 2. Central Kitchen Island: Dosa Tawa (Left), Central Prep Counter (Center), Hearth Stove (Right)
-  //    86px walkways between stations so the 44px chef navigates freely without snagging.
-  stations.push(
-    createStation({
-      id: 'stove_1',
-      type: STATION_TYPES.STOVE,
-      label: 'Dosa Tawa',
-      x: 386,
-      y: 386,
-      width: 92,
-      height: 68,
-    }),
-    createStation({
-      id: 'prep_center',
-      type: STATION_TYPES.PREP_COUNTER,
-      label: 'Prep Counter',
-      x: 564,
-      y: 380,
-      width: 152,
-      height: 76,
-      interactionRadius: 98,
-    }),
-    createStation({
-      id: 'stove_2',
-      type: STATION_TYPES.STOVE,
-      label: 'Hearth Stove',
-      x: 802,
-      y: 386,
-      width: 92,
-      height: 68,
-    })
-  );
-
-  // 3. Bottom Pass: Banana Leaf Plating Station & Compost/Trash Bin
-  stations.push(
-    createStation({
-      id: 'plate_1',
-      type: STATION_TYPES.PLATING_COUNTER,
-      label: 'Banana Leaves',
-      x: 584,
-      y: 558,
-      width: 112,
-      height: 60,
-    }),
-    createStation({
-      id: 'trash_1',
-      type: STATION_TYPES.TRASH_BIN,
-      label: 'Compost Bin',
-      x: 938,
-      y: 556,
-      width: 88,
-      height: 62,
-    })
-  );
-
-  // 4. Copper & Stone Ingredient Stations along Left & Right Kitchen Wings
-  const allIngredientIds = Object.keys(INGREDIENTS);
-  const leftX = 122;
-  const rightX = 1072;
-  const startY = 236;
-  const stepY = 78;
-
-  allIngredientIds.forEach((ingredientId, idx) => {
-    const ing = INGREDIENTS[ingredientId];
-    const isLeft = idx % 2 === 0;
-    const row = Math.floor(idx / 2);
-    stations.push(
-      createStation({
-        id: `bin_${ingredientId}`,
-        type: STATION_TYPES.INGREDIENT_BIN,
-        label: ing.shortLabel,
-        ingredientId,
-        vesselType: ing.vesselType || (isLeft ? 'copper' : 'stone'),
-        activeInLevel: activeIngredients.includes(ingredientId),
-        x: isLeft ? leftX : rightX,
-        y: startY + row * stepY,
-        width: 86,
-        height: 62,
-      })
-    );
-  });
-
-  return {
-    floorBounds: { ...ARENA_CONFIG.floorBounds },
-    stations,
-    customerSlots,
-    activeIngredients,
-  };
-}
-
-    return { ARENA_CONFIG, STATION_TYPES, createPlayerChef, resolveFacingDirection, updatePlayerChef, createStation, createPlatedDish, createCustomer, createCustomerSpawner, createDefaultKitchenLayout };
-  })();
-
   const __mod_hazards = (() => {
 /**
  * QuickChef(G0115) — Structured 2D Arena Hazard Pattern Engine
@@ -3887,7 +4196,7 @@ const GUST_CORRIDORS = Object.freeze([
 const CHILLABLE_STATION_TYPES = new Set([
   'INGREDIENT_BIN',
   'PREP_COUNTER',
-  'STOVE',
+  'PLATING_COUNTER',
 ]);
 
 function clamp(val, min, max) {
@@ -4422,7 +4731,7 @@ function createHazardEngine(hazardPatterns = [], floorBounds, stations = []) {
  *  6. Foreground FX & phase banners
  */
 
-const { ARENA_CONFIG, STATION_TYPES } = __mod_entities;
+const { ARENA_CONFIG, STATION_TYPES, getHeldIngredients } = __mod_entities;
 const { getStationInteractionZone } = __mod_collision;
 const { HAZARD_PHASES, HAZARD_TYPES } = __mod_hazards;
 const { renderHeadChefSprite } = __mod_headchef;
@@ -4640,17 +4949,17 @@ function createRenderer(canvas) {
   }
 
   function renderMountainBackdrop(elapsed) {
-    // Crisp alpine morning sky gradient warming toward the misty valley horizon
+    // Crisp modern alpine twilight-blue sky gradient warming toward misty ridge horizon
     const skyGrad = ctx.createLinearGradient(0, 0, 0, 178);
-    skyGrad.addColorStop(0, '#1c3e5f');
-    skyGrad.addColorStop(0.52, '#43779b');
-    skyGrad.addColorStop(0.84, '#92bac9');
-    skyGrad.addColorStop(1, '#e4dec7');
+    skyGrad.addColorStop(0, '#0f2347');
+    skyGrad.addColorStop(0.52, '#285385');
+    skyGrad.addColorStop(0.84, '#6aa5cf');
+    skyGrad.addColorStop(1, '#bae6fd');
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, width, 182);
 
-    // Lower interior timber lodge wall backing
-    ctx.fillStyle = '#2a1b14';
+    // Lower interior obsidian studio wall backing
+    ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 174, width, height - 174);
 
     // Soft morning sun & alpine atmospheric glow
@@ -4840,12 +5149,12 @@ function createRenderer(canvas) {
   }
 
   function renderLodgeArchitecture(elapsed) {
-    // Timber wall fascia above & between panoramic lodge windows
-    ctx.fillStyle = '#3b2418';
+    // Sleek charcoal architectural header & window sill trim
+    ctx.fillStyle = '#0b1322';
     ctx.fillRect(0, 0, width, 14);
     ctx.fillRect(0, 158, width, 20);
 
-    // Left, middle-left, middle-right, and right heavy cedar pillars
+    // Matte dark-steel structural pillars with cool metallic sheen
     const pillars = [
       [0, 30],
       [298, 26],
@@ -4853,48 +5162,45 @@ function createRenderer(canvas) {
       [1250, 30],
     ];
     for (const [px, pw] of pillars) {
-      ctx.fillStyle = '#472c1d';
+      ctx.fillStyle = '#111827';
       ctx.fillRect(px, 0, pw, 174);
-      ctx.fillStyle = '#68422c';
-      ctx.fillRect(px + 3, 0, 4, 174);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(px + 3, 0, 3, 174);
     }
 
-    // Panoramic window frames, mullions, subtle morning glass glint, and sill beams
+    // Panoramic window frames, anodized steel mullions & crisp daylight glass glint
     for (const win of PANORAMIC_WINDOWS) {
       ctx.save();
-      // Subtle angled morning glass reflection
       const glassGrad = ctx.createLinearGradient(win.x, win.y, win.x + win.width * 0.6, win.y + win.height);
-      glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
-      glassGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.015)');
+      glassGrad.addColorStop(0, 'rgba(224, 242, 254, 0.1)');
+      glassGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.02)');
       glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = glassGrad;
       ctx.fillRect(win.x, win.y, win.width, win.height);
 
-      // Vertical timber mullions
-      ctx.fillStyle = '#533422';
+      ctx.fillStyle = '#1e293b';
       for (const mx of win.mullions) {
-        ctx.fillRect(mx - 4, win.y, 8, win.height);
-        ctx.fillStyle = '#734a32';
-        ctx.fillRect(mx - 2, win.y, 2, win.height);
-        ctx.fillStyle = '#533422';
+        ctx.fillRect(mx - 3, win.y, 6, win.height);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(mx - 1, win.y, 2, win.height);
+        ctx.fillStyle = '#1e293b';
       }
 
-      // Outer timber window casing
-      ctx.strokeStyle = '#5a3825';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.rect(win.x, win.y, win.width, win.height);
       ctx.stroke();
       ctx.restore();
     }
 
-    // Warm brass window-sill trim separating panoramic vista from kitchen hall
-    ctx.fillStyle = '#5a3925';
+    // Architectural steel sill + subtle cyan studio cove light strip
+    ctx.fillStyle = '#1e293b';
     ctx.fillRect(0, 158, width, 13);
-    ctx.fillStyle = '#d49b4b';
-    ctx.fillRect(0, 171, width, 3);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(0, 171, width, 2.5);
 
-    // Side lodge planter greenery & cedar boughs inside the chalet flanks
+    // Side architectural stone planters with swaying botanical greenery
     const sideGreenery = [
       { x: 46, y: 215, phase: 0.4 },
       { x: 46, y: 560, phase: 1.8 },
@@ -4902,21 +5208,21 @@ function createRenderer(canvas) {
       { x: 1234, y: 560, phase: 2.6 },
     ];
     for (const planter of sideGreenery) {
-      drawRoundedRect(ctx, planter.x - 22, planter.y + 8, 44, 24, 6);
-      ctx.fillStyle = '#593724';
+      drawRoundedRect(ctx, planter.x - 22, planter.y + 8, 44, 24, 7);
+      ctx.fillStyle = '#1e293b';
       ctx.fill();
-      ctx.strokeStyle = '#d49b4b';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
       const sway = Math.sin(elapsed * 1.7 + planter.phase) * 2.2;
-      ctx.fillStyle = '#2c6c46';
+      ctx.fillStyle = '#15803d';
       ctx.beginPath();
       ctx.ellipse(planter.x - 9 + sway, planter.y + 2, 13, 10, 0, 0, Math.PI * 2);
       ctx.ellipse(planter.x + 9 + sway, planter.y + 3, 13, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#47945d';
+      ctx.fillStyle = '#34d399';
       ctx.beginPath();
       ctx.ellipse(planter.x + sway, planter.y - 4, 14, 11, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -4924,59 +5230,58 @@ function createRenderer(canvas) {
   }
 
   function renderTimberAndStoneFloor(fb) {
-    // Outer heavy timber border around kitchen floor
-    drawRoundedRect(ctx, fb.x - 16, fb.y - 16, fb.width + 32, fb.height + 32, 18);
-    ctx.fillStyle = '#3c2519';
+    // Sleek dark obsidian studio frame & crisp cyan perimeter accent
+    drawRoundedRect(ctx, fb.x - 16, fb.y - 16, fb.width + 32, fb.height + 32, 20);
+    ctx.fillStyle = '#0b1322';
     ctx.fill();
-    ctx.strokeStyle = '#9c6a41';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.36)';
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Brass corner brackets on timber frame
+    // Brushed steel corner brackets with subtle glow dots
     const corners = [
       [fb.x - 12, fb.y - 12],
       [fb.x + fb.width + 2, fb.y - 12],
       [fb.x - 12, fb.y + fb.height + 2],
       [fb.x + fb.width + 2, fb.y + fb.height + 2],
     ];
-    ctx.fillStyle = '#d49b4b';
+    ctx.fillStyle = '#38bdf8';
     for (const [cx, cy] of corners) {
-      ctx.fillRect(cx, cy, 10, 10);
+      drawRoundedRect(ctx, cx, cy, 10, 10, 3);
+      ctx.fill();
     }
 
-    // Clip all timber planks and flagstones inside playable floor bounds
+    // Clip all porcelain slate & marble island tiles inside playable floor bounds
     ctx.save();
-    drawRoundedRect(ctx, fb.x, fb.y, fb.width, fb.height, 10);
+    drawRoundedRect(ctx, fb.x, fb.y, fb.width, fb.height, 12);
     ctx.clip();
 
-    // Base warm timber planking across the kitchen perimeter
-    ctx.fillStyle = '#9e6b40';
+    // Matte Nordic slate ceramic perimeter tiles
+    ctx.fillStyle = '#1e293b';
     ctx.fillRect(fb.x, fb.y, fb.width, fb.height);
 
-    const plankH = 30;
-    const plankW = 118;
-    for (let row = 0; row * plankH < fb.height; row += 1) {
-      const py = fb.y + row * plankH;
-      const rowOffset = (row % 2) * (plankW * 0.5);
-      for (let col = -1; col * plankW < fb.width + plankW; col += 1) {
-        const px = fb.x + col * plankW + rowOffset;
-        const tone = (row + col) % 3;
-        ctx.fillStyle = tone === 0 ? '#9e6b40' : tone === 1 ? '#916038' : '#a77447';
-        ctx.fillRect(px, py, plankW - 2, plankH - 2);
+    const tileOuterW = 92;
+    const tileOuterH = 52;
+    for (let row = 0; row * tileOuterH < fb.height; row += 1) {
+      const py = fb.y + row * tileOuterH;
+      const rowOffset = (row % 2) * (tileOuterW * 0.5);
+      for (let col = -1; col * tileOuterW < fb.width + tileOuterW; col += 1) {
+        const px = fb.x + col * tileOuterW + rowOffset;
+        const tone = Math.abs(row + col) % 3;
+        ctx.fillStyle = tone === 0 ? '#243247' : tone === 1 ? '#1e2b3d' : '#29384f';
+        ctx.fillRect(px + 1, py + 1, tileOuterW - 2, tileOuterH - 2);
 
-        // Subtle wood-grain highlight
-        ctx.strokeStyle = 'rgba(248, 224, 188, 0.1)';
+        // Crisp subtle porcelain specular hairline
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(px + 10, py + 9);
-        ctx.lineTo(px + plankW - 14, py + 9);
-        ctx.moveTo(px + 20, py + 19);
-        ctx.lineTo(px + plankW - 24, py + 19);
+        ctx.moveTo(px + 8, py + 4);
+        ctx.lineTo(px + tileOuterW - 10, py + 4);
         ctx.stroke();
       }
     }
 
-    // Center alpine stone hearth floor inlay
+    // Center light-quartz studio island zone
     const stoneInsetX = 88;
     const stoneInsetY = 58;
     const stoneX = fb.x + stoneInsetX;
@@ -4984,52 +5289,51 @@ function createRenderer(canvas) {
     const stoneW = fb.width - stoneInsetX * 2;
     const stoneH = fb.height - stoneInsetY * 2;
 
-    drawRoundedRect(ctx, stoneX - 5, stoneY - 5, stoneW + 10, stoneH + 10, 12);
-    ctx.fillStyle = '#5e422e';
+    drawRoundedRect(ctx, stoneX - 4, stoneY - 4, stoneW + 8, stoneH + 8, 14);
+    ctx.fillStyle = '#334155';
     ctx.fill();
 
-    drawRoundedRect(ctx, stoneX, stoneY, stoneW, stoneH, 9);
-    ctx.fillStyle = '#bba88e';
+    drawRoundedRect(ctx, stoneX, stoneY, stoneW, stoneH, 10);
+    ctx.fillStyle = '#cbd5e1';
     ctx.fill();
 
     ctx.save();
-    drawRoundedRect(ctx, stoneX, stoneY, stoneW, stoneH, 9);
+    drawRoundedRect(ctx, stoneX, stoneY, stoneW, stoneH, 10);
     ctx.clip();
 
-    const tileW = 64;
-    const tileH = 54;
-    const stonePalette = ['#dfd0b8', '#d5c3a6', '#cbb697', '#e4d6bf'];
+    const tileW = 68;
+    const tileH = 56;
+    const quartzPalette = ['#e2e8f0', '#dbeafe', '#cbd5e1', '#f1f5f9'];
     for (let r = 0; r * tileH < stoneH; r += 1) {
       const ty = stoneY + r * tileH;
       const stagger = (r % 2) * (tileW * 0.5);
       for (let c = -1; c * tileW < stoneW + tileW; c += 1) {
         const tx = stoneX + c * tileW + stagger;
-        const idx = Math.abs(r * 5 + c * 3) % stonePalette.length;
-        drawRoundedRect(ctx, tx + 2, ty + 2, tileW - 4, tileH - 4, 5);
-        ctx.fillStyle = stonePalette[idx];
+        const idx = Math.abs(r * 5 + c * 3) % quartzPalette.length;
+        drawRoundedRect(ctx, tx + 2, ty + 2, tileW - 4, tileH - 4, 6);
+        ctx.fillStyle = quartzPalette[idx];
         ctx.fill();
 
-        // Top-left bevel sheen on each stone tile
-        ctx.strokeStyle = 'rgba(255, 250, 240, 0.35)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(tx + 6, ty + 4);
-        ctx.lineTo(tx + tileW - 8, ty + 4);
+        ctx.moveTo(tx + 8, ty + 4);
+        ctx.lineTo(tx + tileW - 10, ty + 4);
         ctx.stroke();
       }
     }
 
-    // Subtle warm hearth glow beneath center cooking island
+    // Soft modern overhead studio spotlight glow above the Prep & Plating islands
     const hearthGlow = ctx.createRadialGradient(
       fb.x + fb.width * 0.5,
       fb.y + fb.height * 0.48,
       20,
       fb.x + fb.width * 0.5,
       fb.y + fb.height * 0.48,
-      250
+      260
     );
-    hearthGlow.addColorStop(0, 'rgba(255, 178, 92, 0.16)');
-    hearthGlow.addColorStop(1, 'rgba(255, 178, 92, 0)');
+    hearthGlow.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
+    hearthGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.fillStyle = hearthGlow;
     ctx.fillRect(stoneX, stoneY, stoneW, stoneH);
 
@@ -5208,29 +5512,29 @@ function createRenderer(canvas) {
     }
 
     if (station.type === STATION_TYPES.SERVING_COUNTER) {
-      // Teak & Brass Customer Service Counter Bay with fresh Banana Leaf mat
-      drawRoundedRect(ctx, sx, sy, station.width, station.height, 8);
-      ctx.fillStyle = '#53321f';
+      // Modern Obsidian-Slate & Cyan Service Pass with emerald Banana Leaf tray
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 10);
+      ctx.fillStyle = '#0f172a';
       ctx.fill();
 
-      drawRoundedRect(ctx, sx + 3, sy + 3, station.width - 6, station.height - 10, 6);
-      ctx.fillStyle = '#8b5734';
+      drawRoundedRect(ctx, sx + 3, sy + 3, station.width - 6, station.height - 10, 7);
+      ctx.fillStyle = '#1e293b';
       ctx.fill();
-      ctx.strokeStyle = '#d49b4b';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      // Fresh green banana leaf mat on the service counter
+      // Fresh green banana leaf mat on the modern service bay
       drawBananaLeaf(cx - 6, cy - 3, 66, 28);
 
-      // Brass service bell accent
-      ctx.fillStyle = '#f2c15a';
+      // Sleek brass service chime
+      ctx.fillStyle = '#fbbf24';
       ctx.beginPath();
-      ctx.arc(sx + station.width - 20, sy + 18, 6, 0, Math.PI * 2);
+      ctx.arc(sx + station.width - 20, sy + 18, 5.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#8f5a18';
+      ctx.fillStyle = '#fef3c7';
       ctx.beginPath();
-      ctx.arc(sx + station.width - 20, sy + 15, 2, 0, Math.PI * 2);
+      ctx.arc(sx + station.width - 21.5, sy + 16, 1.8, 0, Math.PI * 2);
       ctx.fill();
 
       if (station.servedDish) {
@@ -5242,26 +5546,29 @@ function createRenderer(canvas) {
       const isCopper = (station.vesselType || ing?.vesselType) === 'copper';
       labelText = ing ? ing.shortLabel : station.label;
 
-      // Stone or Copper Station Pedestal
-      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
-      ctx.fillStyle = isCopper ? '#4a2617' : '#3f474e';
+      // Sleek Modern Anodized Culinary Ingredient Pod
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 12);
+      ctx.fillStyle = '#0f172a';
       ctx.fill();
 
-      drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 13, 6);
-      ctx.fillStyle = isCopper ? '#9b552f' : '#6f7982';
+      drawRoundedRect(ctx, sx + 3, sy + 3, station.width - 6, station.height - 12, 9);
+      ctx.fillStyle = isCopper ? '#1e293b' : '#263449';
       ctx.fill();
+      ctx.strokeStyle = isCopper ? 'rgba(251, 191, 36, 0.45)' : 'rgba(56, 189, 248, 0.45)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
 
-      // Hammered Copper Handi or Carved Stone Mortar Vessel
-      ctx.fillStyle = isCopper ? '#d9884e' : '#96a0a8';
+      // Illuminated recessed culinary dish ring
+      ctx.fillStyle = '#0b1220';
       ctx.beginPath();
       ctx.arc(cx, cy - 5, 18, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = isCopper ? '#f4c089' : '#cfd7de';
+      ctx.strokeStyle = isCopper ? '#fbbf24' : '#38bdf8';
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Ingredient fill inside vessel
-      ctx.fillStyle = ing ? ing.color : '#e2d2b5';
+      // Vibrant fresh ingredient sample inside pod
+      ctx.fillStyle = ing ? ing.color : '#e2e8f0';
       ctx.beginPath();
       ctx.arc(cx, cy - 5, 13, 0, Math.PI * 2);
       ctx.fill();
@@ -5274,24 +5581,24 @@ function createRenderer(canvas) {
         ctx.fill();
       }
     } else if (station.type === STATION_TYPES.PREP_COUNTER) {
-      // Central Prep Counter: Timber base + Granite prep top + copper corner studs
-      drawRoundedRect(ctx, sx, sy, station.width, station.height, 10);
-      ctx.fillStyle = '#472d1e';
+      // Sleek White-Quartz Studio Prep Workstation with cyan underglow rail
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 12);
+      ctx.fillStyle = '#0f172a';
       ctx.fill();
 
-      drawRoundedRect(ctx, sx + 5, sy + 5, station.width - 10, station.height - 15, 7);
-      ctx.fillStyle = '#b9c0c4';
+      drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 14, 9);
+      ctx.fillStyle = '#e2e8f0';
       ctx.fill();
-      ctx.strokeStyle = '#d49b4b';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.6;
       ctx.stroke();
 
-      // Teak chopping block inlay on the central prep counter
-      drawRoundedRect(ctx, cx - 54, sy + 11, 108, 40, 5);
-      ctx.fillStyle = '#b57b46';
+      // Clean architectural prep zone mat on quartz deck
+      drawRoundedRect(ctx, cx - 54, sy + 10, 108, 40, 7);
+      ctx.fillStyle = '#f8fafc';
       ctx.fill();
-      ctx.strokeStyle = '#734723';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
       if (station.platedDish) {
@@ -5309,8 +5616,7 @@ function createRenderer(canvas) {
           const ing = getIngredientById(ingId);
           const ix = startIx + idx * step;
           const iy = sy + 28;
-          // Miniature katori bowl
-          ctx.fillStyle = '#d9884e';
+          ctx.fillStyle = '#0f172a';
           ctx.beginPath();
           ctx.arc(ix, iy, 11, 0, Math.PI * 2);
           ctx.fill();
@@ -5320,59 +5626,24 @@ function createRenderer(canvas) {
           ctx.arc(ix, iy, 8, 0, Math.PI * 2);
           ctx.fill();
 
-          ctx.fillStyle = '#fff8ea';
+          ctx.fillStyle = '#0f172a';
           ctx.font = 'bold 8.5px "Segoe UI", system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(ing ? ing.shortLabel : ingId, ix, iy + 18);
         });
       }
-    } else if (station.type === STATION_TYPES.STOVE) {
-      // Cast-iron Dosa Tawa / Hearth Stove
-      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
-      ctx.fillStyle = '#2d333d';
-      ctx.fill();
-
-      drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 14, 6);
-      ctx.fillStyle = '#434c59';
-      ctx.fill();
-
-      ctx.fillStyle = '#1f252e';
-      ctx.beginPath();
-      ctx.arc(cx, cy - 4, 20, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.strokeStyle = station.status === 'COOKING' ? '#ff7d3b' : '#b86c36';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(cx, cy - 4, 15, 0, Math.PI * 2);
-      ctx.stroke();
-
-      if (station.platedDish) {
-        drawBananaLeafDish(station.platedDish.recipeId, cx, cy - 4, 0.9);
-        drawRisingDishSteam(cx, cy - 9, elapsed, 0.88);
-      } else if (Array.isArray(station.ingredients) && station.ingredients.length > 0) {
-        const count = station.ingredients.length;
-        const startIx = cx - ((count - 1) * 16) * 0.5;
-        station.ingredients.forEach((ingId, idx) => {
-          const ing = getIngredientById(ingId);
-          ctx.fillStyle = ing ? ing.color : '#ffffff';
-          ctx.beginPath();
-          ctx.arc(startIx + idx * 16, cy - 4, 6.5, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#2a1d14';
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
-        });
-      }
     } else if (station.type === STATION_TYPES.PLATING_COUNTER) {
-      // Banana-Leaf Plating Pass with fresh stacked leaves
-      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
-      ctx.fillStyle = '#3c4a55';
+      // Brushed Dark-Steel & Emerald Plating Counter with stacked Banana Leaves
+      drawRoundedRect(ctx, sx, sy, station.width, station.height, 12);
+      ctx.fillStyle = '#0f172a';
       ctx.fill();
 
-      drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 14, 6);
-      ctx.fillStyle = '#9aa8b3';
+      drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 14, 9);
+      ctx.fillStyle = '#334155';
       ctx.fill();
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
 
       drawBananaLeaf(cx - 5, cy - 6, 54, 24);
       drawBananaLeaf(cx + 4, cy - 3, 54, 24);
@@ -5380,26 +5651,24 @@ function createRenderer(canvas) {
       if (station.platedDish) {
         drawBananaLeafDish(station.platedDish.recipeId, cx, cy - 4, 0.95);
         drawRisingDishSteam(cx, cy - 9, elapsed, 0.92);
+      } else if (Array.isArray(station.ingredients) && station.ingredients.length > 0) {
+        const count = station.ingredients.length;
+        const step = 28;
+        const startIx = cx - ((count - 1) * step) * 0.5;
+        station.ingredients.forEach((ingId, idx) => {
+          const ing = getIngredientById(ingId);
+          const ix = startIx + idx * step;
+          const iy = cy - 5;
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(ix, iy, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = ing ? ing.color : '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ix, iy, 7.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
-    } else if (station.type === STATION_TYPES.TRASH_BIN) {
-      // Timber & Copper Compost / Trash Bin with organic leaf emblem
-      drawRoundedRect(ctx, sx, sy, station.width, station.height, 9);
-      ctx.fillStyle = '#3b241c';
-      ctx.fill();
-
-      drawRoundedRect(ctx, sx + 5, sy + 5, station.width - 10, station.height - 16, 6);
-      ctx.fillStyle = '#2b4730';
-      ctx.fill();
-      ctx.strokeStyle = '#c87e42';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // Organic compost leaf emblem
-      ctx.fillStyle = '#6ec274';
-      ctx.beginPath();
-      ctx.ellipse(cx - 4, cy - 5, 9, 5, 0, 0, Math.PI * 2);
-      ctx.ellipse(cx + 5, cy - 7, 8, 4.5, 0, 0, Math.PI * 2);
-      ctx.fill();
     }
 
     // Frost-chill lock overlay, invalid flash outline, or ready serve border
@@ -5473,25 +5742,30 @@ function createRenderer(canvas) {
       const pillW = Math.max(68, promptText.length * 6.5 + 14);
       const isGreenPrompt = canServeHere || station.matchedRecipeId || station.platedDish;
 
-      drawRoundedRect(ctx, cx - pillW * 0.5, sy - 21, pillW, 16, 5);
-      ctx.fillStyle = 'rgba(24, 34, 46, 0.92)';
+      drawRoundedRect(ctx, cx - pillW * 0.5, sy - 21, pillW, 16, 6);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
       ctx.fill();
-      ctx.strokeStyle = isGreenPrompt ? '#7de09c' : '#ffd56b';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = isGreenPrompt ? '#34d399' : '#38bdf8';
+      ctx.lineWidth = 1.3;
       ctx.stroke();
 
-      ctx.fillStyle = isGreenPrompt ? '#9bf2b4' : '#ffd56b';
+      ctx.fillStyle = isGreenPrompt ? '#6ee7b7' : '#bae6fd';
       ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(promptText, cx, sy - 10);
     }
 
-    // Crisp high-contrast station label
+    // Crisp high-contrast modern pill label on every station
     ctx.globalAlpha = 1;
-    ctx.fillStyle = '#fff9f0';
-    ctx.font = 'bold 11px "Segoe UI", system-ui, sans-serif';
+    const labelW = Math.min(station.width - 8, Math.max(54, labelText.length * 6.4 + 14));
+    drawRoundedRect(ctx, cx - labelW * 0.5, sy + station.height - 15, labelW, 14, 5);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 10.5px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(labelText, cx, sy + station.height - 5);
+    ctx.fillText(labelText, cx, sy + station.height - 4.5);
     ctx.restore();
   }
 
@@ -5815,20 +6089,51 @@ function createRenderer(canvas) {
 
   function renderMoveTargetIndicator(player, elapsed) {
     if (!player?.moveTarget) return;
-    const { x, y } = player.moveTarget;
-    const pulse = 1 + 0.16 * Math.sin(elapsed * 8);
+    const waypoints = [player.moveTarget];
+    if (Array.isArray(player.pathQueue) && player.pathQueue.length > 0) {
+      for (const wp of player.pathQueue) {
+        if (wp) waypoints.push(wp);
+      }
+    }
+    const finalPt = waypoints[waypoints.length - 1];
+    const pulse = 1 + 0.14 * Math.sin(elapsed * 8);
 
     ctx.save();
-    ctx.strokeStyle = 'rgba(255, 213, 107, 0.85)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([5, 4]);
+    // Draw obstacle-free A* navigation trail from chef to final destination
+    const startX = player.x + player.width * 0.5;
+    const startY = player.y + player.height * 0.5;
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.58)';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([6, 5]);
     ctx.beginPath();
-    ctx.arc(x, y, 14 * pulse, 0, Math.PI * 2);
+    ctx.moveTo(startX, startY);
+    for (const wp of waypoints) {
+      ctx.lineTo(wp.x, wp.y);
+    }
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(255, 213, 107, 0.25)';
+    // Subtle breadcrumb dots at turning waypoints
+    ctx.setLineDash([]);
+    if (waypoints.length > 1) {
+      ctx.fillStyle = 'rgba(52, 211, 153, 0.72)';
+      for (let i = 0; i < waypoints.length - 1; i += 1) {
+        ctx.beginPath();
+        ctx.arc(waypoints[i].x, waypoints[i].y, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Modern cyan-emerald destination halo
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([5, 4]);
     ctx.beginPath();
-    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.arc(finalPt.x, finalPt.y, 13 * pulse, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(52, 211, 153, 0.34)';
+    ctx.beginPath();
+    ctx.arc(finalPt.x, finalPt.y, 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -5855,34 +6160,34 @@ function createRenderer(canvas) {
     }
 
     // Drop shadow
-    ctx.fillStyle = 'rgba(16, 20, 26, 0.3)';
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
     ctx.beginPath();
     ctx.ellipse(cx, player.y + player.height - 2, 18, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Animated stepping shoes
-    ctx.fillStyle = '#2d1c13';
+    ctx.fillStyle = '#0f172a';
     ctx.beginPath();
     ctx.ellipse(cx - 7, player.y + player.height - 3 + stride * 3, 5, 3.2, 0, 0, Math.PI * 2);
     ctx.ellipse(cx + 7, player.y + player.height - 3 - stride * 3, 5, 3.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Chef coat / body
+    // Crisp modern chef jacket
     drawRoundedRect(ctx, player.x + 6, player.y + 12 + bob, player.width - 12, player.height - 15, 10);
     ctx.fillStyle =
       player.stunTimer > 0
-        ? '#e36b6b'
+        ? '#f87171'
         : player.slowTimer > 0
-          ? '#d6f1ff'
-          : '#ffffff';
+          ? '#bae6fd'
+          : '#f8fafc';
     ctx.fill();
-    ctx.strokeStyle = '#332419';
+    ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Alpine saffron-copper apron accent
+    // Modern cobalt-cyan studio apron
     drawRoundedRect(ctx, player.x + 11, player.y + 22 + bob, player.width - 22, 15, 4);
-    ctx.fillStyle = '#c95c2b';
+    ctx.fillStyle = '#0284c7';
     ctx.fill();
 
     // Chef head & directional gaze
@@ -5891,14 +6196,14 @@ function createRenderer(canvas) {
     ctx.beginPath();
     ctx.arc(cx, headY, 11, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#5a3a26';
+    ctx.strokeStyle = '#334155';
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
     if (fy > -0.45) {
       const lookX = fx * 3;
       const lookY = Math.max(-1.5, fy * 2);
-      ctx.fillStyle = '#241810';
+      ctx.fillStyle = '#0f172a';
       ctx.beginPath();
       ctx.arc(cx - 3.6 + lookX, headY + lookY, 1.5, 0, Math.PI * 2);
       ctx.arc(cx + 3.6 + lookX, headY + lookY, 1.5, 0, Math.PI * 2);
@@ -5907,37 +6212,69 @@ function createRenderer(canvas) {
 
     // Chef Toque Hat
     drawRoundedRect(ctx, cx - 10, player.y - 6 + bob, 20, 12, 5);
-    ctx.fillStyle = '#fffdf9';
+    ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.strokeStyle = '#c8b8a2';
+    ctx.strokeStyle = '#94a3b8';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Held ingredient / banana-leaf dish offset in facing direction
+    // Held ingredient tray (supports 1 to 3 ingredients!) or banana-leaf plated dish
     const holdX = cx + fx * 18;
     const holdY = player.y + 22 + bob + fy * 14;
-    if (player.heldIngredientId) {
-      const ing = getIngredientById(player.heldIngredientId);
-      ctx.fillStyle = ing ? ing.color : '#f5c26b';
-      ctx.beginPath();
-      ctx.arc(holdX, holdY, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+    const held = getHeldIngredients(player);
+    if (!player.heldDish && held.length > 0) {
+      if (held.length === 1) {
+        const ing = getIngredientById(held[0]);
+        ctx.fillStyle = ing ? ing.color : '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(holdX, holdY, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
 
-      if (ing) {
-        ctx.fillStyle = '#fff8ea';
-        ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+        if (ing) {
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(ing.shortLabel, holdX, holdY + 17);
+        }
+      } else {
+        const spacing = 14;
+        const trayW = held.length * spacing + 12;
+        drawRoundedRect(ctx, holdX - trayW * 0.5, holdY - 10, trayW, 20, 9);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        const startOx = holdX - ((held.length - 1) * spacing) * 0.5;
+        held.forEach((ingId, idx) => {
+          const ing = getIngredientById(ingId);
+          ctx.fillStyle = ing ? ing.color : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(startOx + idx * spacing, holdY, 6.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        });
+
+        const comboLabel = held
+          .map((id) => getIngredientById(id)?.shortLabel || id)
+          .join('+');
+        ctx.fillStyle = '#e0f2fe';
+        ctx.font = 'bold 8.5px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(ing.shortLabel, holdX, holdY + 17);
+        ctx.fillText(comboLabel, holdX, holdY + 18);
       }
     } else if (player.heldDish) {
       drawBananaLeafDish(player.heldDish.recipeId, holdX, holdY, 0.78);
       drawRisingDishSteam(holdX, holdY - 6, elapsed, 0.78);
       const heldRecipe = getRecipeById(player.heldDish.recipeId);
       if (heldRecipe) {
-        ctx.fillStyle = '#d4f5bd';
+        ctx.fillStyle = '#6ee7b7';
         ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(heldRecipe.name, holdX, holdY + 18);
@@ -5948,14 +6285,14 @@ function createRenderer(canvas) {
     const tagLabel = chefTitle || player.designation || 'Chef Guest';
     const isMaster = tagLabel.startsWith('Master Mountain Chef');
     const pillW = Math.max(70, Math.min(220, tagLabel.length * 6.5 + 20));
-    drawRoundedRect(ctx, cx - pillW * 0.5, player.y - 27 + bob, pillW, 17, 6);
-    ctx.fillStyle = isMaster ? 'rgba(44, 29, 10, 0.94)' : 'rgba(18, 29, 41, 0.88)';
+    drawRoundedRect(ctx, cx - pillW * 0.5, player.y - 27 + bob, pillW, 17, 7);
+    ctx.fillStyle = isMaster ? 'rgba(30, 27, 12, 0.94)' : 'rgba(15, 23, 42, 0.9)';
     ctx.fill();
-    ctx.strokeStyle = isMaster ? '#f6cc5e' : '#d49b4b';
+    ctx.strokeStyle = isMaster ? '#fbbf24' : '#38bdf8';
     ctx.lineWidth = isMaster ? 1.6 : 1.2;
     ctx.stroke();
 
-    ctx.fillStyle = isMaster ? '#ffefba' : '#f8ead6';
+    ctx.fillStyle = isMaster ? '#fef08a' : '#f1f5f9';
     ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(tagLabel, cx, player.y - 15 + bob);
@@ -6497,6 +6834,8 @@ const { loadProgress,
 const { TOTAL_LEVELS, getLevelConfig } = __mod_level;
 const { combineAndPlateIngredients,
   evaluateIngredientPlacement,
+  evaluateMultiIngredientPlacement,
+  findMatchingRecipe,
   getIngredientById,
   getRecipeById,
   getRecipesForPool,
@@ -6506,9 +6845,11 @@ const { STATION_TYPES,
   createDefaultKitchenLayout,
   createPlatedDish,
   createPlayerChef,
+  getHeldIngredients,
   updatePlayerChef } = __mod_entities;
 const { computeStationApproachPoint,
   findNearestInteractable,
+  findShortestPath,
   findStationAtPoint,
   withinProximityRadius } = __mod_collision;
 const { HAZARD_EFFECTS, HAZARD_TYPES, createHazardEngine } = __mod_hazards;
@@ -7255,6 +7596,16 @@ function bootstrap() {
     }
   }
 
+  function syncPlayerHeldIngredients(player, nextList) {
+    const cleaned = Array.isArray(nextList) ? nextList.filter(Boolean).slice(0, 3) : [];
+    player.heldIngredients = cleaned;
+    player.heldIngredientId = cleaned.length > 0 ? cleaned[cleaned.length - 1] : null;
+    if (!player.heldDish) {
+      player.heldType = cleaned.length > 0 ? 'INGREDIENT' : null;
+    }
+    return cleaned;
+  }
+
   function interactWithStation(station) {
     const player = gameState.player;
     if (!player || !station) return false;
@@ -7285,19 +7636,81 @@ function bootstrap() {
 
     if (station.type === STATION_TYPES.INGREDIENT_BIN) {
       if (!player.heldDish) {
+        const held = getHeldIngredients(player);
+        const maxCarry = player.maxHeldIngredients || 3;
         const ing = getIngredientById(station.ingredientId);
-        const swapped = Boolean(player.heldIngredientId);
-        player.heldIngredientId = station.ingredientId;
-        player.heldType = 'INGREDIENT';
-        audio.playPickup();
-        spawnFloatingText(
-          `${swapped ? 'Swapped:' : 'Picked'} ${ing?.shortLabel || station.ingredientId}`,
-          stCenterX,
-          stTopY,
-          { duration: 0.9, borderColor: '#d49b4b' }
-        );
-        return true;
+
+        if (held.includes(station.ingredientId)) {
+          audio.playChime();
+          spawnFloatingText(
+            `Carrying ${ing?.shortLabel || station.ingredientId} (${held.length}/${maxCarry})`,
+            stCenterX,
+            stTopY,
+            { duration: 0.8, borderColor: '#38bdf8' }
+          );
+          return false;
+        }
+
+        if (held.length === 0) {
+          syncPlayerHeldIngredients(player, [station.ingredientId]);
+          audio.playPickup();
+          spawnFloatingText(
+            `Picked ${ing?.shortLabel || station.ingredientId} (1/${maxCarry})`,
+            stCenterX,
+            stTopY,
+            { duration: 0.9, borderColor: '#38bdf8' }
+          );
+          return true;
+        }
+
+        const candidate = [...held, station.ingredientId];
+        const multiEval = evaluateMultiIngredientPlacement([], candidate, levelCfg.recipePool);
+
+        if (multiEval.ok && held.length < maxCarry) {
+          const updated = syncPlayerHeldIngredients(player, candidate);
+          audio.playPickup();
+          const readyTag =
+            multiEval.matchedRecipe && multiEval.canAutoComplete
+              ? ` • Ready!`
+              : '';
+          spawnFloatingText(
+            `+${ing?.shortLabel || station.ingredientId} (${updated.length}/${maxCarry})${readyTag}`,
+            stCenterX,
+            stTopY,
+            {
+              duration: 0.95,
+              borderColor: multiEval.matchedRecipe ? '#34d399' : '#38bdf8',
+            }
+          );
+          return true;
+        }
+
+        if (held.length === 1) {
+          syncPlayerHeldIngredients(player, [station.ingredientId]);
+          audio.playPickup();
+          spawnFloatingText(
+            `Swapped: ${ing?.shortLabel || station.ingredientId} (1/${maxCarry})`,
+            stCenterX,
+            stTopY,
+            { duration: 0.9, borderColor: '#f59e0b' }
+          );
+          return true;
+        }
+
+        audio.playError();
+        const errText =
+          held.length >= maxCarry
+            ? `Tray full (${maxCarry}/${maxCarry})! Head to Prep`
+            : `${multiEval.message || 'Pair mismatch!'} [Q] Clear`;
+        spawnFloatingText(errText, stCenterX, stTopY, {
+          duration: 1.15,
+          color: '#ffe0d4',
+          bgColor: 'rgba(15, 23, 42, 0.94)',
+          borderColor: '#f87171',
+        });
+        return false;
       }
+
       audio.playError();
       spawnFloatingText('Serve or plate dish first!', stCenterX, stTopY, {
         duration: 1.0,
@@ -7307,26 +7720,22 @@ function bootstrap() {
       return false;
     }
 
-    if (station.type === STATION_TYPES.TRASH_BIN) {
-      if (player.heldIngredientId || player.heldDish) {
-        player.heldIngredientId = null;
+    if (
+      station.type === STATION_TYPES.PREP_COUNTER ||
+      station.type === STATION_TYPES.PLATING_COUNTER
+    ) {
+      const held = getHeldIngredients(player);
+
+      if (station.type === STATION_TYPES.PLATING_COUNTER && player.heldDish && !station.platedDish) {
+        station.platedDish = player.heldDish;
         player.heldDish = null;
         player.heldType = null;
         audio.playChime();
-        spawnFloatingText('Composted!', stCenterX, stTopY, {
-          duration: 0.85,
-          borderColor: '#6ec274',
-        });
+        spawnFloatingText('Staged on Banana Leaf', stCenterX, stTopY, { duration: 0.9 });
         return true;
       }
-      return false;
-    }
 
-    if (
-      station.type === STATION_TYPES.PREP_COUNTER ||
-      station.type === STATION_TYPES.STOVE
-    ) {
-      if (station.platedDish && !player.heldIngredientId && !player.heldDish) {
+      if (station.platedDish && held.length === 0 && !player.heldDish) {
         const recipe = getRecipeById(station.platedDish.recipeId);
         player.heldDish = station.platedDish;
         player.heldType = 'DISH';
@@ -7339,16 +7748,16 @@ function bootstrap() {
           `Plated ${recipe?.name || 'Dish'}`,
           stCenterX,
           stTopY,
-          { duration: 1.0, color: '#d4f5bd', borderColor: '#69d48b' }
+          { duration: 1.0, color: '#d4f5bd', borderColor: '#34d399' }
         );
         return true;
       }
 
-      if (player.heldIngredientId && !station.platedDish) {
+      if (held.length > 0 && !station.platedDish) {
         const poolIds = levelCfg.recipePool;
-        const evaluation = evaluateIngredientPlacement(
+        const evaluation = evaluateMultiIngredientPlacement(
           station.ingredients,
-          player.heldIngredientId,
+          held,
           poolIds
         );
 
@@ -7358,26 +7767,35 @@ function bootstrap() {
           spawnFloatingText(evaluation.message, stCenterX, stTopY, {
             duration: 1.45,
             color: '#ffe0d4',
-            bgColor: 'rgba(62, 24, 20, 0.94)',
-            borderColor: '#f07154',
+            bgColor: 'rgba(15, 23, 42, 0.94)',
+            borderColor: '#f87171',
           });
           return false;
         }
 
-        const addedIng = getIngredientById(player.heldIngredientId);
+        const addedLabels = held
+          .map((id) => getIngredientById(id)?.shortLabel || id)
+          .join(' + ');
         station.ingredients = evaluation.nextIngredients;
-        player.heldIngredientId = null;
-        player.heldType = null;
-
-        if (station.type === STATION_TYPES.STOVE) {
-          audio.playSizzle();
-        } else if (!evaluation.canAutoComplete) {
-          audio.playChime();
-        }
+        syncPlayerHeldIngredients(player, []);
 
         if (evaluation.matchedRecipe) {
           station.matchedRecipeId = evaluation.matchedRecipe.id;
-          if (evaluation.canAutoComplete) {
+          const waitingWantExtension = gameState.activeCustomers.some((cust) => {
+            if (cust.state === 'LEAVING' || cust.recipeId === evaluation.matchedRecipe.id) {
+              return false;
+            }
+            const r = getRecipeById(cust.recipeId);
+            return Boolean(
+              r &&
+                r.ingredients.length > evaluation.nextIngredients.length &&
+                evaluation.nextIngredients.every((id) => r.ingredients.includes(id))
+            );
+          });
+          const shouldAutoPlate =
+            evaluation.canAutoComplete || (held.length >= 2 && !waitingWantExtension);
+
+          if (shouldAutoPlate) {
             station.platedDish = createPlatedDish(evaluation.matchedRecipe.id, station.x, station.y);
             station.status = 'READY';
             audio.playCombine();
@@ -7390,28 +7808,30 @@ function bootstrap() {
               `${evaluation.matchedRecipe.name} Ready!`,
               stCenterX,
               stTopY,
-              { duration: 1.25, color: '#d4f5bd', borderColor: '#69d48b' }
+              { duration: 1.25, color: '#d4f5bd', borderColor: '#34d399' }
             );
           } else {
+            audio.playChime();
             station.status = 'MIXING';
             spawnFloatingText(
               `${evaluation.matchedRecipe.name} Ready (or +1)`,
               stCenterX,
               stTopY,
-              { duration: 1.2, color: '#ffeaa8', borderColor: '#ffd56b' }
+              { duration: 1.2, color: '#ffeaa8', borderColor: '#fbbf24' }
             );
           }
         } else {
+          audio.playChime();
           station.status = 'MIXING';
-          spawnFloatingText(`+ ${addedIng?.shortLabel || 'Ingredient'}`, stCenterX, stTopY, {
+          spawnFloatingText(`+ ${addedLabels}`, stCenterX, stTopY, {
             duration: 0.9,
           });
         }
         return true;
       }
 
-      // Empty hands while a valid 2-ingredient recipe is ready to combine & plate manually
-      if (!player.heldIngredientId && !player.heldDish && station.ingredients.length >= 2) {
+      // Empty hands while a valid recipe is ready to combine & plate manually
+      if (held.length === 0 && !player.heldDish && station.ingredients.length >= 2) {
         const combined = combineAndPlateIngredients(station.ingredients, levelCfg.recipePool);
         if (combined.ok) {
           player.heldDish = createPlatedDish(combined.recipe.id, player.x, player.y);
@@ -7428,44 +7848,23 @@ function bootstrap() {
           spawnFloatingText(`Plated ${combined.dishName}!`, stCenterX, stTopY, {
             duration: 1.1,
             color: '#d4f5bd',
-            borderColor: '#69d48b',
+            borderColor: '#34d399',
           });
           return true;
         }
       }
 
-      // Holding dish and trying to place on busy prep station
-      if (player.heldDish || (player.heldIngredientId && station.platedDish)) {
+      // Holding dish or ingredients when station already holds a finished dish
+      if (player.heldDish || (held.length > 0 && station.platedDish)) {
         station.invalidFlashTimer = 0.5;
         audio.playError();
         spawnFloatingText('Take plated dish first!', stCenterX, stTopY, {
           duration: 1.0,
           color: '#ffe0d4',
-          borderColor: '#f07154',
+          borderColor: '#f87171',
         });
       }
 
-      return false;
-    }
-
-    if (station.type === STATION_TYPES.PLATING_COUNTER) {
-      if (player.heldDish && !station.platedDish) {
-        station.platedDish = player.heldDish;
-        player.heldDish = null;
-        player.heldType = null;
-        audio.playChime();
-        spawnFloatingText('Staged on Banana Leaf', stCenterX, stTopY, { duration: 0.9 });
-        return true;
-      }
-      if (!player.heldDish && !player.heldIngredientId && station.platedDish) {
-        const recipe = getRecipeById(station.platedDish.recipeId);
-        player.heldDish = station.platedDish;
-        player.heldType = 'DISH';
-        station.platedDish = null;
-        audio.playChime();
-        spawnFloatingText(`Picked ${recipe?.name || 'Dish'}`, stCenterX, stTopY, { duration: 0.9 });
-        return true;
-      }
       return false;
     }
 
@@ -7590,6 +7989,31 @@ function bootstrap() {
     return false;
   }
 
+  function setChefNavigationPath(player, goalPoint, pendingStationId = null) {
+    if (!player || !goalPoint) return;
+    const startCenter = {
+      x: player.x + player.width * 0.5,
+      y: player.y + player.height * 0.5,
+    };
+    const path = findShortestPath(
+      startCenter,
+      goalPoint,
+      gameState.stations,
+      layout.floorBounds,
+      player.width,
+      player.height
+    );
+    if (path.length > 0) {
+      player.moveTarget = path[0];
+      player.pathQueue = path.slice(1);
+    } else {
+      player.moveTarget = { x: goalPoint.x, y: goalPoint.y };
+      player.pathQueue = [];
+    }
+    player.pendingStationId = pendingStationId;
+    player.stallTimer = 0;
+  }
+
   function handleCanvasClick(event) {
     if (event.button !== 0) return;
     if (gameState.gamePhase !== GAME_PHASES.PLAYING) return;
@@ -7603,6 +8027,7 @@ function bootstrap() {
     if (clickedStation) {
       if (withinProximityRadius(player, clickedStation, clickedStation.interactionRadius)) {
         player.moveTarget = null;
+        player.pathQueue = [];
         player.pendingStationId = null;
         interactWithStation(clickedStation);
       } else {
@@ -7613,24 +8038,21 @@ function bootstrap() {
           layout.floorBounds
         );
         if (approach) {
-          player.moveTarget = approach;
-          player.pendingStationId = clickedStation.id;
-          player.stallTimer = 0;
+          setChefNavigationPath(player, approach, clickedStation.id);
         }
       }
       return;
     }
 
-    // Open-floor click-to-move within kitchen arena bounds
+    // Open-floor click/touch: shortest obstacle-free A* path within arena bounds
     const fb = layout.floorBounds;
     const halfW = player.width * 0.5;
     const halfH = player.height * 0.5;
-    player.moveTarget = {
+    const clampedGoal = {
       x: Math.max(fb.x + halfW, Math.min(fb.x + fb.width - halfW, world.x)),
       y: Math.max(fb.y + halfH, Math.min(fb.y + fb.height - halfH, world.y)),
     };
-    player.pendingStationId = null;
-    player.stallTimer = 0;
+    setChefNavigationPath(player, clampedGoal, null);
   }
 
   function toggleMute() {
@@ -7654,7 +8076,7 @@ function bootstrap() {
     audio.unlock();
     els.overlayModal?.classList.add('is-hidden');
     loadShiftArena(gameState.currentLevel || 1, GAME_PHASES.PLAYING);
-    headChef.say('Fresh tawa, fresh start! Let us ace this shift!', {
+    headChef.say('Fresh counter, fresh start! Let us ace this shift!', {
       tag: 'RESTART',
       mood: 'excited',
       duration: 4,
@@ -7704,8 +8126,8 @@ function bootstrap() {
         gameState.gamePhase === GAME_PHASES.PLAYING
       ) {
         if (!event.repeat && gameState.player) {
-          if (gameState.player.heldIngredientId || gameState.player.heldDish) {
-            gameState.player.heldIngredientId = null;
+          if (getHeldIngredients(gameState.player).length > 0 || gameState.player.heldDish) {
+            syncPlayerHeldIngredients(gameState.player, []);
             gameState.player.heldDish = null;
             gameState.player.heldType = null;
             audio.playChime();
@@ -7890,6 +8312,7 @@ function bootstrap() {
           withinProximityRadius(player, targetStation, targetStation.interactionRadius))
       ) {
         player.moveTarget = null;
+        player.pathQueue = [];
         player.pendingStationId = null;
         interactWithStation(targetStation);
       }
@@ -7987,7 +8410,7 @@ function bootstrap() {
             borderColor: '#6ad1f8',
           });
         } else if (hz?.type === HAZARD_TYPES.HOT_PAN_FLARE) {
-          spawnFloatingText(hz?.shape === 'TILE' ? 'Hot Stone!' : 'Tawa Heat!', px, py, {
+          spawnFloatingText(hz?.shape === 'TILE' ? 'Hot Tile!' : 'Thermal Flare!', px, py, {
             duration: 0.95,
             color: '#ffe2c2',
             borderColor: '#ff8a47',

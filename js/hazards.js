@@ -159,7 +159,7 @@ const GUST_CORRIDORS = Object.freeze([
 const CHILLABLE_STATION_TYPES = new Set([
   'INGREDIENT_BIN',
   'PREP_COUNTER',
-  'STOVE',
+  'PLATING_COUNTER',
 ]);
 
 function clamp(val, min, max) {

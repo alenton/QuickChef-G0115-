@@ -4,6 +4,7 @@
  * onboarding rules, mountain-lodge banter, combo cheers, and hazard alerts.
  */
 
+import { getHeldIngredients } from './entities.js';
 import { getIngredientById, getRecipeById } from './recipes.js';
 
 export const HEAD_CHEF_MOODS = Object.freeze({
@@ -154,13 +155,13 @@ export function buildIntroSequence(chefDesignation = 'Chef Guest', levelConfig =
       tag: 'COOKING 101',
       mood: HEAD_CHEF_MOODS.EXCITED,
       duration: 7.5,
-      text: 'Grab South Indian staples from the copper & stone bins with WASD + Space/E! Mix at the Central Prep Counter or cook at the Dosa Tawa & Hearth Stove!',
+      text: 'Grab 2 or 3 ingredients at once from the culinary pods using click-to-path or WASD + Space/E! Mix them at the Central Prep Counter!',
     },
     {
       tag: 'BANANA LEAF SERVICE',
       mood: HEAD_CHEF_MOODS.CHEERFUL,
       duration: 7.5,
-      text: 'Plate dishes onto fresh green Banana Leaves and serve matching guests at the top Service Counter! Compost mistakes at the Compost Bin, and dodge steam & frost!',
+      text: 'Plate dishes onto fresh Banana Leaves at the Plating Counter and serve guests at the top Service Counter while dodging frost & mist!',
     },
     {
       tag: `SHIFT ${shiftNum}`,
@@ -881,9 +882,10 @@ export function computeLevel1TutorialGuide(state) {
     };
   }
 
-  // Step 2 / Step 3: A prep or stove station already holds 1 ingredient
+  // Step 2 / Step 3: A prep or plating station already holds 1+ ingredient(s)
+  const held = getHeldIngredients(player);
   const partialStation = stations.find(
-    (s) => (s.type === 'PREP_COUNTER' || s.type === 'STOVE') && s.ingredients?.length === 1
+    (s) => (s.type === 'PREP_COUNTER' || s.type === 'PLATING_COUNTER') && s.ingredients?.length >= 1
   );
   if (partialStation) {
     const ingAId = partialStation.ingredients[0];
@@ -894,17 +896,19 @@ export function computeLevel1TutorialGuide(state) {
         .map((id) => getRecipeById(id))
         .find((r) => r && r.ingredients.includes(ingAId));
 
-    const ingBId = matchingRecipe?.ingredients.find((id) => id !== ingAId);
+    const ingBId = matchingRecipe?.ingredients.find(
+      (id) => !partialStation.ingredients.includes(id)
+    );
     const ingB = getIngredientById(ingBId);
 
-    if (ingB && player.heldIngredientId === ingB.id) {
+    if (ingB && held.includes(ingB.id)) {
       return {
         stepNumber: 3,
         stepKey: `3_combine_${partialStation.id}_${ingB.id}`,
         targetStationId: partialStation.id,
         badgeText: 'STEP 3: COMBINE!',
         recipeName: matchingRecipe?.name || 'Dish',
-        instruction: `Combine ${ingB.shortLabel} at the ${partialStation.label} to make ${matchingRecipe?.name || 'the dish'}!`,
+        instruction: `Combine ${ingB.shortLabel} at the ${partialStation.label} to plate ${matchingRecipe?.name || 'the dish'}!`,
       };
     }
 
@@ -920,16 +924,31 @@ export function computeLevel1TutorialGuide(state) {
     }
   }
 
-  // Step 3a: Chef already picked Ingredient A -> guide to Central Prep Counter
-  if (player.heldIngredientId && prepCenter) {
-    const heldIng = getIngredientById(player.heldIngredientId);
+  // Step 3a / Multi-ingredient carry: Chef holds 2+ ingredients -> combine at Prep Counter!
+  if (held.length >= 2 && prepCenter) {
+    const labelSummary = held
+      .map((id) => getIngredientById(id)?.shortLabel || id)
+      .join(' + ');
     return {
       stepNumber: 3,
-      stepKey: `1_place_${prepCenter.id}_${player.heldIngredientId}`,
+      stepKey: `3_combine_${prepCenter.id}_${held.join('_')}`,
+      targetStationId: prepCenter.id,
+      badgeText: 'STEP 3: COMBINE!',
+      recipeName: '',
+      instruction: `Bring ${labelSummary} to the Central Prep Counter and press Space / E or Click!`,
+    };
+  }
+
+  // Step 3a: Chef already picked 1 ingredient -> guide to Central Prep Counter (or grab 2nd!)
+  if (held.length === 1 && prepCenter) {
+    const heldIng = getIngredientById(held[0]);
+    return {
+      stepNumber: 3,
+      stepKey: `1_place_${prepCenter.id}_${held[0]}`,
       targetStationId: prepCenter.id,
       badgeText: 'PLACE AT PREP!',
       recipeName: '',
-      instruction: `Bring ${heldIng?.shortLabel || 'ingredient'} to the Central Prep Counter and press Space / E!`,
+      instruction: `Grab another ingredient (up to 3!) or bring ${heldIng?.shortLabel || 'ingredient'} to the Prep Counter!`,
     };
   }
 

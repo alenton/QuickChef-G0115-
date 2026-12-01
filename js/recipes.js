@@ -302,6 +302,39 @@ export function evaluateIngredientPlacement(
 }
 
 /**
+ * Evaluates placing 1 to 3 carried ingredients simultaneously onto a Prep/Plating
+ * station containing `currentIngredients`.
+ */
+export function evaluateMultiIngredientPlacement(
+  currentIngredients = [],
+  addedIngredients = [],
+  allowedRecipeIds = null
+) {
+  let working = Array.isArray(currentIngredients) ? [...currentIngredients] : [];
+  let lastResult = null;
+  const toPlace = Array.isArray(addedIngredients) ? addedIngredients : [];
+
+  if (toPlace.length === 0) {
+    return {
+      ok: false,
+      reason: 'EMPTY',
+      message: 'Pick an ingredient first!',
+    };
+  }
+
+  for (let i = 0; i < toPlace.length; i += 1) {
+    const res = evaluateIngredientPlacement(working, toPlace[i], allowedRecipeIds);
+    if (!res.ok) {
+      return { ...res, failedIndex: i, failedIngredientId: toPlace[i] };
+    }
+    working = res.nextIngredients;
+    lastResult = res;
+  }
+
+  return lastResult;
+}
+
+/**
  * Combines 2-3 ingredients manually or automatically into a finished South Indian dish.
  */
 export function combineAndPlateIngredients(currentIngredients = [], allowedRecipeIds = null) {

@@ -41,12 +41,14 @@ export function createPlayerChef(x = 618, y = 480, designation = 'Chef Guest') {
     height: 44,
     vx: 0,
     vy: 0,
-    speed: 275,
+    speed: 430,
     facing: 'down',
     facingX: 0,
     facingY: 1,
     heldType: null, // 'INGREDIENT' | 'DISH' | null
     heldIngredientId: null,
+    heldIngredients: [], // multi-ingredient carry stack (up to 3 for 2- or 3-ing dishes)
+    maxHeldIngredients: 3,
     heldDish: null,
     stunTimer: 0,
     slipTimer: 0,
@@ -57,10 +59,23 @@ export function createPlayerChef(x = 618, y = 480, designation = 'Chef Guest') {
     hazardLabel: '',
     walkCycle: 0,
     interactRange: 84,
-    moveTarget: null, // { x, y } world center target for click-to-move
+    moveTarget: null, // { x, y } current waypoint world center target
+    pathQueue: [], // remaining A* waypoints for obstacle-free tap/click navigation
     pendingStationId: null,
     stallTimer: 0,
   };
+}
+
+/**
+ * Returns the normalized array of currently carried ingredient IDs (0..3),
+ * preserving backward compatibility with direct single heldIngredientId assignments.
+ */
+export function getHeldIngredients(player) {
+  if (!player) return [];
+  if (Array.isArray(player.heldIngredients) && player.heldIngredients.length > 0) {
+    return player.heldIngredients;
+  }
+  return player.heldIngredientId ? [player.heldIngredientId] : [];
 }
 
 export function resolveFacingDirection(dx, dy, fallback = 'down') {
@@ -101,7 +116,7 @@ export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt)
     return { arrivedAtTarget: false };
   }
 
-  const slowScale = player.slowTimer > 0 ? Math.max(0.25, Math.min(1, player.slowFactor || 0.5)) : 1;
+  const slowScale = player.slowTimer > 0 ? Math.max(0.52, Math.min(1, player.slowFactor || 0.6)) : 1;
   const effectiveSpeed = player.speed * slowScale;
 
   let dirX = keyboardVec?.x || 0;
@@ -109,36 +124,53 @@ export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt)
   const hasKeyboardMove = dirX !== 0 || dirY !== 0;
   let arrivedAtTarget = false;
 
-  // Keyboard input immediately takes priority over click-to-move
+  // Keyboard input immediately takes priority over click-to-move & clears path waypoints
   if (hasKeyboardMove) {
     player.moveTarget = null;
+    player.pathQueue = [];
     player.pendingStationId = null;
     player.stallTimer = 0;
     const len = Math.hypot(dirX, dirY) || 1;
     dirX /= len;
     dirY /= len;
-  } else if (player.moveTarget) {
-    const center = getEntityCenter(player);
-    const dx = player.moveTarget.x - center.x;
-    const dy = player.moveTarget.y - center.y;
-    const dist = distanceBetweenPoints(center.x, center.y, player.moveTarget.x, player.moveTarget.y);
+  } else {
+    if (!player.moveTarget && Array.isArray(player.pathQueue) && player.pathQueue.length > 0) {
+      player.moveTarget = player.pathQueue.shift();
+    }
 
-    if (dist <= 6) {
-      player.moveTarget = null;
-      player.stallTimer = 0;
-      arrivedAtTarget = true;
-      dirX = 0;
-      dirY = 0;
-    } else {
-      dirX = dx / dist;
-      dirY = dy / dist;
+    if (player.moveTarget) {
+      const center = getEntityCenter(player);
+      const hasMoreWaypoints = Array.isArray(player.pathQueue) && player.pathQueue.length > 0;
+      const arriveThreshold = hasMoreWaypoints ? 12 : 6;
+      let dist = distanceBetweenPoints(center.x, center.y, player.moveTarget.x, player.moveTarget.y);
 
-      // Prevent snapping past target on single frame
-      const maxStep = effectiveSpeed * dt;
-      if (dist < maxStep && maxStep > 0) {
-        const scale = dist / maxStep;
-        dirX *= scale;
-        dirY *= scale;
+      while (dist <= arriveThreshold && Array.isArray(player.pathQueue) && player.pathQueue.length > 0) {
+        player.moveTarget = player.pathQueue.shift();
+        dist = distanceBetweenPoints(center.x, center.y, player.moveTarget.x, player.moveTarget.y);
+      }
+
+      const finalThreshold = Array.isArray(player.pathQueue) && player.pathQueue.length > 0 ? 12 : 6;
+      if (dist <= finalThreshold) {
+        player.moveTarget = null;
+        player.pathQueue = [];
+        player.stallTimer = 0;
+        arrivedAtTarget = true;
+        dirX = 0;
+        dirY = 0;
+      } else {
+        const dx = player.moveTarget.x - center.x;
+        const dy = player.moveTarget.y - center.y;
+        dirX = dx / dist;
+        dirY = dy / dist;
+
+        // Prevent snapping past final destination on a single frame
+        const hasRemaining = Array.isArray(player.pathQueue) && player.pathQueue.length > 0;
+        const maxStep = effectiveSpeed * dt;
+        if (!hasRemaining && dist < maxStep && maxStep > 0) {
+          const scale = dist / maxStep;
+          dirX *= scale;
+          dirY *= scale;
+        }
       }
     }
   }
@@ -151,7 +183,7 @@ export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt)
     player.facingX = dirX / norm;
     player.facingY = dirY / norm;
     player.facing = resolveFacingDirection(player.facingX, player.facingY, player.facing);
-    player.walkCycle += dt * (13 * slowScale);
+    player.walkCycle += dt * (16 * slowScale);
   }
 
   const prevX = player.x;
@@ -176,6 +208,7 @@ export function updatePlayerChef(player, keyboardVec, stations, floorBounds, dt)
       player.stallTimer += dt;
       if (player.stallTimer >= 0.18) {
         player.moveTarget = null;
+        player.pathQueue = [];
         player.pendingStationId = null;
         player.stallTimer = 0;
         player.vx = 0;
@@ -418,58 +451,28 @@ export function createDefaultKitchenLayout(levelConfig) {
     return { slotIndex, x: customerX, y: 120 };
   });
 
-  // 2. Central Kitchen Island: Dosa Tawa (Left), Central Prep Counter (Center), Hearth Stove (Right)
-  //    86px walkways between stations so the 44px chef navigates freely without snagging.
+  // 2. Clean Minimal Kitchen Island: ONLY Central Prep Counter & Banana-Leaf Plating Counter
+  //    Wide unobstructed walkways on left, right, upper, and lower lanes.
   stations.push(
-    createStation({
-      id: 'stove_1',
-      type: STATION_TYPES.STOVE,
-      label: 'Dosa Tawa',
-      x: 386,
-      y: 386,
-      width: 92,
-      height: 68,
-    }),
     createStation({
       id: 'prep_center',
       type: STATION_TYPES.PREP_COUNTER,
       label: 'Prep Counter',
-      x: 564,
-      y: 380,
-      width: 152,
+      x: 560,
+      y: 372,
+      width: 160,
       height: 76,
-      interactionRadius: 98,
+      interactionRadius: 102,
     }),
-    createStation({
-      id: 'stove_2',
-      type: STATION_TYPES.STOVE,
-      label: 'Hearth Stove',
-      x: 802,
-      y: 386,
-      width: 92,
-      height: 68,
-    })
-  );
-
-  // 3. Bottom Pass: Banana Leaf Plating Station & Compost/Trash Bin
-  stations.push(
     createStation({
       id: 'plate_1',
       type: STATION_TYPES.PLATING_COUNTER,
-      label: 'Banana Leaves',
-      x: 584,
-      y: 558,
-      width: 112,
-      height: 60,
-    }),
-    createStation({
-      id: 'trash_1',
-      type: STATION_TYPES.TRASH_BIN,
-      label: 'Compost Bin',
-      x: 938,
+      label: 'Plating Counter',
+      x: 568,
       y: 556,
-      width: 88,
-      height: 62,
+      width: 144,
+      height: 60,
+      interactionRadius: 96,
     })
   );
 

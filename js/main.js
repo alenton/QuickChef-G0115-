@@ -33,6 +33,8 @@ import { TOTAL_LEVELS, getLevelConfig } from './level.js';
 import {
   combineAndPlateIngredients,
   evaluateIngredientPlacement,
+  evaluateMultiIngredientPlacement,
+  findMatchingRecipe,
   getIngredientById,
   getRecipeById,
   getRecipesForPool,
@@ -44,11 +46,13 @@ import {
   createDefaultKitchenLayout,
   createPlatedDish,
   createPlayerChef,
+  getHeldIngredients,
   updatePlayerChef,
 } from './entities.js';
 import {
   computeStationApproachPoint,
   findNearestInteractable,
+  findShortestPath,
   findStationAtPoint,
   withinProximityRadius,
 } from './collision.js';
@@ -798,6 +802,16 @@ export function bootstrap() {
     }
   }
 
+  function syncPlayerHeldIngredients(player, nextList) {
+    const cleaned = Array.isArray(nextList) ? nextList.filter(Boolean).slice(0, 3) : [];
+    player.heldIngredients = cleaned;
+    player.heldIngredientId = cleaned.length > 0 ? cleaned[cleaned.length - 1] : null;
+    if (!player.heldDish) {
+      player.heldType = cleaned.length > 0 ? 'INGREDIENT' : null;
+    }
+    return cleaned;
+  }
+
   function interactWithStation(station) {
     const player = gameState.player;
     if (!player || !station) return false;
@@ -828,19 +842,81 @@ export function bootstrap() {
 
     if (station.type === STATION_TYPES.INGREDIENT_BIN) {
       if (!player.heldDish) {
+        const held = getHeldIngredients(player);
+        const maxCarry = player.maxHeldIngredients || 3;
         const ing = getIngredientById(station.ingredientId);
-        const swapped = Boolean(player.heldIngredientId);
-        player.heldIngredientId = station.ingredientId;
-        player.heldType = 'INGREDIENT';
-        audio.playPickup();
-        spawnFloatingText(
-          `${swapped ? 'Swapped:' : 'Picked'} ${ing?.shortLabel || station.ingredientId}`,
-          stCenterX,
-          stTopY,
-          { duration: 0.9, borderColor: '#d49b4b' }
-        );
-        return true;
+
+        if (held.includes(station.ingredientId)) {
+          audio.playChime();
+          spawnFloatingText(
+            `Carrying ${ing?.shortLabel || station.ingredientId} (${held.length}/${maxCarry})`,
+            stCenterX,
+            stTopY,
+            { duration: 0.8, borderColor: '#38bdf8' }
+          );
+          return false;
+        }
+
+        if (held.length === 0) {
+          syncPlayerHeldIngredients(player, [station.ingredientId]);
+          audio.playPickup();
+          spawnFloatingText(
+            `Picked ${ing?.shortLabel || station.ingredientId} (1/${maxCarry})`,
+            stCenterX,
+            stTopY,
+            { duration: 0.9, borderColor: '#38bdf8' }
+          );
+          return true;
+        }
+
+        const candidate = [...held, station.ingredientId];
+        const multiEval = evaluateMultiIngredientPlacement([], candidate, levelCfg.recipePool);
+
+        if (multiEval.ok && held.length < maxCarry) {
+          const updated = syncPlayerHeldIngredients(player, candidate);
+          audio.playPickup();
+          const readyTag =
+            multiEval.matchedRecipe && multiEval.canAutoComplete
+              ? ` • Ready!`
+              : '';
+          spawnFloatingText(
+            `+${ing?.shortLabel || station.ingredientId} (${updated.length}/${maxCarry})${readyTag}`,
+            stCenterX,
+            stTopY,
+            {
+              duration: 0.95,
+              borderColor: multiEval.matchedRecipe ? '#34d399' : '#38bdf8',
+            }
+          );
+          return true;
+        }
+
+        if (held.length === 1) {
+          syncPlayerHeldIngredients(player, [station.ingredientId]);
+          audio.playPickup();
+          spawnFloatingText(
+            `Swapped: ${ing?.shortLabel || station.ingredientId} (1/${maxCarry})`,
+            stCenterX,
+            stTopY,
+            { duration: 0.9, borderColor: '#f59e0b' }
+          );
+          return true;
+        }
+
+        audio.playError();
+        const errText =
+          held.length >= maxCarry
+            ? `Tray full (${maxCarry}/${maxCarry})! Head to Prep`
+            : `${multiEval.message || 'Pair mismatch!'} [Q] Clear`;
+        spawnFloatingText(errText, stCenterX, stTopY, {
+          duration: 1.15,
+          color: '#ffe0d4',
+          bgColor: 'rgba(15, 23, 42, 0.94)',
+          borderColor: '#f87171',
+        });
+        return false;
       }
+
       audio.playError();
       spawnFloatingText('Serve or plate dish first!', stCenterX, stTopY, {
         duration: 1.0,
@@ -850,26 +926,22 @@ export function bootstrap() {
       return false;
     }
 
-    if (station.type === STATION_TYPES.TRASH_BIN) {
-      if (player.heldIngredientId || player.heldDish) {
-        player.heldIngredientId = null;
+    if (
+      station.type === STATION_TYPES.PREP_COUNTER ||
+      station.type === STATION_TYPES.PLATING_COUNTER
+    ) {
+      const held = getHeldIngredients(player);
+
+      if (station.type === STATION_TYPES.PLATING_COUNTER && player.heldDish && !station.platedDish) {
+        station.platedDish = player.heldDish;
         player.heldDish = null;
         player.heldType = null;
         audio.playChime();
-        spawnFloatingText('Composted!', stCenterX, stTopY, {
-          duration: 0.85,
-          borderColor: '#6ec274',
-        });
+        spawnFloatingText('Staged on Banana Leaf', stCenterX, stTopY, { duration: 0.9 });
         return true;
       }
-      return false;
-    }
 
-    if (
-      station.type === STATION_TYPES.PREP_COUNTER ||
-      station.type === STATION_TYPES.STOVE
-    ) {
-      if (station.platedDish && !player.heldIngredientId && !player.heldDish) {
+      if (station.platedDish && held.length === 0 && !player.heldDish) {
         const recipe = getRecipeById(station.platedDish.recipeId);
         player.heldDish = station.platedDish;
         player.heldType = 'DISH';
@@ -882,16 +954,16 @@ export function bootstrap() {
           `Plated ${recipe?.name || 'Dish'}`,
           stCenterX,
           stTopY,
-          { duration: 1.0, color: '#d4f5bd', borderColor: '#69d48b' }
+          { duration: 1.0, color: '#d4f5bd', borderColor: '#34d399' }
         );
         return true;
       }
 
-      if (player.heldIngredientId && !station.platedDish) {
+      if (held.length > 0 && !station.platedDish) {
         const poolIds = levelCfg.recipePool;
-        const evaluation = evaluateIngredientPlacement(
+        const evaluation = evaluateMultiIngredientPlacement(
           station.ingredients,
-          player.heldIngredientId,
+          held,
           poolIds
         );
 
@@ -901,26 +973,35 @@ export function bootstrap() {
           spawnFloatingText(evaluation.message, stCenterX, stTopY, {
             duration: 1.45,
             color: '#ffe0d4',
-            bgColor: 'rgba(62, 24, 20, 0.94)',
-            borderColor: '#f07154',
+            bgColor: 'rgba(15, 23, 42, 0.94)',
+            borderColor: '#f87171',
           });
           return false;
         }
 
-        const addedIng = getIngredientById(player.heldIngredientId);
+        const addedLabels = held
+          .map((id) => getIngredientById(id)?.shortLabel || id)
+          .join(' + ');
         station.ingredients = evaluation.nextIngredients;
-        player.heldIngredientId = null;
-        player.heldType = null;
-
-        if (station.type === STATION_TYPES.STOVE) {
-          audio.playSizzle();
-        } else if (!evaluation.canAutoComplete) {
-          audio.playChime();
-        }
+        syncPlayerHeldIngredients(player, []);
 
         if (evaluation.matchedRecipe) {
           station.matchedRecipeId = evaluation.matchedRecipe.id;
-          if (evaluation.canAutoComplete) {
+          const waitingWantExtension = gameState.activeCustomers.some((cust) => {
+            if (cust.state === 'LEAVING' || cust.recipeId === evaluation.matchedRecipe.id) {
+              return false;
+            }
+            const r = getRecipeById(cust.recipeId);
+            return Boolean(
+              r &&
+                r.ingredients.length > evaluation.nextIngredients.length &&
+                evaluation.nextIngredients.every((id) => r.ingredients.includes(id))
+            );
+          });
+          const shouldAutoPlate =
+            evaluation.canAutoComplete || (held.length >= 2 && !waitingWantExtension);
+
+          if (shouldAutoPlate) {
             station.platedDish = createPlatedDish(evaluation.matchedRecipe.id, station.x, station.y);
             station.status = 'READY';
             audio.playCombine();
@@ -933,28 +1014,30 @@ export function bootstrap() {
               `${evaluation.matchedRecipe.name} Ready!`,
               stCenterX,
               stTopY,
-              { duration: 1.25, color: '#d4f5bd', borderColor: '#69d48b' }
+              { duration: 1.25, color: '#d4f5bd', borderColor: '#34d399' }
             );
           } else {
+            audio.playChime();
             station.status = 'MIXING';
             spawnFloatingText(
               `${evaluation.matchedRecipe.name} Ready (or +1)`,
               stCenterX,
               stTopY,
-              { duration: 1.2, color: '#ffeaa8', borderColor: '#ffd56b' }
+              { duration: 1.2, color: '#ffeaa8', borderColor: '#fbbf24' }
             );
           }
         } else {
+          audio.playChime();
           station.status = 'MIXING';
-          spawnFloatingText(`+ ${addedIng?.shortLabel || 'Ingredient'}`, stCenterX, stTopY, {
+          spawnFloatingText(`+ ${addedLabels}`, stCenterX, stTopY, {
             duration: 0.9,
           });
         }
         return true;
       }
 
-      // Empty hands while a valid 2-ingredient recipe is ready to combine & plate manually
-      if (!player.heldIngredientId && !player.heldDish && station.ingredients.length >= 2) {
+      // Empty hands while a valid recipe is ready to combine & plate manually
+      if (held.length === 0 && !player.heldDish && station.ingredients.length >= 2) {
         const combined = combineAndPlateIngredients(station.ingredients, levelCfg.recipePool);
         if (combined.ok) {
           player.heldDish = createPlatedDish(combined.recipe.id, player.x, player.y);
@@ -971,44 +1054,23 @@ export function bootstrap() {
           spawnFloatingText(`Plated ${combined.dishName}!`, stCenterX, stTopY, {
             duration: 1.1,
             color: '#d4f5bd',
-            borderColor: '#69d48b',
+            borderColor: '#34d399',
           });
           return true;
         }
       }
 
-      // Holding dish and trying to place on busy prep station
-      if (player.heldDish || (player.heldIngredientId && station.platedDish)) {
+      // Holding dish or ingredients when station already holds a finished dish
+      if (player.heldDish || (held.length > 0 && station.platedDish)) {
         station.invalidFlashTimer = 0.5;
         audio.playError();
         spawnFloatingText('Take plated dish first!', stCenterX, stTopY, {
           duration: 1.0,
           color: '#ffe0d4',
-          borderColor: '#f07154',
+          borderColor: '#f87171',
         });
       }
 
-      return false;
-    }
-
-    if (station.type === STATION_TYPES.PLATING_COUNTER) {
-      if (player.heldDish && !station.platedDish) {
-        station.platedDish = player.heldDish;
-        player.heldDish = null;
-        player.heldType = null;
-        audio.playChime();
-        spawnFloatingText('Staged on Banana Leaf', stCenterX, stTopY, { duration: 0.9 });
-        return true;
-      }
-      if (!player.heldDish && !player.heldIngredientId && station.platedDish) {
-        const recipe = getRecipeById(station.platedDish.recipeId);
-        player.heldDish = station.platedDish;
-        player.heldType = 'DISH';
-        station.platedDish = null;
-        audio.playChime();
-        spawnFloatingText(`Picked ${recipe?.name || 'Dish'}`, stCenterX, stTopY, { duration: 0.9 });
-        return true;
-      }
       return false;
     }
 
@@ -1133,6 +1195,31 @@ export function bootstrap() {
     return false;
   }
 
+  function setChefNavigationPath(player, goalPoint, pendingStationId = null) {
+    if (!player || !goalPoint) return;
+    const startCenter = {
+      x: player.x + player.width * 0.5,
+      y: player.y + player.height * 0.5,
+    };
+    const path = findShortestPath(
+      startCenter,
+      goalPoint,
+      gameState.stations,
+      layout.floorBounds,
+      player.width,
+      player.height
+    );
+    if (path.length > 0) {
+      player.moveTarget = path[0];
+      player.pathQueue = path.slice(1);
+    } else {
+      player.moveTarget = { x: goalPoint.x, y: goalPoint.y };
+      player.pathQueue = [];
+    }
+    player.pendingStationId = pendingStationId;
+    player.stallTimer = 0;
+  }
+
   function handleCanvasClick(event) {
     if (event.button !== 0) return;
     if (gameState.gamePhase !== GAME_PHASES.PLAYING) return;
@@ -1146,6 +1233,7 @@ export function bootstrap() {
     if (clickedStation) {
       if (withinProximityRadius(player, clickedStation, clickedStation.interactionRadius)) {
         player.moveTarget = null;
+        player.pathQueue = [];
         player.pendingStationId = null;
         interactWithStation(clickedStation);
       } else {
@@ -1156,24 +1244,21 @@ export function bootstrap() {
           layout.floorBounds
         );
         if (approach) {
-          player.moveTarget = approach;
-          player.pendingStationId = clickedStation.id;
-          player.stallTimer = 0;
+          setChefNavigationPath(player, approach, clickedStation.id);
         }
       }
       return;
     }
 
-    // Open-floor click-to-move within kitchen arena bounds
+    // Open-floor click/touch: shortest obstacle-free A* path within arena bounds
     const fb = layout.floorBounds;
     const halfW = player.width * 0.5;
     const halfH = player.height * 0.5;
-    player.moveTarget = {
+    const clampedGoal = {
       x: Math.max(fb.x + halfW, Math.min(fb.x + fb.width - halfW, world.x)),
       y: Math.max(fb.y + halfH, Math.min(fb.y + fb.height - halfH, world.y)),
     };
-    player.pendingStationId = null;
-    player.stallTimer = 0;
+    setChefNavigationPath(player, clampedGoal, null);
   }
 
   function toggleMute() {
@@ -1197,7 +1282,7 @@ export function bootstrap() {
     audio.unlock();
     els.overlayModal?.classList.add('is-hidden');
     loadShiftArena(gameState.currentLevel || 1, GAME_PHASES.PLAYING);
-    headChef.say('Fresh tawa, fresh start! Let us ace this shift!', {
+    headChef.say('Fresh counter, fresh start! Let us ace this shift!', {
       tag: 'RESTART',
       mood: 'excited',
       duration: 4,
@@ -1247,8 +1332,8 @@ export function bootstrap() {
         gameState.gamePhase === GAME_PHASES.PLAYING
       ) {
         if (!event.repeat && gameState.player) {
-          if (gameState.player.heldIngredientId || gameState.player.heldDish) {
-            gameState.player.heldIngredientId = null;
+          if (getHeldIngredients(gameState.player).length > 0 || gameState.player.heldDish) {
+            syncPlayerHeldIngredients(gameState.player, []);
             gameState.player.heldDish = null;
             gameState.player.heldType = null;
             audio.playChime();
@@ -1433,6 +1518,7 @@ export function bootstrap() {
           withinProximityRadius(player, targetStation, targetStation.interactionRadius))
       ) {
         player.moveTarget = null;
+        player.pathQueue = [];
         player.pendingStationId = null;
         interactWithStation(targetStation);
       }
@@ -1530,7 +1616,7 @@ export function bootstrap() {
             borderColor: '#6ad1f8',
           });
         } else if (hz?.type === HAZARD_TYPES.HOT_PAN_FLARE) {
-          spawnFloatingText(hz?.shape === 'TILE' ? 'Hot Stone!' : 'Tawa Heat!', px, py, {
+          spawnFloatingText(hz?.shape === 'TILE' ? 'Hot Tile!' : 'Thermal Flare!', px, py, {
             duration: 0.95,
             color: '#ffe2c2',
             borderColor: '#ff8a47',

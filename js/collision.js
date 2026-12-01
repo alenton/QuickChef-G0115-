@@ -271,7 +271,17 @@ export function computeStationApproachPoint(player, station, solidStations = [],
 
     if (!canOccupy(testRect, solidStations, bounds)) continue;
 
-    const d = distanceBetweenPoints(pCenter.x, pCenter.y, pt.x, pt.y);
+    let d = distanceBetweenPoints(pCenter.x, pCenter.y, pt.x, pt.y);
+    if (!isSegmentUnblocked(pCenter.x, pCenter.y, pt.x, pt.y, solidStations, bounds, pw * 0.5, ph * 0.5)) {
+      const pathPts = findShortestPath(pCenter, pt, solidStations, bounds, pw, ph);
+      let pathLen = 0;
+      let prev = pCenter;
+      for (const wp of pathPts) {
+        pathLen += distanceBetweenPoints(prev.x, prev.y, wp.x, wp.y);
+        prev = wp;
+      }
+      if (pathLen > 0) d = pathLen;
+    }
     if (d < bestDist) {
       bestDist = d;
       bestPoint = pt;
@@ -279,6 +289,250 @@ export function computeStationApproachPoint(player, station, solidStations = [],
   }
 
   return bestPoint;
+}
+
+export function isSegmentUnblocked(ax, ay, bx, by, solidStations = [], bounds = null, halfW = 22, halfH = 22) {
+  const dist = Math.hypot(bx - ax, by - ay);
+  const steps = Math.max(1, Math.ceil(dist / 10));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const px = ax + (bx - ax) * t;
+    const py = ay + (by - ay) * t;
+    const box = {
+      x: px - halfW,
+      y: py - halfH,
+      width: halfW * 2,
+      height: halfH * 2,
+    };
+    if (!canOccupy(box, solidStations, bounds)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Finds the shortest obstacle-free 2D path around kitchen counters using
+ * an 8-directional grid A* search with string-pulled diagonal path smoothing.
+ */
+export function findShortestPath(
+  startPt,
+  goalPt,
+  solidStations = [],
+  bounds = null,
+  entityWidth = 44,
+  entityHeight = 44
+) {
+  if (!startPt || !goalPt) return [];
+  const halfW = (entityWidth || 44) * 0.5;
+  const halfH = (entityHeight || 44) * 0.5;
+
+  const clampPt = (pt) => {
+    if (!bounds) return { x: pt.x, y: pt.y };
+    return {
+      x: Math.max(bounds.x + halfW + 1, Math.min(bounds.x + bounds.width - halfW - 1, pt.x)),
+      y: Math.max(bounds.y + halfH + 1, Math.min(bounds.y + bounds.height - halfH - 1, pt.y)),
+    };
+  };
+
+  const start = clampPt(startPt);
+  const rawGoal = clampPt(goalPt);
+
+  if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
+    return [rawGoal];
+  }
+
+  // Fast direct straight-line check when unobstructed
+  if (
+    canOccupy(
+      { x: rawGoal.x - halfW, y: rawGoal.y - halfH, width: halfW * 2, height: halfH * 2 },
+      solidStations,
+      bounds
+    ) &&
+    isSegmentUnblocked(start.x, start.y, rawGoal.x, rawGoal.y, solidStations, bounds, halfW, halfH)
+  ) {
+    return [rawGoal];
+  }
+
+  const cellSize = 20;
+  const cols = Math.max(4, Math.floor(bounds.width / cellSize));
+  const rows = Math.max(4, Math.floor(bounds.height / cellSize));
+  const walkable = new Uint8Array(cols * rows);
+
+  const cellCenter = (c, r) => ({
+    x: bounds.x + (c + 0.5) * cellSize,
+    y: bounds.y + (r + 0.5) * cellSize,
+  });
+
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const ctr = cellCenter(c, r);
+      const box = {
+        x: ctr.x - halfW,
+        y: ctr.y - halfH,
+        width: halfW * 2,
+        height: halfH * 2,
+      };
+      walkable[r * cols + c] = canOccupy(box, solidStations, bounds) ? 1 : 0;
+    }
+  }
+
+  const toCell = (pt) => ({
+    c: Math.max(0, Math.min(cols - 1, Math.floor((pt.x - bounds.x) / cellSize))),
+    r: Math.max(0, Math.min(rows - 1, Math.floor((pt.y - bounds.y) / cellSize))),
+  });
+
+  const findNearestWalkable = (cell, refPt) => {
+    if (walkable[cell.r * cols + cell.c]) return cell;
+    let best = null;
+    let bestD2 = Infinity;
+    for (let rad = 1; rad <= 7; rad += 1) {
+      for (let dr = -rad; dr <= rad; dr += 1) {
+        for (let dc = -rad; dc <= rad; dc += 1) {
+          const nc = cell.c + dc;
+          const nr = cell.r + dr;
+          if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+          if (!walkable[nr * cols + nc]) continue;
+          const ctr = cellCenter(nc, nr);
+          const d2 = (ctr.x - refPt.x) ** 2 + (ctr.y - refPt.y) ** 2;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            best = { c: nc, r: nr };
+          }
+        }
+      }
+      if (best) return best;
+    }
+    return cell;
+  };
+
+  const sCell = findNearestWalkable(toCell(start), start);
+  const gCell = findNearestWalkable(toCell(rawGoal), rawGoal);
+  const startIsExactClear = canOccupy(
+    { x: start.x - halfW, y: start.y - halfH, width: halfW * 2, height: halfH * 2 },
+    solidStations,
+    bounds
+  );
+  const effectiveStart = startIsExactClear ? start : cellCenter(sCell.c, sCell.r);
+  const goalIsExactClear = canOccupy(
+    { x: rawGoal.x - halfW, y: rawGoal.y - halfH, width: halfW * 2, height: halfH * 2 },
+    solidStations,
+    bounds
+  );
+  const finalGoal = goalIsExactClear ? rawGoal : cellCenter(gCell.c, gCell.r);
+
+  if (sCell.c === gCell.c && sCell.r === gCell.r) {
+    return [finalGoal];
+  }
+
+  const total = cols * rows;
+  const gScore = new Float64Array(total).fill(Infinity);
+  const fScore = new Float64Array(total).fill(Infinity);
+  const cameFrom = new Int32Array(total).fill(-1);
+  const closed = new Uint8Array(total);
+  const startIdx = sCell.r * cols + sCell.c;
+  const goalIdx = gCell.r * cols + gCell.c;
+
+  const octile = (c1, r1, c2, r2) => {
+    const dx = Math.abs(c1 - c2);
+    const dy = Math.abs(r1 - r2);
+    return dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy);
+  };
+
+  gScore[startIdx] = 0;
+  fScore[startIdx] = octile(sCell.c, sCell.r, gCell.c, gCell.r);
+  const open = [startIdx];
+  const dirs = [
+    [1, 0, 1],
+    [-1, 0, 1],
+    [0, 1, 1],
+    [0, -1, 1],
+    [1, 1, Math.SQRT2],
+    [1, -1, Math.SQRT2],
+    [-1, 1, Math.SQRT2],
+    [-1, -1, Math.SQRT2],
+  ];
+
+  let found = false;
+  while (open.length > 0) {
+    let bestPos = 0;
+    let bestF = fScore[open[0]];
+    for (let i = 1; i < open.length; i += 1) {
+      const f = fScore[open[i]];
+      if (f < bestF) {
+        bestF = f;
+        bestPos = i;
+      }
+    }
+    const currIdx = open.splice(bestPos, 1)[0];
+    if (currIdx === goalIdx) {
+      found = true;
+      break;
+    }
+    closed[currIdx] = 1;
+    const cc = currIdx % cols;
+    const cr = (currIdx - cc) / cols;
+
+    for (const [dc, dr, stepCost] of dirs) {
+      const nc = cc + dc;
+      const nr = cr + dr;
+      if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
+      const nIdx = nr * cols + nc;
+      if (closed[nIdx] || !walkable[nIdx]) continue;
+      // Disallow diagonal squeezing across blocked orthogonal corners
+      if (dc !== 0 && dr !== 0) {
+        if (!walkable[cr * cols + nc] || !walkable[nr * cols + cc]) continue;
+      }
+
+      const tentativeG = gScore[currIdx] + stepCost;
+      if (tentativeG < gScore[nIdx]) {
+        cameFrom[nIdx] = currIdx;
+        gScore[nIdx] = tentativeG;
+        fScore[nIdx] = tentativeG + octile(nc, nr, gCell.c, gCell.r);
+        if (!open.includes(nIdx)) {
+          open.push(nIdx);
+        }
+      }
+    }
+  }
+
+  if (!found) {
+    return [finalGoal];
+  }
+
+  const rawPoints = [];
+  let trace = goalIdx;
+  while (trace !== -1 && trace !== startIdx) {
+    const tc = trace % cols;
+    const tr = (trace - tc) / cols;
+    rawPoints.push(cellCenter(tc, tr));
+    trace = cameFrom[trace];
+  }
+  rawPoints.reverse();
+  if (rawPoints.length > 0) {
+    rawPoints[rawPoints.length - 1] = finalGoal;
+  } else {
+    rawPoints.push(finalGoal);
+  }
+
+  // Greedy string-pulling smoother for short clean diagonal segments
+  const smoothed = [];
+  let anchor = effectiveStart;
+  let i = 0;
+  while (i < rawPoints.length) {
+    let farthest = i;
+    for (let j = rawPoints.length - 1; j > i; j -= 1) {
+      if (isSegmentUnblocked(anchor.x, anchor.y, rawPoints[j].x, rawPoints[j].y, solidStations, bounds, halfW, halfH)) {
+        farthest = j;
+        break;
+      }
+    }
+    smoothed.push(rawPoints[farthest]);
+    anchor = rawPoints[farthest];
+    i = farthest + 1;
+  }
+
+  return smoothed.length > 0 ? smoothed : [finalGoal];
 }
 
 /**
