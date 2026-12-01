@@ -582,8 +582,15 @@ export function createHeadChefController(bubbleEls = {}) {
     });
   }
 
-  function reportHazardAlert(hazardType, isImpact = false, chefDesignation = 'Chef Guest') {
-    const label = HAZARD_LABELS[hazardType] || 'kitchen hazard';
+  function reportHazardAlert(
+    hazardType,
+    isImpact = false,
+    chefDesignation = 'Chef Guest',
+    customLabel = ''
+  ) {
+    const label = customLabel
+      ? customLabel.toLowerCase()
+      : HAZARD_LABELS[hazardType] || 'kitchen hazard';
     if (isImpact) {
       say(`Watch that ${label}, ${chefDesignation}! Catch your balance and keep cooking!`, {
         tag: 'HAZARD HIT!',

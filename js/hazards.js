@@ -78,75 +78,81 @@ export const HAZARD_DEFAULTS = Object.freeze({
 
 // Structured walkable lane anchors inside the 1280x720 alpine kitchen arena
 const LANE_WAYPOINTS = Object.freeze([
-  { x: 255, y: 244, zone: 'UPPER_AISLE' },
-  { x: 430, y: 244, zone: 'UPPER_AISLE' },
-  { x: 640, y: 244, zone: 'UPPER_AISLE' },
-  { x: 850, y: 244, zone: 'UPPER_AISLE' },
-  { x: 1015, y: 244, zone: 'UPPER_AISLE' },
-  { x: 348, y: 396, zone: 'MID_AISLE' },
-  { x: 640, y: 400, zone: 'CENTER_LANE' },
-  { x: 926, y: 396, zone: 'MID_AISLE' },
-  { x: 280, y: 528, zone: 'LOWER_AISLE' },
-  { x: 495, y: 528, zone: 'LOWER_AISLE' },
-  { x: 785, y: 528, zone: 'LOWER_AISLE' },
-  { x: 995, y: 528, zone: 'LOWER_AISLE' },
+  { x: 297, y: 310, zone: 'UPPER_AISLE', laneName: 'Upper West Pass' },
+  { x: 470, y: 310, zone: 'UPPER_AISLE', laneName: 'Upper Aisle' },
+  { x: 640, y: 310, zone: 'UPPER_AISLE', laneName: 'Upper Center' },
+  { x: 810, y: 310, zone: 'UPPER_AISLE', laneName: 'Upper Aisle' },
+  { x: 983, y: 310, zone: 'UPPER_AISLE', laneName: 'Upper East Pass' },
+  { x: 297, y: 405, zone: 'MID_AISLE', laneName: 'West Pass' },
+  { x: 983, y: 405, zone: 'MID_AISLE', laneName: 'East Pass' },
+  { x: 297, y: 506, zone: 'LOWER_AISLE', laneName: 'Lower West Pass' },
+  { x: 495, y: 506, zone: 'LOWER_AISLE', laneName: 'Lower Aisle' },
+  { x: 640, y: 506, zone: 'LOWER_AISLE', laneName: 'Lower Center' },
+  { x: 785, y: 506, zone: 'LOWER_AISLE', laneName: 'Lower Aisle' },
+  { x: 983, y: 506, zone: 'LOWER_AISLE', laneName: 'Lower East Pass' },
 ]);
 
-// Readable horizontal and vertical mist-gust corridors across kitchen aisles
+// Readable horizontal and vertical mist-gust corridors across walkable kitchen aisles
 const GUST_CORRIDORS = Object.freeze([
   {
-    cx: 480,
-    cy: 244,
-    width: 310,
-    height: 86,
+    cx: 640,
+    cy: 310,
+    width: 520,
+    height: 82,
     pushX: 1,
     pushY: 0,
     dirLabel: 'EAST',
+    laneName: 'Upper Aisle',
   },
   {
-    cx: 810,
-    cy: 244,
-    width: 310,
-    height: 86,
+    cx: 640,
+    cy: 506,
+    width: 520,
+    height: 82,
     pushX: -1,
     pushY: 0,
     dirLabel: 'WEST',
+    laneName: 'Lower Aisle',
   },
   {
-    cx: 485,
-    cy: 526,
-    width: 300,
-    height: 88,
+    cx: 640,
+    cy: 310,
+    width: 520,
+    height: 82,
     pushX: -1,
     pushY: 0,
     dirLabel: 'WEST',
+    laneName: 'Upper Aisle',
   },
   {
-    cx: 795,
-    cy: 526,
-    width: 300,
-    height: 88,
+    cx: 640,
+    cy: 506,
+    width: 520,
+    height: 82,
     pushX: 1,
     pushY: 0,
     dirLabel: 'EAST',
+    laneName: 'Lower Aisle',
   },
   {
-    cx: 348,
-    cy: 394,
-    width: 92,
+    cx: 297,
+    cy: 405,
+    width: 88,
     height: 215,
     pushX: 0,
     pushY: 1,
     dirLabel: 'SOUTH',
+    laneName: 'West Pass',
   },
   {
-    cx: 926,
-    cy: 394,
-    width: 92,
+    cx: 983,
+    cy: 405,
+    width: 88,
     height: 215,
     pushX: 0,
     pushY: -1,
     dirLabel: 'NORTH',
+    laneName: 'East Pass',
   },
 ]);
 
@@ -198,38 +204,48 @@ function overlapsOtherSlot(candidate, candidateIsCircle, allSlots, selfId) {
   return false;
 }
 
-function createHazardSlot(pattern, index) {
+function createHazardSlot(pattern, index, subIndex = 0) {
   const defaults = HAZARD_DEFAULTS[pattern.type] || HAZARD_DEFAULTS[HAZARD_TYPES.STEAM_VENT];
   const interval = Math.max(3.5, pattern.interval || 8);
   const telegraphDuration = Math.max(0.8, pattern.telegraph || 1.6);
   const activeDuration = Math.max(1.2, pattern.active || 2.8);
   const cooldownDuration = Math.max(0.8, pattern.cooldown || defaults.cooldown || 1.4);
+  const shape = pattern.shape || defaults.shape;
+  const initialDelay =
+    typeof pattern.initialDelay === 'number'
+      ? Math.max(0.4, pattern.initialDelay + subIndex * 1.45)
+      : Math.max(1.4, interval * 0.38 + index * 1.45);
 
   return {
     id: `hazard_${index}_${pattern.type}`,
     slotIndex: index,
     type: pattern.type,
-    label: defaults.label,
-    shape: defaults.shape,
+    label: pattern.label || defaults.label,
+    shape,
     effect: defaults.effect,
-    radius: defaults.radius,
+    radius: shape === 'CORRIDOR' || shape === 'TILE' ? null : defaults.radius,
     x: 0,
     y: 0,
     cx: 0,
     cy: 0,
-    width: defaults.shape === 'CORRIDOR' ? 280 : 0,
-    height: defaults.shape === 'CORRIDOR' ? 86 : 0,
+    width: shape === 'CORRIDOR' ? 280 : shape === 'TILE' ? 88 : 0,
+    height: shape === 'CORRIDOR' ? 84 : shape === 'TILE' ? 88 : 0,
     pushX: 0,
     pushY: 0,
     dirLabel: '',
-    pushForce: defaults.pushForce || 0,
-    slowMultiplier: defaults.slowMultiplier ?? 0.5,
-    slowDuration: defaults.slowDuration ?? 1.4,
+    laneName: '',
+    pushForce: pattern.pushForce ?? defaults.pushForce ?? 0,
+    slowMultiplier: pattern.slowMultiplier ?? defaults.slowMultiplier ?? 0.5,
+    slowDuration: pattern.slowDuration ?? defaults.slowDuration ?? 1.4,
     chillDuration: defaults.chillDuration ?? activeDuration,
     targetStationId: null,
     targetStationLabel: '',
+    sequence: Array.isArray(pattern.sequence) ? pattern.sequence : null,
+    initialSequenceIdx: subIndex,
+    sequenceIdx: subIndex,
     phase: HAZARD_PHASES.IDLE,
     interval,
+    initialDelay,
     telegraphDuration,
     activeDuration,
     cooldownDuration,
@@ -237,7 +253,7 @@ function createHazardSlot(pattern, index) {
     phaseTimer: 0,
     progress: 0,
     remaining: 0,
-    idleTimer: Math.max(1.4, interval * 0.38 + index * 1.45),
+    idleTimer: initialDelay,
     cursor: index * 3,
     impactTriggeredThisCycle: false,
   };
@@ -249,11 +265,61 @@ function assignStructuredPlacement(slot, floorBounds, stations = [], allSlots = 
   slot.pushX = 0;
   slot.pushY = 0;
   slot.dirLabel = '';
+  slot.laneName = '';
 
   const minX = floorBounds.x + 56;
   const maxX = floorBounds.x + floorBounds.width - 56;
   const minY = floorBounds.y + 48;
   const maxY = floorBounds.y + floorBounds.height - 48;
+
+  // 0. Deterministic alternating sequence when pattern supplies explicit lane/tile steps
+  if (Array.isArray(slot.sequence) && slot.sequence.length > 0) {
+    const step = slot.sequence[slot.sequenceIdx % slot.sequence.length];
+    slot.sequenceIdx = (slot.sequenceIdx + 1) % slot.sequence.length;
+    slot.laneName = step.laneName || '';
+
+    if (slot.shape === 'CORRIDOR' || step.pushX !== undefined || step.pushY !== undefined) {
+      const w = step.width || 500;
+      const h = step.height || 82;
+      const cx = clamp(step.cx ?? step.x ?? 640, floorBounds.x + w * 0.5 + 10, floorBounds.x + floorBounds.width - w * 0.5 - 10);
+      const cy = clamp(step.cy ?? step.y ?? 310, floorBounds.y + h * 0.5 + 10, floorBounds.y + floorBounds.height - h * 0.5 - 10);
+      slot.radius = null;
+      slot.width = w;
+      slot.height = h;
+      slot.cx = cx;
+      slot.cy = cy;
+      slot.x = cx - w * 0.5;
+      slot.y = cy - h * 0.5;
+      slot.pushX = step.pushX ?? 1;
+      slot.pushY = step.pushY ?? 0;
+      slot.dirLabel = step.dirLabel || '';
+      return;
+    }
+
+    if (slot.shape === 'TILE' || (step.width && step.height)) {
+      const w = step.width || 88;
+      const h = step.height || 88;
+      const cx = clamp(step.cx ?? step.x ?? 640, floorBounds.x + w * 0.5 + 8, floorBounds.x + floorBounds.width - w * 0.5 - 8);
+      const cy = clamp(step.cy ?? step.y ?? 310, floorBounds.y + h * 0.5 + 8, floorBounds.y + floorBounds.height - h * 0.5 - 8);
+      slot.radius = null;
+      slot.width = w;
+      slot.height = h;
+      slot.cx = cx;
+      slot.cy = cy;
+      slot.x = cx - w * 0.5;
+      slot.y = cy - h * 0.5;
+      return;
+    }
+
+    const cx = clamp(step.cx ?? step.x ?? 640, minX, maxX);
+    const cy = clamp(step.cy ?? step.y ?? 310, minY, maxY);
+    slot.radius = step.radius ?? slot.radius ?? 48;
+    slot.x = cx;
+    slot.y = cy;
+    slot.cx = cx;
+    slot.cy = cy;
+    return;
+  }
 
   // 1. Directional Mist Gust Corridor (PUSH)
   if (slot.type === HAZARD_TYPES.GUST_DRAFT) {
@@ -391,7 +457,7 @@ export function createHazardEngine(hazardPatterns = [], floorBounds, stations = 
   for (const pattern of hazardPatterns) {
     const count = Math.max(1, pattern.count || 1);
     for (let i = 0; i < count; i += 1) {
-      slots.push(createHazardSlot(pattern, patternIdx));
+      slots.push(createHazardSlot(pattern, patternIdx, i));
       patternIdx += 1;
     }
   }
@@ -405,7 +471,9 @@ export function createHazardEngine(hazardPatterns = [], floorBounds, stations = 
       s.remaining = 0;
       s.targetStationId = null;
       s.targetStationLabel = '';
-      s.idleTimer = Math.max(1.4, s.interval * 0.38 + i * 1.45);
+      s.laneName = '';
+      s.sequenceIdx = s.initialSequenceIdx || 0;
+      s.idleTimer = s.initialDelay;
       s.impactTriggeredThisCycle = false;
     }
   }

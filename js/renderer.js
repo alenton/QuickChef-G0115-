@@ -1041,10 +1041,13 @@ export function createRenderer(canvas) {
 
       ctx.save();
       const pulse = 0.65 + 0.35 * Math.sin(elapsed * 12);
-      const isCorridor = typeof hazard.radius !== 'number';
+      const isCorridor =
+        hazard.shape === 'CORRIDOR' || hazard.type === HAZARD_TYPES.GUST_DRAFT;
+      const isTile = !isCorridor && hazard.shape === 'TILE';
+      const isRectShape = isCorridor || isTile || typeof hazard.radius !== 'number';
       const remainingText = `${Math.max(0, hazard.remaining ?? hazard.phaseTimer ?? 0).toFixed(1)}s`;
-      const cx = isCorridor ? hazard.cx ?? hazard.x + hazard.width * 0.5 : hazard.x;
-      const cy = isCorridor ? hazard.cy ?? hazard.y + hazard.height * 0.5 : hazard.y;
+      const cx = isRectShape ? hazard.cx ?? hazard.x + hazard.width * 0.5 : hazard.x;
+      const cy = isRectShape ? hazard.cy ?? hazard.y + hazard.height * 0.5 : hazard.y;
 
       const isFrost = hazard.type === HAZARD_TYPES.SLIPPERY_FROST;
       const isSteam = hazard.type === HAZARD_TYPES.STEAM_VENT;
@@ -1081,6 +1084,23 @@ export function createRenderer(canvas) {
               8
             );
           }
+        } else if (isTile) {
+          drawRoundedRect(ctx, hazard.x, hazard.y, hazard.width, hazard.height, 12);
+          ctx.fillStyle = warnFill;
+          ctx.fill();
+          ctx.setLineDash([7, 5]);
+          ctx.strokeStyle = '#ffbf47';
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Rising hot-stone charge core inside the floor tile
+          const chargeScale = 0.25 + 0.72 * (hazard.progress || 0);
+          const cw = hazard.width * chargeScale;
+          const ch = hazard.height * chargeScale;
+          drawRoundedRect(ctx, cx - cw * 0.5, cy - ch * 0.5, cw, ch, 8);
+          ctx.fillStyle = 'rgba(255, 150, 56, 0.26)';
+          ctx.fill();
         } else {
           // Dashed warning perimeter + rising inner telegraph + shrinking countdown arc
           ctx.fillStyle = warnFill;
@@ -1118,11 +1138,13 @@ export function createRenderer(canvas) {
         // Countdown label badge
         const warnTitle = isGust
           ? `GUST ${remainingText}`
-          : isFrost
-            ? `CHILL ${remainingText}`
-            : isSteam
-              ? `STEAM ${remainingText}`
-              : `FLARE ${remainingText}`;
+          : isTile
+            ? `STONE ${remainingText}`
+            : isFrost
+              ? `CHILL ${remainingText}`
+              : isSteam
+                ? `STEAM ${remainingText}`
+                : `FLARE ${remainingText}`;
         drawRoundedRect(ctx, cx - 42, cy - 11, 84, 20, 6);
         ctx.fillStyle = 'rgba(20, 30, 42, 0.9)';
         ctx.fill();
@@ -1170,6 +1192,36 @@ export function createRenderer(canvas) {
           ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(`MIST GUST ${remainingText}`, cx, hazard.y - 1);
+        } else if (isTile) {
+          // Heated dark granite tile with glowing ember cracks
+          drawRoundedRect(ctx, hazard.x, hazard.y, hazard.width, hazard.height, 12);
+          ctx.fillStyle = 'rgba(218, 86, 38, 0.44)';
+          ctx.fill();
+          ctx.strokeStyle = '#ff8a42';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.strokeStyle = '#ffd16b';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(hazard.x + 14, hazard.y + 18);
+          ctx.lineTo(cx, cy - 4);
+          ctx.lineTo(hazard.x + hazard.width - 14, hazard.y + 24);
+          ctx.moveTo(cx - 18, hazard.y + hazard.height - 14);
+          ctx.lineTo(cx, cy + 4);
+          ctx.lineTo(hazard.x + hazard.width - 20, hazard.y + hazard.height - 16);
+          ctx.stroke();
+
+          drawRoundedRect(ctx, cx - 44, hazard.y - 12, 88, 17, 5);
+          ctx.fillStyle = 'rgba(42, 20, 14, 0.92)';
+          ctx.fill();
+          ctx.strokeStyle = '#ff8a42';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+          ctx.fillStyle = '#ffebd4';
+          ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`HOT STONE ${remainingText}`, cx, hazard.y - 1);
         } else {
           let fill = 'rgba(229, 98, 52, 0.42)';
           let stroke = '#ff7b47';
@@ -1225,10 +1277,10 @@ export function createRenderer(canvas) {
         const fade = Math.max(0.12, 1 - (hazard.progress || 0));
         ctx.globalAlpha = 0.52 * fade;
         ctx.setLineDash([4, 6]);
-        ctx.strokeStyle = isFrost || isGust ? '#9bd8f5' : '#cfdbe6';
+        ctx.strokeStyle = isFrost || isGust ? '#9bd8f5' : '#f2b885';
         ctx.lineWidth = 1.8;
 
-        if (isCorridor) {
+        if (isRectShape) {
           drawRoundedRect(ctx, hazard.x + 4, hazard.y + 4, Math.max(12, hazard.width - 8), Math.max(12, hazard.height - 8), 12);
           ctx.stroke();
         } else {

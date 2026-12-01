@@ -1197,7 +1197,7 @@ function bootstrap() {
       const hz = evt.hazard;
       if (evt.kind === 'TELEGRAPH_START') {
         audio.playHazardWarning();
-        headChef.reportHazardAlert(hz?.type, false, gameState.chefTitle);
+        headChef.reportHazardAlert(hz?.type, false, gameState.chefTitle, hz?.label);
       } else if (evt.kind === 'ACTIVE_START') {
         if (hz?.effect === HAZARD_EFFECTS.CHILL_STATION && hz.targetStationId) {
           const frozenStation = gameState.stations.find((s) => s.id === hz.targetStationId);
@@ -1227,7 +1227,7 @@ function bootstrap() {
         }
       } else if (evt.kind === 'PLAYER_IMPACT') {
         audio.playHazardImpact();
-        headChef.reportHazardAlert(hz?.type, true, gameState.chefTitle);
+        headChef.reportHazardAlert(hz?.type, true, gameState.chefTitle, hz?.label);
         const px = player.x + player.width * 0.5;
         const py = player.y - 18;
         if (hz?.type === HAZARD_TYPES.GUST_DRAFT) {
@@ -1243,7 +1243,7 @@ function bootstrap() {
             borderColor: '#6ad1f8',
           });
         } else if (hz?.type === HAZARD_TYPES.HOT_PAN_FLARE) {
-          spawnFloatingText('Tawa Heat!', px, py, {
+          spawnFloatingText(hz?.shape === 'TILE' ? 'Hot Stone!' : 'Tawa Heat!', px, py, {
             duration: 0.95,
             color: '#ffe2c2',
             borderColor: '#ff8a47',
