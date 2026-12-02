@@ -106,6 +106,7 @@ function getElements() {
     btnRestart: document.getElementById('btn-restart'),
     btnPause: document.getElementById('btn-pause'),
     btnMute: document.getElementById('btn-mute'),
+    btnFullscreen: document.getElementById('btn-fullscreen'),
     welcomeModal: document.getElementById('welcome-modal'),
     welcomeGreeting: document.getElementById('welcome-greeting'),
     welcomeForm: document.getElementById('welcome-form'),
@@ -460,6 +461,7 @@ export function bootstrap() {
     const earnedStars = won ? Math.max(1, lastEarnedStars || 1) : 0;
 
     els.overlayActions?.classList.add('is-hidden');
+    els.overlayBody.classList.add('overlay-body--result');
     els.overlayTitle.textContent = isMasterFinale
       ? 'Shift Complete! — Summit Finale'
       : won
@@ -553,8 +555,9 @@ export function bootstrap() {
     });
     btnRow.appendChild(retryBtn);
 
+    let nextBtn = null;
     if (hasNext) {
-      const nextBtn = document.createElement('button');
+      nextBtn = document.createElement('button');
       nextBtn.id = 'btn-next-level';
       nextBtn.type = 'button';
       nextBtn.className = 'btn-primary';
@@ -570,6 +573,9 @@ export function bootstrap() {
     summary.appendChild(btnRow);
     els.overlayBody.appendChild(summary);
     els.overlayModal.classList.remove('is-hidden');
+    if (nextBtn && typeof nextBtn.focus === 'function') {
+      nextBtn.focus();
+    }
   }
 
   function finishShift(won) {
@@ -626,7 +632,13 @@ export function bootstrap() {
 
   function openLevelSelectModal() {
     if (!els.overlayModal || !els.overlayBody) return;
-    els.overlayActions?.classList.remove('is-hidden');
+    els.overlayBody.classList.remove('overlay-body--result');
+    if (els.overlayActions) {
+      if (els.btnCloseOverlay) {
+        els.overlayActions.replaceChildren(els.btnCloseOverlay);
+      }
+      els.overlayActions.classList.remove('is-hidden');
+    }
 
     const totalEarnedStars = Array.from(
       { length: TOTAL_LEVELS },
@@ -1189,6 +1201,9 @@ export function bootstrap() {
       }
 
       syncHUD(gameState);
+      if (gameState.ordersServed >= gameState.ordersTarget) {
+        finishShift(true);
+      }
       return true;
     }
 
@@ -1228,7 +1243,24 @@ export function bootstrap() {
 
     audio.unlock();
     const world = renderer.screenToWorld(event.clientX, event.clientY);
-    const clickedStation = findStationAtPoint(world.x, world.y, gameState.stations, 12);
+    let clickedStation = findStationAtPoint(world.x, world.y, gameState.stations, 12);
+
+    // Allow clicking directly on a waiting customer at the top pass to serve their bay
+    if (!clickedStation && Array.isArray(gameState.activeCustomers)) {
+      const clickedCust = gameState.activeCustomers.find(
+        (c) =>
+          c.state !== 'LEAVING' &&
+          world.x >= c.x - 18 &&
+          world.x <= c.x + (c.width || 46) + 18 &&
+          world.y >= c.y - 22 &&
+          world.y <= c.y + (c.height || 52) + 20
+      );
+      if (clickedCust) {
+        clickedStation = gameState.stations.find(
+          (s) => s.type === STATION_TYPES.SERVING_COUNTER && s.slotIndex === clickedCust.slotIndex
+        );
+      }
+    }
 
     if (clickedStation) {
       if (withinProximityRadius(player, clickedStation, clickedStation.interactionRadius)) {
@@ -1277,6 +1309,35 @@ export function bootstrap() {
     }
   }
 
+  function syncFullscreenButton() {
+    if (!els.btnFullscreen) return;
+    const isFs = typeof document !== 'undefined' && Boolean(document.fullscreenElement);
+    els.btnFullscreen.setAttribute('aria-pressed', String(isFs));
+    els.btnFullscreen.textContent = isFs ? 'Exit Full' : 'Fullscreen';
+  }
+
+  function toggleFullscreen() {
+    if (typeof document === 'undefined') return;
+    try {
+      if (!document.fullscreenElement) {
+        const target = els.appShell || document.documentElement;
+        if (target && typeof target.requestFullscreen === 'function') {
+          const maybePromise = target.requestFullscreen();
+          if (maybePromise && typeof maybePromise.catch === 'function') {
+            maybePromise.catch(() => {});
+          }
+        }
+      } else if (typeof document.exitFullscreen === 'function') {
+        const maybePromise = document.exitFullscreen();
+        if (maybePromise && typeof maybePromise.catch === 'function') {
+          maybePromise.catch(() => {});
+        }
+      }
+    } catch (_err) {
+      // Safe fallback when fullscreen API is restricted
+    }
+  }
+
   function restartCurrentShift() {
     if (gameState.gamePhase === GAME_PHASES.WELCOME) return;
     audio.unlock();
@@ -1297,6 +1358,32 @@ export function bootstrap() {
       const code = event.code;
       inputState.keys.add(code);
 
+      if (
+        (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') &&
+        tag !== 'BUTTON' &&
+        !event.repeat &&
+        els.overlayModal &&
+        !els.overlayModal.classList.contains('is-hidden')
+      ) {
+        if (
+          gameState.gamePhase === GAME_PHASES.LEVEL_COMPLETE &&
+          (gameState.currentLevel || 1) < TOTAL_LEVELS
+        ) {
+          event.preventDefault();
+          audio.unlock();
+          els.overlayModal.classList.add('is-hidden');
+          loadShiftArena((gameState.currentLevel || 1) + 1, GAME_PHASES.PLAYING);
+          return;
+        }
+        if (gameState.gamePhase === GAME_PHASES.GAME_OVER) {
+          event.preventDefault();
+          audio.unlock();
+          els.overlayModal.classList.add('is-hidden');
+          loadShiftArena(gameState.currentLevel || 1, GAME_PHASES.PLAYING);
+          return;
+        }
+      }
+
       if (code === 'KeyP' || code === 'Escape') {
         if (els.overlayModal && !els.overlayModal.classList.contains('is-hidden')) {
           const isEndModal =
@@ -1311,6 +1398,8 @@ export function bootstrap() {
         }
       } else if (code === 'KeyM') {
         toggleMute();
+      } else if (code === 'KeyF') {
+        toggleFullscreen();
       } else if (
         (code === 'Space' || code === 'KeyE') &&
         gameState.gamePhase === GAME_PHASES.PLAYING
@@ -1431,6 +1520,8 @@ export function bootstrap() {
     els.btnRestart?.addEventListener('click', restartCurrentShift);
     els.btnPause?.addEventListener('click', togglePause);
     els.btnMute?.addEventListener('click', toggleMute);
+    els.btnFullscreen?.addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', syncFullscreenButton);
     els.headchefNext?.addEventListener('click', () => {
       audio.unlock();
       const hasMore = headChef.nextStep();

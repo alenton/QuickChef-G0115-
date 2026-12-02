@@ -5114,17 +5114,17 @@ function createRenderer(canvas) {
   }
 
   function renderMountainBackdrop(elapsed) {
-    // Crisp modern alpine twilight-blue sky gradient warming toward misty ridge horizon
+    // Crisp modern sunlit golden-yellow morning sky warming toward alpine horizon
     const skyGrad = ctx.createLinearGradient(0, 0, 0, 178);
-    skyGrad.addColorStop(0, '#0f2347');
-    skyGrad.addColorStop(0.52, '#285385');
-    skyGrad.addColorStop(0.84, '#6aa5cf');
-    skyGrad.addColorStop(1, '#bae6fd');
+    skyGrad.addColorStop(0, '#92400e');
+    skyGrad.addColorStop(0.38, '#d97706');
+    skyGrad.addColorStop(0.75, '#facc15');
+    skyGrad.addColorStop(1, '#fef9c3');
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, width, 182);
 
-    // Lower interior obsidian studio wall backing
-    ctx.fillStyle = '#0f172a';
+    // Lower interior warm dark-graphite studio wall backing
+    ctx.fillStyle = '#181409';
     ctx.fillRect(0, 174, width, height - 174);
 
     // Soft morning sun & alpine atmospheric glow
@@ -5314,12 +5314,12 @@ function createRenderer(canvas) {
   }
 
   function renderLodgeArchitecture(elapsed) {
-    // Sleek charcoal architectural header & window sill trim
-    ctx.fillStyle = '#0b1322';
+    // Sleek charcoal-gold architectural header & window sill trim
+    ctx.fillStyle = '#141108';
     ctx.fillRect(0, 0, width, 14);
     ctx.fillRect(0, 158, width, 20);
 
-    // Matte dark-steel structural pillars with cool metallic sheen
+    // Matte dark-bronze structural pillars with warm metallic highlight
     const pillars = [
       [0, 30],
       [298, 26],
@@ -5327,31 +5327,31 @@ function createRenderer(canvas) {
       [1250, 30],
     ];
     for (const [px, pw] of pillars) {
-      ctx.fillStyle = '#111827';
+      ctx.fillStyle = '#1b170b';
       ctx.fillRect(px, 0, pw, 174);
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = '#473d1c';
       ctx.fillRect(px + 3, 0, 3, 174);
     }
 
-    // Panoramic window frames, anodized steel mullions & crisp daylight glass glint
+    // Panoramic window frames, anodized mullions & warm sunlight glass glint
     for (const win of PANORAMIC_WINDOWS) {
       ctx.save();
       const glassGrad = ctx.createLinearGradient(win.x, win.y, win.x + win.width * 0.6, win.y + win.height);
-      glassGrad.addColorStop(0, 'rgba(224, 242, 254, 0.1)');
-      glassGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.02)');
+      glassGrad.addColorStop(0, 'rgba(254, 249, 195, 0.14)');
+      glassGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.03)');
       glassGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = glassGrad;
       ctx.fillRect(win.x, win.y, win.width, win.height);
 
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#241f0f';
       for (const mx of win.mullions) {
         ctx.fillRect(mx - 3, win.y, 6, win.height);
-        ctx.fillStyle = '#475569';
+        ctx.fillStyle = '#5c4e24';
         ctx.fillRect(mx - 1, win.y, 2, win.height);
-        ctx.fillStyle = '#1e293b';
+        ctx.fillStyle = '#241f0f';
       }
 
-      ctx.strokeStyle = '#334155';
+      ctx.strokeStyle = '#4a3f1e';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.rect(win.x, win.y, win.width, win.height);
@@ -5359,10 +5359,10 @@ function createRenderer(canvas) {
       ctx.restore();
     }
 
-    // Architectural steel sill + subtle cyan studio cove light strip
-    ctx.fillStyle = '#1e293b';
+    // Architectural sill + luminous golden-yellow cove light strip
+    ctx.fillStyle = '#26200f';
     ctx.fillRect(0, 158, width, 13);
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = '#facc15';
     ctx.fillRect(0, 171, width, 2.5);
 
     // Side architectural stone planters with swaying botanical greenery
@@ -5374,9 +5374,9 @@ function createRenderer(canvas) {
     ];
     for (const planter of sideGreenery) {
       drawRoundedRect(ctx, planter.x - 22, planter.y + 8, 44, 24, 7);
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#241f0f';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
@@ -5387,7 +5387,7 @@ function createRenderer(canvas) {
       ctx.ellipse(planter.x + 9 + sway, planter.y + 3, 13, 10, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#34d399';
+      ctx.fillStyle = '#4ade80';
       ctx.beginPath();
       ctx.ellipse(planter.x + sway, planter.y - 4, 14, 11, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -5395,34 +5395,34 @@ function createRenderer(canvas) {
   }
 
   function renderTimberAndStoneFloor(fb) {
-    // Sleek dark obsidian studio frame & crisp cyan perimeter accent
+    // Sleek dark-bronze studio frame & bright golden-yellow perimeter accent
     drawRoundedRect(ctx, fb.x - 16, fb.y - 16, fb.width + 32, fb.height + 32, 20);
-    ctx.fillStyle = '#0b1322';
+    ctx.fillStyle = '#171308';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.36)';
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Brushed steel corner brackets with subtle glow dots
+    // Illuminated golden corner brackets
     const corners = [
       [fb.x - 12, fb.y - 12],
       [fb.x + fb.width + 2, fb.y - 12],
       [fb.x - 12, fb.y + fb.height + 2],
       [fb.x + fb.width + 2, fb.y + fb.height + 2],
     ];
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = '#fde047';
     for (const [cx, cy] of corners) {
       drawRoundedRect(ctx, cx, cy, 10, 10, 3);
       ctx.fill();
     }
 
-    // Clip all porcelain slate & marble island tiles inside playable floor bounds
+    // Clip all porcelain yellow-butter & sunlit cream tiles inside floor bounds
     ctx.save();
     drawRoundedRect(ctx, fb.x, fb.y, fb.width, fb.height, 12);
     ctx.clip();
 
-    // Matte Nordic slate ceramic perimeter tiles
-    ctx.fillStyle = '#1e293b';
+    // Warm sunlit honey-butter outer ceramic tiles
+    ctx.fillStyle = '#dec97c';
     ctx.fillRect(fb.x, fb.y, fb.width, fb.height);
 
     const tileOuterW = 92;
@@ -5433,11 +5433,11 @@ function createRenderer(canvas) {
       for (let col = -1; col * tileOuterW < fb.width + tileOuterW; col += 1) {
         const px = fb.x + col * tileOuterW + rowOffset;
         const tone = Math.abs(row + col) % 3;
-        ctx.fillStyle = tone === 0 ? '#243247' : tone === 1 ? '#1e2b3d' : '#29384f';
+        ctx.fillStyle = tone === 0 ? '#e9d68e' : tone === 1 ? '#dfcb80' : '#f1df9a';
         ctx.fillRect(px + 1, py + 1, tileOuterW - 2, tileOuterH - 2);
 
         // Crisp subtle porcelain specular hairline
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+        ctx.strokeStyle = 'rgba(255, 253, 232, 0.36)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(px + 8, py + 4);
@@ -5446,7 +5446,7 @@ function createRenderer(canvas) {
       }
     }
 
-    // Center light-quartz studio island zone
+    // Center sunlit lemon-cream terrazzo kitchen island zone
     const stoneInsetX = 88;
     const stoneInsetY = 58;
     const stoneX = fb.x + stoneInsetX;
@@ -5455,11 +5455,11 @@ function createRenderer(canvas) {
     const stoneH = fb.height - stoneInsetY * 2;
 
     drawRoundedRect(ctx, stoneX - 4, stoneY - 4, stoneW + 8, stoneH + 8, 14);
-    ctx.fillStyle = '#334155';
+    ctx.fillStyle = '#ca8a04';
     ctx.fill();
 
     drawRoundedRect(ctx, stoneX, stoneY, stoneW, stoneH, 10);
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = '#fef3c7';
     ctx.fill();
 
     ctx.save();
@@ -5468,7 +5468,7 @@ function createRenderer(canvas) {
 
     const tileW = 68;
     const tileH = 56;
-    const quartzPalette = ['#e2e8f0', '#dbeafe', '#cbd5e1', '#f1f5f9'];
+    const quartzPalette = ['#fef9c3', '#fef3c7', '#fde68a', '#fefce8'];
     for (let r = 0; r * tileH < stoneH; r += 1) {
       const ty = stoneY + r * tileH;
       const stagger = (r % 2) * (tileW * 0.5);
@@ -5479,7 +5479,7 @@ function createRenderer(canvas) {
         ctx.fillStyle = quartzPalette[idx];
         ctx.fill();
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(tx + 8, ty + 4);
@@ -5488,7 +5488,7 @@ function createRenderer(canvas) {
       }
     }
 
-    // Soft modern overhead studio spotlight glow above the Prep & Plating islands
+    // Warm sunlit golden overhead studio glow above the Prep & Plating islands
     const hearthGlow = ctx.createRadialGradient(
       fb.x + fb.width * 0.5,
       fb.y + fb.height * 0.48,
@@ -5497,8 +5497,8 @@ function createRenderer(canvas) {
       fb.y + fb.height * 0.48,
       260
     );
-    hearthGlow.addColorStop(0, 'rgba(56, 189, 248, 0.14)');
-    hearthGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    hearthGlow.addColorStop(0, 'rgba(250, 204, 21, 0.2)');
+    hearthGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
     ctx.fillStyle = hearthGlow;
     ctx.fillRect(stoneX, stoneY, stoneW, stoneH);
 
@@ -5679,27 +5679,27 @@ function createRenderer(canvas) {
     }
 
     if (station.type === STATION_TYPES.SERVING_COUNTER) {
-      // Modern Obsidian-Slate & Cyan Service Pass with emerald Banana Leaf tray
+      // Sunlit Charcoal-Gold Service Pass with fresh emerald Banana Leaf tray
       drawRoundedRect(ctx, sx, sy, station.width, station.height, 10);
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#171409';
       ctx.fill();
 
       drawRoundedRect(ctx, sx + 3, sy + 3, station.width - 6, station.height - 10, 7);
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#292313';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
+      ctx.lineWidth = 1.6;
       ctx.stroke();
 
       // Fresh green banana leaf mat on the modern service bay
       drawBananaLeaf(cx - 6, cy - 3, 66, 28);
 
-      // Sleek brass service chime
-      ctx.fillStyle = '#fbbf24';
+      // Sleek golden service chime
+      ctx.fillStyle = '#facc15';
       ctx.beginPath();
       ctx.arc(sx + station.width - 20, sy + 18, 5.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fef3c7';
+      ctx.fillStyle = '#fef9c3';
       ctx.beginPath();
       ctx.arc(sx + station.width - 21.5, sy + 16, 1.8, 0, Math.PI * 2);
       ctx.fill();
@@ -5713,29 +5713,29 @@ function createRenderer(canvas) {
       const isCopper = (station.vesselType || ing?.vesselType) === 'copper';
       labelText = ing ? ing.shortLabel : station.label;
 
-      // Sleek Modern Anodized Culinary Ingredient Pod
+      // Sleek Modern Golden-Trim Culinary Ingredient Pod
       drawRoundedRect(ctx, sx, sy, station.width, station.height, 12);
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#171409';
       ctx.fill();
 
       drawRoundedRect(ctx, sx + 3, sy + 3, station.width - 6, station.height - 12, 9);
-      ctx.fillStyle = isCopper ? '#1e293b' : '#263449';
+      ctx.fillStyle = isCopper ? '#2b2412' : '#242010';
       ctx.fill();
-      ctx.strokeStyle = isCopper ? 'rgba(251, 191, 36, 0.45)' : 'rgba(56, 189, 248, 0.45)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = isCopper ? 'rgba(250, 204, 21, 0.72)' : 'rgba(253, 224, 71, 0.52)';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       // Illuminated recessed culinary dish ring
-      ctx.fillStyle = '#0b1220';
+      ctx.fillStyle = '#120f06';
       ctx.beginPath();
       ctx.arc(cx, cy - 5, 18, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = isCopper ? '#fbbf24' : '#38bdf8';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = isCopper ? '#facc15' : '#fde047';
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
       // Vibrant fresh ingredient sample inside pod
-      ctx.fillStyle = ing ? ing.color : '#e2e8f0';
+      ctx.fillStyle = ing ? ing.color : '#fef9c3';
       ctx.beginPath();
       ctx.arc(cx, cy - 5, 13, 0, Math.PI * 2);
       ctx.fill();
@@ -5748,29 +5748,29 @@ function createRenderer(canvas) {
         ctx.fill();
       }
     } else if (station.type === STATION_TYPES.PREP_COUNTER) {
-      // Sleek White-Quartz Studio Prep Workstation with cyan underglow rail
+      // Sleek Sunlit Ivory-Quartz Prep Workstation with golden glow rail
       drawRoundedRect(ctx, sx, sy, station.width, station.height, 12);
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#171409';
       ctx.fill();
 
       drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 14, 9);
-      ctx.fillStyle = '#e2e8f0';
+      ctx.fillStyle = '#fef9c3';
       ctx.fill();
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      // Clean architectural prep zone mat on quartz deck
-      drawRoundedRect(ctx, cx - 54, sy + 10, 108, 40, 7);
-      ctx.fillStyle = '#f8fafc';
+      // Clean architectural prep pad on cream-gold quartz deck
+      drawRoundedRect(ctx, cx - 54, sy + 9, 108, 38, 7);
+      ctx.fillStyle = '#fefce8';
       ctx.fill();
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#eab308';
+      ctx.lineWidth = 1.3;
       ctx.stroke();
 
       if (station.platedDish) {
-        drawBananaLeafDish(station.platedDish.recipeId, cx, sy + 30, 1.05);
-        drawRisingDishSteam(cx, sy + 24, elapsed, 1.0);
+        drawBananaLeafDish(station.platedDish.recipeId, cx, sy + 28, 1.02);
+        drawRisingDishSteam(cx, sy + 22, elapsed, 1.0);
         const dishRecipe = getRecipeById(station.platedDish.recipeId);
         if (dishRecipe) {
           labelText = dishRecipe.name;
@@ -5782,8 +5782,8 @@ function createRenderer(canvas) {
         station.ingredients.forEach((ingId, idx) => {
           const ing = getIngredientById(ingId);
           const ix = startIx + idx * step;
-          const iy = sy + 28;
-          ctx.fillStyle = '#0f172a';
+          const iy = sy + 26;
+          ctx.fillStyle = '#171409';
           ctx.beginPath();
           ctx.arc(ix, iy, 11, 0, Math.PI * 2);
           ctx.fill();
@@ -5793,27 +5793,27 @@ function createRenderer(canvas) {
           ctx.arc(ix, iy, 8, 0, Math.PI * 2);
           ctx.fill();
 
-          ctx.fillStyle = '#0f172a';
+          ctx.fillStyle = '#171409';
           ctx.font = 'bold 8.5px "Segoe UI", system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText(ing ? ing.shortLabel : ingId, ix, iy + 18);
         });
       }
     } else if (station.type === STATION_TYPES.PLATING_COUNTER) {
-      // Brushed Dark-Steel & Emerald Plating Counter with stacked Banana Leaves
+      // Sunlit Gold & Emerald Plating Counter with stacked Banana Leaves
       drawRoundedRect(ctx, sx, sy, station.width, station.height, 12);
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#171409';
       ctx.fill();
 
       drawRoundedRect(ctx, sx + 4, sy + 4, station.width - 8, station.height - 14, 9);
-      ctx.fillStyle = '#334155';
+      ctx.fillStyle = '#362e14';
       ctx.fill();
-      ctx.strokeStyle = '#34d399';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      drawBananaLeaf(cx - 5, cy - 6, 54, 24);
-      drawBananaLeaf(cx + 4, cy - 3, 54, 24);
+      drawBananaLeaf(cx - 5, cy - 6, 54, 22);
+      drawBananaLeaf(cx + 4, cy - 3, 54, 22);
 
       if (station.platedDish) {
         drawBananaLeafDish(station.platedDish.recipeId, cx, cy - 4, 0.95);
@@ -5826,7 +5826,7 @@ function createRenderer(canvas) {
           const ing = getIngredientById(ingId);
           const ix = startIx + idx * step;
           const iy = cy - 5;
-          ctx.fillStyle = '#0f172a';
+          ctx.fillStyle = '#171409';
           ctx.beginPath();
           ctx.arc(ix, iy, 10, 0, Math.PI * 2);
           ctx.fill();
@@ -5867,12 +5867,12 @@ function createRenderer(canvas) {
       ctx.stroke();
     } else if (station.platedDish) {
       drawRoundedRect(ctx, sx - 2, sy - 2, station.width + 4, station.height + 4, 11);
-      ctx.strokeStyle = '#69d48b';
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2.4;
       ctx.stroke();
     } else if (canServeHere) {
       drawRoundedRect(ctx, sx - 2, sy - 2, station.width + 4, station.height + 4, 11);
-      ctx.strokeStyle = '#5ee39a';
+      ctx.strokeStyle = '#4ade80';
       ctx.lineWidth = 2.4;
       ctx.stroke();
     }
@@ -5882,20 +5882,20 @@ function createRenderer(canvas) {
       if (zone) {
         drawRoundedRect(ctx, zone.x, zone.y, zone.width, zone.height, 14);
         ctx.fillStyle = canServeHere
-          ? 'rgba(94, 227, 154, 0.14)'
-          : 'rgba(255, 213, 107, 0.08)';
+          ? 'rgba(74, 222, 128, 0.16)'
+          : 'rgba(250, 204, 21, 0.14)';
         ctx.fill();
         ctx.setLineDash([6, 4]);
         ctx.strokeStyle = canServeHere
-          ? 'rgba(94, 227, 154, 0.85)'
-          : 'rgba(255, 213, 107, 0.65)';
+          ? 'rgba(74, 222, 128, 0.85)'
+          : 'rgba(250, 204, 21, 0.85)';
         ctx.lineWidth = 1.6;
         ctx.stroke();
         ctx.setLineDash([]);
       }
 
       drawRoundedRect(ctx, sx - 3, sy - 3, station.width + 6, station.height + 6, 11);
-      ctx.strokeStyle = canServeHere ? '#7de09c' : '#ffd56b';
+      ctx.strokeStyle = canServeHere ? '#4ade80' : '#facc15';
       ctx.lineWidth = 2.8;
       ctx.stroke();
 
@@ -5910,13 +5910,13 @@ function createRenderer(canvas) {
       const isGreenPrompt = canServeHere || station.matchedRecipeId || station.platedDish;
 
       drawRoundedRect(ctx, cx - pillW * 0.5, sy - 21, pillW, 16, 6);
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+      ctx.fillStyle = 'rgba(23, 20, 9, 0.94)';
       ctx.fill();
-      ctx.strokeStyle = isGreenPrompt ? '#34d399' : '#38bdf8';
+      ctx.strokeStyle = isGreenPrompt ? '#4ade80' : '#facc15';
       ctx.lineWidth = 1.3;
       ctx.stroke();
 
-      ctx.fillStyle = isGreenPrompt ? '#6ee7b7' : '#bae6fd';
+      ctx.fillStyle = isGreenPrompt ? '#86efac' : '#fef08a';
       ctx.font = 'bold 9.5px "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(promptText, cx, sy - 10);
@@ -5926,10 +5926,10 @@ function createRenderer(canvas) {
     ctx.globalAlpha = 1;
     const labelW = Math.min(station.width - 8, Math.max(54, labelText.length * 6.4 + 14));
     drawRoundedRect(ctx, cx - labelW * 0.5, sy + station.height - 15, labelW, 14, 5);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.fillStyle = 'rgba(23, 20, 9, 0.92)';
     ctx.fill();
 
-    ctx.fillStyle = '#f8fafc';
+    ctx.fillStyle = '#fefce8';
     ctx.font = 'bold 10.5px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(labelText, cx, sy + station.height - 4.5);
@@ -6266,11 +6266,11 @@ function createRenderer(canvas) {
     const pulse = 1 + 0.14 * Math.sin(elapsed * 8);
 
     ctx.save();
-    // Draw obstacle-free A* navigation trail from chef to final destination
+    // Draw obstacle-free A* navigation trail in sunlit golden-yellow
     const startX = player.x + player.width * 0.5;
     const startY = player.y + player.height * 0.5;
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.58)';
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = 'rgba(202, 138, 4, 0.85)';
+    ctx.lineWidth = 2.6;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
     ctx.moveTo(startX, startY);
@@ -6279,26 +6279,26 @@ function createRenderer(canvas) {
     }
     ctx.stroke();
 
-    // Subtle breadcrumb dots at turning waypoints
+    // Turning breadcrumb nodes
     ctx.setLineDash([]);
     if (waypoints.length > 1) {
-      ctx.fillStyle = 'rgba(52, 211, 153, 0.72)';
+      ctx.fillStyle = '#22c55e';
       for (let i = 0; i < waypoints.length - 1; i += 1) {
         ctx.beginPath();
-        ctx.arc(waypoints[i].x, waypoints[i].y, 3.6, 0, Math.PI * 2);
+        ctx.arc(waypoints[i].x, waypoints[i].y, 3.8, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // Modern cyan-emerald destination halo
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
-    ctx.lineWidth = 2.2;
+    // Modern golden destination halo
+    ctx.strokeStyle = '#ca8a04';
+    ctx.lineWidth = 2.4;
     ctx.setLineDash([5, 4]);
     ctx.beginPath();
     ctx.arc(finalPt.x, finalPt.y, 13 * pulse, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(52, 211, 153, 0.34)';
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
     ctx.beginPath();
     ctx.arc(finalPt.x, finalPt.y, 5.5, 0, Math.PI * 2);
     ctx.fill();
@@ -6327,13 +6327,13 @@ function createRenderer(canvas) {
     }
 
     // Drop shadow
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
+    ctx.fillStyle = 'rgba(20, 16, 4, 0.34)';
     ctx.beginPath();
     ctx.ellipse(cx, player.y + player.height - 2, 18, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Animated stepping shoes
-    ctx.fillStyle = '#0f172a';
+    ctx.fillStyle = '#171409';
     ctx.beginPath();
     ctx.ellipse(cx - 7, player.y + player.height - 3 + stride * 3, 5, 3.2, 0, 0, Math.PI * 2);
     ctx.ellipse(cx + 7, player.y + player.height - 3 - stride * 3, 5, 3.2, 0, 0, Math.PI * 2);
@@ -6346,15 +6346,15 @@ function createRenderer(canvas) {
         ? '#f87171'
         : player.slowTimer > 0
           ? '#bae6fd'
-          : '#f8fafc';
+          : '#ffffff';
     ctx.fill();
-    ctx.strokeStyle = '#0f172a';
+    ctx.strokeStyle = '#171409';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Modern cobalt-cyan studio apron
+    // Golden-yellow modern chef apron
     drawRoundedRect(ctx, player.x + 11, player.y + 22 + bob, player.width - 22, 15, 4);
-    ctx.fillStyle = '#0284c7';
+    ctx.fillStyle = '#eab308';
     ctx.fill();
 
     // Chef head & directional gaze
@@ -6363,14 +6363,14 @@ function createRenderer(canvas) {
     ctx.beginPath();
     ctx.arc(cx, headY, 11, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#334155';
+    ctx.strokeStyle = '#3f3618';
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
     if (fy > -0.45) {
       const lookX = fx * 3;
       const lookY = Math.max(-1.5, fy * 2);
-      ctx.fillStyle = '#0f172a';
+      ctx.fillStyle = '#171409';
       ctx.beginPath();
       ctx.arc(cx - 3.6 + lookX, headY + lookY, 1.5, 0, Math.PI * 2);
       ctx.arc(cx + 3.6 + lookX, headY + lookY, 1.5, 0, Math.PI * 2);
@@ -6381,7 +6381,7 @@ function createRenderer(canvas) {
     drawRoundedRect(ctx, cx - 10, player.y - 6 + bob, 20, 12, 5);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
-    ctx.strokeStyle = '#94a3b8';
+    ctx.strokeStyle = '#ca8a04';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
@@ -6392,38 +6392,41 @@ function createRenderer(canvas) {
     if (!player.heldDish && held.length > 0) {
       if (held.length === 1) {
         const ing = getIngredientById(held[0]);
-        ctx.fillStyle = ing ? ing.color : '#38bdf8';
+        ctx.fillStyle = ing ? ing.color : '#facc15';
         ctx.beginPath();
         ctx.arc(holdX, holdY, 9, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = '#171409';
         ctx.lineWidth = 2;
         ctx.stroke();
 
         if (ing) {
-          ctx.fillStyle = '#f8fafc';
+          drawRoundedRect(ctx, holdX - 24, holdY + 9, 48, 12, 4);
+          ctx.fillStyle = 'rgba(23, 20, 9, 0.88)';
+          ctx.fill();
+          ctx.fillStyle = '#fef08a';
           ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(ing.shortLabel, holdX, holdY + 17);
+          ctx.fillText(ing.shortLabel, holdX, holdY + 18);
         }
       } else {
         const spacing = 14;
         const trayW = held.length * spacing + 12;
         drawRoundedRect(ctx, holdX - trayW * 0.5, holdY - 10, trayW, 20, 9);
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fillStyle = 'rgba(23, 20, 9, 0.94)';
         ctx.fill();
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.5;
         ctx.stroke();
 
         const startOx = holdX - ((held.length - 1) * spacing) * 0.5;
         held.forEach((ingId, idx) => {
           const ing = getIngredientById(ingId);
-          ctx.fillStyle = ing ? ing.color : '#38bdf8';
+          ctx.fillStyle = ing ? ing.color : '#facc15';
           ctx.beginPath();
           ctx.arc(startOx + idx * spacing, holdY, 6.2, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = '#f8fafc';
+          ctx.strokeStyle = '#fef9c3';
           ctx.lineWidth = 1.2;
           ctx.stroke();
         });
@@ -6431,20 +6434,28 @@ function createRenderer(canvas) {
         const comboLabel = held
           .map((id) => getIngredientById(id)?.shortLabel || id)
           .join('+');
-        ctx.fillStyle = '#e0f2fe';
+        const pillComboW = Math.max(48, comboLabel.length * 5.2 + 12);
+        drawRoundedRect(ctx, holdX - pillComboW * 0.5, holdY + 10, pillComboW, 12, 4);
+        ctx.fillStyle = 'rgba(23, 20, 9, 0.9)';
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
         ctx.font = 'bold 8.5px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(comboLabel, holdX, holdY + 18);
+        ctx.fillText(comboLabel, holdX, holdY + 19);
       }
     } else if (player.heldDish) {
       drawBananaLeafDish(player.heldDish.recipeId, holdX, holdY, 0.78);
       drawRisingDishSteam(holdX, holdY - 6, elapsed, 0.78);
       const heldRecipe = getRecipeById(player.heldDish.recipeId);
       if (heldRecipe) {
-        ctx.fillStyle = '#6ee7b7';
+        ctx.fillStyle = '#171409';
+        const dW = Math.max(58, heldRecipe.name.length * 5.4 + 12);
+        drawRoundedRect(ctx, holdX - dW * 0.5, holdY + 9, dW, 13, 4);
+        ctx.fill();
+        ctx.fillStyle = '#86efac';
         ctx.font = 'bold 9px "Segoe UI", system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(heldRecipe.name, holdX, holdY + 18);
+        ctx.fillText(heldRecipe.name, holdX, holdY + 18.5);
       }
     }
 
@@ -6453,13 +6464,13 @@ function createRenderer(canvas) {
     const isMaster = tagLabel.startsWith('Master Mountain Chef');
     const pillW = Math.max(70, Math.min(220, tagLabel.length * 6.5 + 20));
     drawRoundedRect(ctx, cx - pillW * 0.5, player.y - 27 + bob, pillW, 17, 7);
-    ctx.fillStyle = isMaster ? 'rgba(30, 27, 12, 0.94)' : 'rgba(15, 23, 42, 0.9)';
+    ctx.fillStyle = isMaster ? 'rgba(42, 32, 6, 0.96)' : 'rgba(23, 20, 9, 0.92)';
     ctx.fill();
-    ctx.strokeStyle = isMaster ? '#fbbf24' : '#38bdf8';
-    ctx.lineWidth = isMaster ? 1.6 : 1.2;
+    ctx.strokeStyle = isMaster ? '#fef08a' : '#facc15';
+    ctx.lineWidth = isMaster ? 1.8 : 1.3;
     ctx.stroke();
 
-    ctx.fillStyle = isMaster ? '#fef08a' : '#f1f5f9';
+    ctx.fillStyle = isMaster ? '#fef08a' : '#fef9c3';
     ctx.font = 'bold 10px "Segoe UI", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(tagLabel, cx, player.y - 15 + bob);
@@ -7074,6 +7085,7 @@ function getElements() {
     btnRestart: document.getElementById('btn-restart'),
     btnPause: document.getElementById('btn-pause'),
     btnMute: document.getElementById('btn-mute'),
+    btnFullscreen: document.getElementById('btn-fullscreen'),
     welcomeModal: document.getElementById('welcome-modal'),
     welcomeGreeting: document.getElementById('welcome-greeting'),
     welcomeForm: document.getElementById('welcome-form'),
@@ -7428,6 +7440,7 @@ function bootstrap() {
     const earnedStars = won ? Math.max(1, lastEarnedStars || 1) : 0;
 
     els.overlayActions?.classList.add('is-hidden');
+    els.overlayBody.classList.add('overlay-body--result');
     els.overlayTitle.textContent = isMasterFinale
       ? 'Shift Complete! — Summit Finale'
       : won
@@ -7521,8 +7534,9 @@ function bootstrap() {
     });
     btnRow.appendChild(retryBtn);
 
+    let nextBtn = null;
     if (hasNext) {
-      const nextBtn = document.createElement('button');
+      nextBtn = document.createElement('button');
       nextBtn.id = 'btn-next-level';
       nextBtn.type = 'button';
       nextBtn.className = 'btn-primary';
@@ -7538,6 +7552,9 @@ function bootstrap() {
     summary.appendChild(btnRow);
     els.overlayBody.appendChild(summary);
     els.overlayModal.classList.remove('is-hidden');
+    if (nextBtn && typeof nextBtn.focus === 'function') {
+      nextBtn.focus();
+    }
   }
 
   function finishShift(won) {
@@ -7594,7 +7611,13 @@ function bootstrap() {
 
   function openLevelSelectModal() {
     if (!els.overlayModal || !els.overlayBody) return;
-    els.overlayActions?.classList.remove('is-hidden');
+    els.overlayBody.classList.remove('overlay-body--result');
+    if (els.overlayActions) {
+      if (els.btnCloseOverlay) {
+        els.overlayActions.replaceChildren(els.btnCloseOverlay);
+      }
+      els.overlayActions.classList.remove('is-hidden');
+    }
 
     const totalEarnedStars = Array.from(
       { length: TOTAL_LEVELS },
@@ -8157,6 +8180,9 @@ function bootstrap() {
       }
 
       syncHUD(gameState);
+      if (gameState.ordersServed >= gameState.ordersTarget) {
+        finishShift(true);
+      }
       return true;
     }
 
@@ -8196,7 +8222,24 @@ function bootstrap() {
 
     audio.unlock();
     const world = renderer.screenToWorld(event.clientX, event.clientY);
-    const clickedStation = findStationAtPoint(world.x, world.y, gameState.stations, 12);
+    let clickedStation = findStationAtPoint(world.x, world.y, gameState.stations, 12);
+
+    // Allow clicking directly on a waiting customer at the top pass to serve their bay
+    if (!clickedStation && Array.isArray(gameState.activeCustomers)) {
+      const clickedCust = gameState.activeCustomers.find(
+        (c) =>
+          c.state !== 'LEAVING' &&
+          world.x >= c.x - 18 &&
+          world.x <= c.x + (c.width || 46) + 18 &&
+          world.y >= c.y - 22 &&
+          world.y <= c.y + (c.height || 52) + 20
+      );
+      if (clickedCust) {
+        clickedStation = gameState.stations.find(
+          (s) => s.type === STATION_TYPES.SERVING_COUNTER && s.slotIndex === clickedCust.slotIndex
+        );
+      }
+    }
 
     if (clickedStation) {
       if (withinProximityRadius(player, clickedStation, clickedStation.interactionRadius)) {
@@ -8245,6 +8288,35 @@ function bootstrap() {
     }
   }
 
+  function syncFullscreenButton() {
+    if (!els.btnFullscreen) return;
+    const isFs = typeof document !== 'undefined' && Boolean(document.fullscreenElement);
+    els.btnFullscreen.setAttribute('aria-pressed', String(isFs));
+    els.btnFullscreen.textContent = isFs ? 'Exit Full' : 'Fullscreen';
+  }
+
+  function toggleFullscreen() {
+    if (typeof document === 'undefined') return;
+    try {
+      if (!document.fullscreenElement) {
+        const target = els.appShell || document.documentElement;
+        if (target && typeof target.requestFullscreen === 'function') {
+          const maybePromise = target.requestFullscreen();
+          if (maybePromise && typeof maybePromise.catch === 'function') {
+            maybePromise.catch(() => {});
+          }
+        }
+      } else if (typeof document.exitFullscreen === 'function') {
+        const maybePromise = document.exitFullscreen();
+        if (maybePromise && typeof maybePromise.catch === 'function') {
+          maybePromise.catch(() => {});
+        }
+      }
+    } catch (_err) {
+      // Safe fallback when fullscreen API is restricted
+    }
+  }
+
   function restartCurrentShift() {
     if (gameState.gamePhase === GAME_PHASES.WELCOME) return;
     audio.unlock();
@@ -8265,6 +8337,32 @@ function bootstrap() {
       const code = event.code;
       inputState.keys.add(code);
 
+      if (
+        (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') &&
+        tag !== 'BUTTON' &&
+        !event.repeat &&
+        els.overlayModal &&
+        !els.overlayModal.classList.contains('is-hidden')
+      ) {
+        if (
+          gameState.gamePhase === GAME_PHASES.LEVEL_COMPLETE &&
+          (gameState.currentLevel || 1) < TOTAL_LEVELS
+        ) {
+          event.preventDefault();
+          audio.unlock();
+          els.overlayModal.classList.add('is-hidden');
+          loadShiftArena((gameState.currentLevel || 1) + 1, GAME_PHASES.PLAYING);
+          return;
+        }
+        if (gameState.gamePhase === GAME_PHASES.GAME_OVER) {
+          event.preventDefault();
+          audio.unlock();
+          els.overlayModal.classList.add('is-hidden');
+          loadShiftArena(gameState.currentLevel || 1, GAME_PHASES.PLAYING);
+          return;
+        }
+      }
+
       if (code === 'KeyP' || code === 'Escape') {
         if (els.overlayModal && !els.overlayModal.classList.contains('is-hidden')) {
           const isEndModal =
@@ -8279,6 +8377,8 @@ function bootstrap() {
         }
       } else if (code === 'KeyM') {
         toggleMute();
+      } else if (code === 'KeyF') {
+        toggleFullscreen();
       } else if (
         (code === 'Space' || code === 'KeyE') &&
         gameState.gamePhase === GAME_PHASES.PLAYING
@@ -8399,6 +8499,8 @@ function bootstrap() {
     els.btnRestart?.addEventListener('click', restartCurrentShift);
     els.btnPause?.addEventListener('click', togglePause);
     els.btnMute?.addEventListener('click', toggleMute);
+    els.btnFullscreen?.addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', syncFullscreenButton);
     els.headchefNext?.addEventListener('click', () => {
       audio.unlock();
       const hasMore = headChef.nextStep();

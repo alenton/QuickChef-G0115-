@@ -85,6 +85,15 @@
           >
             Sound: On
           </button>
+          <button
+            id="btn-fullscreen"
+            class="hud-btn hud-btn--icon"
+            type="button"
+            aria-pressed="false"
+            title="Toggle Fullscreen (F)"
+          >
+            Fullscreen
+          </button>
         </div>
       </div>
 
@@ -97,7 +106,7 @@
       </div>
     </header>
 
-    <!-- Single-Screen Canvas Stage & Overlays -->
+    <!-- Full-Screen Kitchen Stage + Right-Side Vertical Chef Instructions Rail -->
     <main id="stage-container" class="stage-container">
       <div id="canvas-frame" class="canvas-frame" data-aspect="16:9">
         <canvas
@@ -108,50 +117,6 @@
           data-logical-height="720"
           aria-label="QuickChef(G0115) 2D Alpine Kitchen Arena"
         ></canvas>
-
-        <!-- Head Chef Interactive Speech Bubble Overlay -->
-        <aside
-          id="headchef-bubble"
-          class="headchef-bubble is-hidden"
-          role="status"
-          aria-live="polite"
-        >
-          <div class="headchef-content">
-            <div class="headchef-header">
-              <span id="headchef-speaker" class="headchef-speaker">Head Chef Gusteau-Peak</span>
-              <span id="headchef-tag" class="headchef-tag">HOWDY!</span>
-              <span id="headchef-step" class="headchef-step is-hidden">1 / 4</span>
-            </div>
-            <p id="headchef-text" class="headchef-text">
-              Welcome to the Grand Alpine Lodge kitchen!
-            </p>
-            <div class="headchef-actions">
-              <button
-                id="headchef-next"
-                class="headchef-next-btn is-hidden"
-                type="button"
-              >
-                Next Tip &rarr;
-              </button>
-            </div>
-          </div>
-          <button
-            id="headchef-dismiss"
-            class="headchef-dismiss"
-            type="button"
-            aria-label="Dismiss Head Chef message"
-            title="Skip / Close"
-          >
-            &times;
-          </button>
-        </aside>
-
-        <!-- Live Customer Queue Strip Hook -->
-        <section
-          id="hud-customers"
-          class="hud-customers"
-          aria-label="Active Lodge Guests"
-        ></section>
 
         <!-- Welcome & Chef Name Modal -->
         <div
@@ -229,6 +194,84 @@
           </div>
         </div>
       </div>
+
+      <!-- Right-Side Vertical Chef Instructions & Live Guest Orders (Up to Down) -->
+      <aside id="chef-sidebar" class="chef-sidebar" aria-label="Chef Instructions and Orders">
+        <div class="chef-sidebar__header">
+          <span class="chef-sidebar__dot" aria-hidden="true"></span>
+          <span class="chef-sidebar__title">CHEF COACH</span>
+          <span class="chef-sidebar__sub">Live Guide</span>
+        </div>
+
+        <aside
+          id="headchef-bubble"
+          class="headchef-bubble is-hidden"
+          role="status"
+          aria-live="polite"
+        >
+          <div class="headchef-content">
+            <div class="headchef-header">
+              <span id="headchef-speaker" class="headchef-speaker">Head Chef Gusteau-Peak</span>
+              <span id="headchef-tag" class="headchef-tag">HOWDY!</span>
+              <span id="headchef-step" class="headchef-step is-hidden">1 / 4</span>
+            </div>
+            <p id="headchef-text" class="headchef-text">
+              Welcome to the Grand Alpine Lodge kitchen!
+            </p>
+            <div class="headchef-actions">
+              <button
+                id="headchef-next"
+                class="headchef-next-btn is-hidden"
+                type="button"
+              >
+                Next Tip &rarr;
+              </button>
+            </div>
+          </div>
+          <button
+            id="headchef-dismiss"
+            class="headchef-dismiss"
+            type="button"
+            aria-label="Dismiss Head Chef message"
+            title="Skip / Close"
+          >
+            &times;
+          </button>
+        </aside>
+
+        <ol class="coach-vertical-steps" aria-label="Chef Instructions">
+          <li class="coach-step">
+            <span class="coach-step__num">1</span>
+            <div class="coach-step__body">
+              <strong>Pick 2–3 Ingredients</strong>
+              <span>Tap pods or press <kbd>Space</kbd>/<kbd>E</kbd></span>
+            </div>
+          </li>
+          <li class="coach-step">
+            <span class="coach-step__num">2</span>
+            <div class="coach-step__body">
+              <strong>Prep or Plating Counter</strong>
+              <span>Approach from any 4 sides to craft</span>
+            </div>
+          </li>
+          <li class="coach-step">
+            <span class="coach-step__num">3</span>
+            <div class="coach-step__body">
+              <strong>Serve Guest Bays</strong>
+              <span>Tap guest or Leaf Bay to score &amp; unlock next shift</span>
+            </div>
+          </li>
+        </ol>
+
+        <div class="sidebar-orders">
+          <div class="sidebar-orders__title">ACTIVE GUEST ORDERS</div>
+          <section
+            id="hud-customers"
+            class="hud-customers"
+            aria-label="Active Lodge Guests"
+          ></section>
+        </div>
+      </aside>
     </main>
 
     <!-- Compact Single-Screen Control Legend Footer -->
