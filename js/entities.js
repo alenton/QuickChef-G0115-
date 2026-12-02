@@ -18,7 +18,7 @@ export const ARENA_CONFIG = Object.freeze({
     x: 110,
     y: 190,
     width: 1060,
-    height: 450,
+    height: 482,
   },
 });
 
@@ -452,27 +452,29 @@ export function createDefaultKitchenLayout(levelConfig) {
   });
 
   // 2. Clean Minimal Kitchen Island: ONLY Central Prep Counter & Banana-Leaf Plating Counter
-  //    Wide unobstructed walkways on left, right, upper, and lower lanes.
+  //    Full 4-side unobstructed access (Top, Bottom, Left, Right) around BOTH counters.
   stations.push(
     createStation({
       id: 'prep_center',
       type: STATION_TYPES.PREP_COUNTER,
       label: 'Prep Counter',
       x: 560,
-      y: 372,
+      y: 356,
       width: 160,
-      height: 76,
-      interactionRadius: 102,
+      height: 70,
+      interactionRadius: 104,
+      interactionPadding: 30,
     }),
     createStation({
       id: 'plate_1',
       type: STATION_TYPES.PLATING_COUNTER,
       label: 'Plating Counter',
       x: 568,
-      y: 556,
+      y: 552,
       width: 144,
-      height: 60,
-      interactionRadius: 96,
+      height: 56,
+      interactionRadius: 98,
+      interactionPadding: 30,
     })
   );
 

@@ -84,15 +84,70 @@ const MIST_MOTES = Object.freeze(
 );
 
 export function createRenderer(canvas) {
-  const ctx = canvas.getContext('2d');
+  const mainCtx = canvas.getContext('2d');
+  let ctx = mainCtx;
   const width = ARENA_CONFIG.canvasWidth;
   const height = ARENA_CONFIG.canvasHeight;
   let scaleX = 1;
   let scaleY = 1;
 
+  // Offscreen static-layer caches (created lazily in real browsers for fast 60fps blits)
+  let skyCacheCanvas = null;
+  let arenaFloorCacheCanvas = null;
+  let cachedFloorKey = '';
+
+  function canUseOffscreenCache() {
+    return (
+      typeof document !== 'undefined' &&
+      typeof document.createElement === 'function' &&
+      mainCtx &&
+      typeof mainCtx.drawImage === 'function'
+    );
+  }
+
+  function ensureStaticCaches(fb) {
+    if (!canUseOffscreenCache()) return false;
+    const safeFb = fb || ARENA_CONFIG.floorBounds;
+    const floorKey = `${safeFb.x},${safeFb.y},${safeFb.width},${safeFb.height}`;
+
+    if (!skyCacheCanvas) {
+      const skyOff = document.createElement('canvas');
+      skyOff.width = width;
+      skyOff.height = height;
+      const offCtx = skyOff.getContext('2d');
+      if (!offCtx) return false;
+      ctx = offCtx;
+      try {
+        renderMountainBackdrop(0);
+      } finally {
+        ctx = mainCtx;
+      }
+      skyCacheCanvas = skyOff;
+    }
+
+    if (!arenaFloorCacheCanvas || cachedFloorKey !== floorKey) {
+      const floorOff = document.createElement('canvas');
+      floorOff.width = width;
+      floorOff.height = height;
+      const offCtx = floorOff.getContext('2d');
+      if (!offCtx) return false;
+      ctx = offCtx;
+      try {
+        renderLodgeArchitecture(0);
+        renderTimberAndStoneFloor(safeFb);
+      } finally {
+        ctx = mainCtx;
+      }
+      arenaFloorCacheCanvas = floorOff;
+      cachedFloorKey = floorKey;
+    }
+
+    return true;
+  }
+
   /**
-   * Keeps the physical canvas buffer sharp across desktop DPIs while preserving
-   * exact 1280x720 logical coordinates.
+   * Keeps the physical canvas buffer sharp across desktop DPIs while capping fill load
+   * so rendering stays consistently lightweight and lag-free.
    */
   function resizeCanvas() {
     if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
@@ -107,9 +162,9 @@ export function createRenderer(canvas) {
     }
 
     const rawDpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
-    const dpr = Math.max(1, Math.min(rawDpr, 2.5));
-    const targetW = Math.max(width, Math.round(rect.width * dpr));
-    const targetH = Math.max(height, Math.round(rect.height * dpr));
+    const dpr = Math.max(1, Math.min(rawDpr, 1.5));
+    const targetW = Math.min(1920, Math.max(width, Math.round(rect.width * dpr)));
+    const targetH = Math.min(1080, Math.max(height, Math.round(rect.height * dpr)));
 
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
@@ -619,11 +674,13 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  function renderKitchenArena(floorBounds, stations = [], highlightedStationId = null, elapsed = 0, state = null) {
+  function renderKitchenArena(floorBounds, stations = [], highlightedStationId = null, elapsed = 0, state = null, skipStaticLayers = false) {
     const fb = floorBounds || ARENA_CONFIG.floorBounds;
 
-    renderLodgeArchitecture(elapsed);
-    renderTimberAndStoneFloor(fb);
+    if (!skipStaticLayers) {
+      renderLodgeArchitecture(elapsed);
+      renderTimberAndStoneFloor(fb);
+    }
 
     const heldRecipeId = state?.player?.heldDish?.recipeId || null;
     const customers = state?.activeCustomers || [];
@@ -2042,9 +2099,16 @@ export function createRenderer(canvas) {
       ctx.clearRect(0, 0, width, height);
     }
 
-    renderMountainBackdrop(elapsed);
-    renderMistLayer(elapsed);
-    renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state);
+    if (ensureStaticCaches(context.floorBounds)) {
+      ctx.drawImage(skyCacheCanvas, 0, 0, width, height);
+      renderMistLayer(elapsed);
+      ctx.drawImage(arenaFloorCacheCanvas, 0, 0, width, height);
+      renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state, true);
+    } else {
+      renderMountainBackdrop(elapsed);
+      renderMistLayer(elapsed);
+      renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state);
+    }
     renderFloatingMistMotes(elapsed);
     renderTutorialBeacon(state.stations, context.tutorialGuide, elapsed);
     renderMoveTargetIndicator(state.player, elapsed);

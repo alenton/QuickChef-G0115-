@@ -1902,9 +1902,81 @@ function findStationAtPoint(worldX, worldY, stations = [], padding = 10) {
   return null;
 }
 
+const _gridCache = {
+  cols: 0,
+  rows: 0,
+  boundsKey: '',
+  halfW: 0,
+  halfH: 0,
+  rectsSig: '',
+  walkable: null,
+};
+
+function getStationLayoutSignature(solidStations = []) {
+  let sig = String(solidStations.length);
+  for (let i = 0; i < solidStations.length; i += 1) {
+    const s = solidStations[i];
+    if (!s || s.solid === false) continue;
+    sig += `|${s.x},${s.y},${s.width},${s.height}`;
+  }
+  return sig;
+}
+
+function getWalkableGrid(solidStations, bounds, cellSize, cols, rows, halfW, halfH) {
+  const boundsKey = `${bounds.x},${bounds.y},${bounds.width},${bounds.height}`;
+  const rectsSig = getStationLayoutSignature(solidStations);
+  if (
+    _gridCache.walkable &&
+    _gridCache.cols === cols &&
+    _gridCache.rows === rows &&
+    _gridCache.halfW === halfW &&
+    _gridCache.halfH === halfH &&
+    _gridCache.boundsKey === boundsKey &&
+    _gridCache.rectsSig === rectsSig
+  ) {
+    return _gridCache.walkable;
+  }
+
+  const walkable = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r += 1) {
+    const cy = bounds.y + (r + 0.5) * cellSize;
+    for (let c = 0; c < cols; c += 1) {
+      const cx = bounds.x + (c + 0.5) * cellSize;
+      const box = {
+        x: cx - halfW,
+        y: cy - halfH,
+        width: halfW * 2,
+        height: halfH * 2,
+      };
+      walkable[r * cols + c] = canOccupy(box, solidStations, bounds) ? 1 : 0;
+    }
+  }
+
+  _gridCache.cols = cols;
+  _gridCache.rows = rows;
+  _gridCache.halfW = halfW;
+  _gridCache.halfH = halfH;
+  _gridCache.boundsKey = boundsKey;
+  _gridCache.rectsSig = rectsSig;
+  _gridCache.walkable = walkable;
+  return walkable;
+}
+
+function computePathLength(startPt, waypoints = []) {
+  let len = 0;
+  let prev = startPt;
+  for (let i = 0; i < waypoints.length; i += 1) {
+    const wp = waypoints[i];
+    len += Math.hypot(wp.x - prev.x, wp.y - prev.y);
+    prev = wp;
+  }
+  return len;
+}
+
 /**
  * Computes the nearest unobstructed standing center point adjacent to a station
- * so click-to-station navigation brings the chef cleanly within interaction range.
+ * so click-to-station navigation brings the chef cleanly within interaction range
+ * on ALL four unobstructed sides (below, above, left, right).
  */
 function computeStationApproachPoint(player, station, solidStations = [], bounds = null) {
   if (!player || !station) return null;
@@ -1922,9 +1994,7 @@ function computeStationApproachPoint(player, station, solidStations = [], bounds
   ];
 
   const pCenter = getEntityCenter(player);
-  let bestPoint = null;
-  let bestDist = Infinity;
-
+  const validCandidates = [];
   for (const pt of candidates) {
     const testRect = {
       x: pt.x - pw * 0.5,
@@ -1932,22 +2002,35 @@ function computeStationApproachPoint(player, station, solidStations = [], bounds
       width: pw,
       height: ph,
     };
-
-    if (!canOccupy(testRect, solidStations, bounds)) continue;
-
-    let d = distanceBetweenPoints(pCenter.x, pCenter.y, pt.x, pt.y);
-    if (!isSegmentUnblocked(pCenter.x, pCenter.y, pt.x, pt.y, solidStations, bounds, pw * 0.5, ph * 0.5)) {
-      const pathPts = findShortestPath(pCenter, pt, solidStations, bounds, pw, ph);
-      let pathLen = 0;
-      let prev = pCenter;
-      for (const wp of pathPts) {
-        pathLen += distanceBetweenPoints(prev.x, prev.y, wp.x, wp.y);
-        prev = wp;
-      }
-      if (pathLen > 0) d = pathLen;
+    if (canOccupy(testRect, solidStations, bounds)) {
+      validCandidates.push(pt);
     }
-    if (d < bestDist) {
-      bestDist = d;
+  }
+
+  if (validCandidates.length === 0) return null;
+  if (validCandidates.length === 1) return validCandidates[0];
+
+  // Fast path: prefer straight-line unobstructed candidate nearest to chef (avoids unnecessary A* calls)
+  let bestDirect = null;
+  let bestDirectDist = Infinity;
+  for (const pt of validCandidates) {
+    const d = distanceBetweenPoints(pCenter.x, pCenter.y, pt.x, pt.y);
+    if (d < bestDirectDist && isSegmentUnblocked(pCenter.x, pCenter.y, pt.x, pt.y, solidStations, bounds, pw * 0.5, ph * 0.5)) {
+      bestDirectDist = d;
+      bestDirect = pt;
+    }
+  }
+  if (bestDirect) return bestDirect;
+
+  // All valid sides are behind obstacles: rank via cached fast A* path length
+  let bestPoint = validCandidates[0];
+  let bestDist = Infinity;
+  for (const pt of validCandidates) {
+    const pathPts = findShortestPath(pCenter, pt, solidStations, bounds, pw, ph);
+    const pathLen = computePathLength(pCenter, pathPts);
+    const score = pathLen > 0 ? pathLen : distanceBetweenPoints(pCenter.x, pCenter.y, pt.x, pt.y);
+    if (score < bestDist) {
+      bestDist = score;
       bestPoint = pt;
     }
   }
@@ -1957,7 +2040,7 @@ function computeStationApproachPoint(player, station, solidStations = [], bounds
 
 function isSegmentUnblocked(ax, ay, bx, by, solidStations = [], bounds = null, halfW = 22, halfH = 22) {
   const dist = Math.hypot(bx - ax, by - ay);
-  const steps = Math.max(1, Math.ceil(dist / 10));
+  const steps = Math.max(1, Math.ceil(dist / 12));
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps;
     const px = ax + (bx - ax) * t;
@@ -1977,7 +2060,7 @@ function isSegmentUnblocked(ax, ay, bx, by, solidStations = [], bounds = null, h
 
 /**
  * Finds the shortest obstacle-free 2D path around kitchen counters using
- * an 8-directional grid A* search with string-pulled diagonal path smoothing.
+ * an 8-directional grid A* binary-heap search with string-pulled diagonal smoothing.
  */
 function findShortestPath(
   startPt,
@@ -2021,25 +2104,12 @@ function findShortestPath(
   const cellSize = 20;
   const cols = Math.max(4, Math.floor(bounds.width / cellSize));
   const rows = Math.max(4, Math.floor(bounds.height / cellSize));
-  const walkable = new Uint8Array(cols * rows);
+  const walkable = getWalkableGrid(solidStations, bounds, cellSize, cols, rows, halfW, halfH);
 
   const cellCenter = (c, r) => ({
     x: bounds.x + (c + 0.5) * cellSize,
     y: bounds.y + (r + 0.5) * cellSize,
   });
-
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const ctr = cellCenter(c, r);
-      const box = {
-        x: ctr.x - halfW,
-        y: ctr.y - halfH,
-        width: halfW * 2,
-        height: halfH * 2,
-      };
-      walkable[r * cols + c] = canOccupy(box, solidStations, bounds) ? 1 : 0;
-    }
-  }
 
   const toCell = (pt) => ({
     c: Math.max(0, Math.min(cols - 1, Math.floor((pt.x - bounds.x) / cellSize))),
@@ -2094,6 +2164,7 @@ function findShortestPath(
   const fScore = new Float64Array(total).fill(Infinity);
   const cameFrom = new Int32Array(total).fill(-1);
   const closed = new Uint8Array(total);
+  const inOpen = new Uint8Array(total);
   const startIdx = sCell.r * cols + sCell.c;
   const goalIdx = gCell.r * cols + gCell.c;
 
@@ -2103,9 +2174,44 @@ function findShortestPath(
     return dx + dy + (Math.SQRT2 - 2) * Math.min(dx, dy);
   };
 
+  // Binary min-heap priority queue for O(E log V) A* pathfinding
+  const heap = [startIdx];
+  const heapPush = (nodeIdx) => {
+    let i = heap.length;
+    heap.push(nodeIdx);
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (fScore[heap[parent]] <= fScore[nodeIdx]) break;
+      heap[i] = heap[parent];
+      i = parent;
+    }
+    heap[i] = nodeIdx;
+  };
+  const heapPop = () => {
+    const top = heap[0];
+    const last = heap.pop();
+    if (heap.length > 0) {
+      let i = 0;
+      const n = heap.length;
+      while (true) {
+        let smallest = i;
+        const l = i * 2 + 1;
+        const r = l + 1;
+        if (l < n && fScore[heap[l]] < fScore[heap[smallest]]) smallest = l;
+        if (r < n && fScore[heap[r]] < fScore[heap[smallest]]) smallest = r;
+        if (smallest === i) break;
+        heap[i] = heap[smallest];
+        i = smallest;
+      }
+      heap[i] = last;
+    }
+    return top;
+  };
+
   gScore[startIdx] = 0;
   fScore[startIdx] = octile(sCell.c, sCell.r, gCell.c, gCell.r);
-  const open = [startIdx];
+  inOpen[startIdx] = 1;
+
   const dirs = [
     [1, 0, 1],
     [-1, 0, 1],
@@ -2118,17 +2224,13 @@ function findShortestPath(
   ];
 
   let found = false;
-  while (open.length > 0) {
-    let bestPos = 0;
-    let bestF = fScore[open[0]];
-    for (let i = 1; i < open.length; i += 1) {
-      const f = fScore[open[i]];
-      if (f < bestF) {
-        bestF = f;
-        bestPos = i;
-      }
-    }
-    const currIdx = open.splice(bestPos, 1)[0];
+  let iterations = 0;
+  const maxIterations = total * 4;
+  while (heap.length > 0 && iterations < maxIterations) {
+    iterations += 1;
+    const currIdx = heapPop();
+    inOpen[currIdx] = 0;
+    if (closed[currIdx]) continue;
     if (currIdx === goalIdx) {
       found = true;
       break;
@@ -2137,7 +2239,10 @@ function findShortestPath(
     const cc = currIdx % cols;
     const cr = (currIdx - cc) / cols;
 
-    for (const [dc, dr, stepCost] of dirs) {
+    for (let d = 0; d < dirs.length; d += 1) {
+      const dc = dirs[d][0];
+      const dr = dirs[d][1];
+      const stepCost = dirs[d][2];
       const nc = cc + dc;
       const nr = cr + dr;
       if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
@@ -2153,8 +2258,9 @@ function findShortestPath(
         cameFrom[nIdx] = currIdx;
         gScore[nIdx] = tentativeG;
         fScore[nIdx] = tentativeG + octile(nc, nr, gCell.c, gCell.r);
-        if (!open.includes(nIdx)) {
-          open.push(nIdx);
+        if (!inOpen[nIdx]) {
+          inOpen[nIdx] = 1;
+          heapPush(nIdx);
         }
       }
     }
@@ -2166,7 +2272,9 @@ function findShortestPath(
 
   const rawPoints = [];
   let trace = goalIdx;
-  while (trace !== -1 && trace !== startIdx) {
+  let traceGuard = 0;
+  while (trace !== -1 && trace !== startIdx && traceGuard < total) {
+    traceGuard += 1;
     const tc = trace % cols;
     const tr = (trace - tc) / cols;
     rawPoints.push(cellCenter(tc, tr));
@@ -2279,7 +2387,7 @@ const ARENA_CONFIG = Object.freeze({
     x: 110,
     y: 190,
     width: 1060,
-    height: 450,
+    height: 482,
   },
 });
 
@@ -2713,27 +2821,29 @@ function createDefaultKitchenLayout(levelConfig) {
   });
 
   // 2. Clean Minimal Kitchen Island: ONLY Central Prep Counter & Banana-Leaf Plating Counter
-  //    Wide unobstructed walkways on left, right, upper, and lower lanes.
+  //    Full 4-side unobstructed access (Top, Bottom, Left, Right) around BOTH counters.
   stations.push(
     createStation({
       id: 'prep_center',
       type: STATION_TYPES.PREP_COUNTER,
       label: 'Prep Counter',
       x: 560,
-      y: 372,
+      y: 356,
       width: 160,
-      height: 76,
-      interactionRadius: 102,
+      height: 70,
+      interactionRadius: 104,
+      interactionPadding: 30,
     }),
     createStation({
       id: 'plate_1',
       type: STATION_TYPES.PLATING_COUNTER,
       label: 'Plating Counter',
       x: 568,
-      y: 556,
+      y: 552,
       width: 144,
-      height: 60,
-      interactionRadius: 96,
+      height: 56,
+      interactionRadius: 98,
+      interactionPadding: 30,
     })
   );
 
@@ -4806,15 +4916,70 @@ const MIST_MOTES = Object.freeze(
 );
 
 function createRenderer(canvas) {
-  const ctx = canvas.getContext('2d');
+  const mainCtx = canvas.getContext('2d');
+  let ctx = mainCtx;
   const width = ARENA_CONFIG.canvasWidth;
   const height = ARENA_CONFIG.canvasHeight;
   let scaleX = 1;
   let scaleY = 1;
 
+  // Offscreen static-layer caches (created lazily in real browsers for fast 60fps blits)
+  let skyCacheCanvas = null;
+  let arenaFloorCacheCanvas = null;
+  let cachedFloorKey = '';
+
+  function canUseOffscreenCache() {
+    return (
+      typeof document !== 'undefined' &&
+      typeof document.createElement === 'function' &&
+      mainCtx &&
+      typeof mainCtx.drawImage === 'function'
+    );
+  }
+
+  function ensureStaticCaches(fb) {
+    if (!canUseOffscreenCache()) return false;
+    const safeFb = fb || ARENA_CONFIG.floorBounds;
+    const floorKey = `${safeFb.x},${safeFb.y},${safeFb.width},${safeFb.height}`;
+
+    if (!skyCacheCanvas) {
+      const skyOff = document.createElement('canvas');
+      skyOff.width = width;
+      skyOff.height = height;
+      const offCtx = skyOff.getContext('2d');
+      if (!offCtx) return false;
+      ctx = offCtx;
+      try {
+        renderMountainBackdrop(0);
+      } finally {
+        ctx = mainCtx;
+      }
+      skyCacheCanvas = skyOff;
+    }
+
+    if (!arenaFloorCacheCanvas || cachedFloorKey !== floorKey) {
+      const floorOff = document.createElement('canvas');
+      floorOff.width = width;
+      floorOff.height = height;
+      const offCtx = floorOff.getContext('2d');
+      if (!offCtx) return false;
+      ctx = offCtx;
+      try {
+        renderLodgeArchitecture(0);
+        renderTimberAndStoneFloor(safeFb);
+      } finally {
+        ctx = mainCtx;
+      }
+      arenaFloorCacheCanvas = floorOff;
+      cachedFloorKey = floorKey;
+    }
+
+    return true;
+  }
+
   /**
-   * Keeps the physical canvas buffer sharp across desktop DPIs while preserving
-   * exact 1280x720 logical coordinates.
+   * Keeps the physical canvas buffer sharp across desktop DPIs while capping fill load
+   * so rendering stays consistently lightweight and lag-free.
    */
   function resizeCanvas() {
     if (!canvas || typeof canvas.getBoundingClientRect !== 'function') {
@@ -4829,9 +4994,9 @@ function createRenderer(canvas) {
     }
 
     const rawDpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
-    const dpr = Math.max(1, Math.min(rawDpr, 2.5));
-    const targetW = Math.max(width, Math.round(rect.width * dpr));
-    const targetH = Math.max(height, Math.round(rect.height * dpr));
+    const dpr = Math.max(1, Math.min(rawDpr, 1.5));
+    const targetW = Math.min(1920, Math.max(width, Math.round(rect.width * dpr)));
+    const targetH = Math.min(1080, Math.max(height, Math.round(rect.height * dpr)));
 
     if (canvas.width !== targetW || canvas.height !== targetH) {
       canvas.width = targetW;
@@ -5341,11 +5506,13 @@ function createRenderer(canvas) {
     ctx.restore();
   }
 
-  function renderKitchenArena(floorBounds, stations = [], highlightedStationId = null, elapsed = 0, state = null) {
+  function renderKitchenArena(floorBounds, stations = [], highlightedStationId = null, elapsed = 0, state = null, skipStaticLayers = false) {
     const fb = floorBounds || ARENA_CONFIG.floorBounds;
 
-    renderLodgeArchitecture(elapsed);
-    renderTimberAndStoneFloor(fb);
+    if (!skipStaticLayers) {
+      renderLodgeArchitecture(elapsed);
+      renderTimberAndStoneFloor(fb);
+    }
 
     const heldRecipeId = state?.player?.heldDish?.recipeId || null;
     const customers = state?.activeCustomers || [];
@@ -6764,9 +6931,16 @@ function createRenderer(canvas) {
       ctx.clearRect(0, 0, width, height);
     }
 
-    renderMountainBackdrop(elapsed);
-    renderMistLayer(elapsed);
-    renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state);
+    if (ensureStaticCaches(context.floorBounds)) {
+      ctx.drawImage(skyCacheCanvas, 0, 0, width, height);
+      renderMistLayer(elapsed);
+      ctx.drawImage(arenaFloorCacheCanvas, 0, 0, width, height);
+      renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state, true);
+    } else {
+      renderMountainBackdrop(elapsed);
+      renderMistLayer(elapsed);
+      renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state);
+    }
     renderFloatingMistMotes(elapsed);
     renderTutorialBeacon(state.stations, context.tutorialGuide, elapsed);
     renderMoveTargetIndicator(state.player, elapsed);
@@ -7153,7 +7327,7 @@ function bootstrap() {
     if (els.hudCustomers) {
       const customersKey = waitingCustomers
         .map((c) => {
-          const pct = c.maxPatience > 0 ? Math.round((c.patience / c.maxPatience) * 100) : 100;
+          const pct = c.maxPatience > 0 ? Math.round((c.patience / c.maxPatience) * 25) * 4 : 100;
           return `${c.id}:${c.recipeId}:${pct}`;
         })
         .join('|');
@@ -8513,9 +8687,20 @@ function bootstrap() {
   }
   syncDesignationPreview(gameState.chefName);
 
-  // Keep canvas crisp & framed cleanly on desktop viewport resizes / DPI changes
+  // Keep canvas crisp & framed cleanly on desktop viewport resizes without ResizeObserver loops
+  let resizeQueued = false;
   const handleViewportResize = () => {
-    renderer.resizeCanvas();
+    if (resizeQueued) return;
+    resizeQueued = true;
+    const execResize = () => {
+      resizeQueued = false;
+      renderer.resizeCanvas();
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(execResize);
+    } else {
+      execResize();
+    }
   };
   window.addEventListener('resize', handleViewportResize);
   if (typeof ResizeObserver === 'function' && els.canvasFrame) {
@@ -8524,7 +8709,7 @@ function bootstrap() {
   }
 
   registerListeners();
-  handleViewportResize();
+  renderer.resizeCanvas();
   loadShiftArena(1, GAME_PHASES.WELCOME);
   headChef.triggerEvent('WELCOME');
   focusWelcomeInput(true);

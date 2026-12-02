@@ -359,7 +359,7 @@ export function bootstrap() {
     if (els.hudCustomers) {
       const customersKey = waitingCustomers
         .map((c) => {
-          const pct = c.maxPatience > 0 ? Math.round((c.patience / c.maxPatience) * 100) : 100;
+          const pct = c.maxPatience > 0 ? Math.round((c.patience / c.maxPatience) * 25) * 4 : 100;
           return `${c.id}:${c.recipeId}:${pct}`;
         })
         .join('|');
@@ -1719,9 +1719,20 @@ export function bootstrap() {
   }
   syncDesignationPreview(gameState.chefName);
 
-  // Keep canvas crisp & framed cleanly on desktop viewport resizes / DPI changes
+  // Keep canvas crisp & framed cleanly on desktop viewport resizes without ResizeObserver loops
+  let resizeQueued = false;
   const handleViewportResize = () => {
-    renderer.resizeCanvas();
+    if (resizeQueued) return;
+    resizeQueued = true;
+    const execResize = () => {
+      resizeQueued = false;
+      renderer.resizeCanvas();
+    };
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(execResize);
+    } else {
+      execResize();
+    }
   };
   window.addEventListener('resize', handleViewportResize);
   if (typeof ResizeObserver === 'function' && els.canvasFrame) {
@@ -1730,7 +1741,7 @@ export function bootstrap() {
   }
 
   registerListeners();
-  handleViewportResize();
+  renderer.resizeCanvas();
   loadShiftArena(1, GAME_PHASES.WELCOME);
   headChef.triggerEvent('WELCOME');
   focusWelcomeInput(true);
