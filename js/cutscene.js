@@ -649,14 +649,14 @@ function drawActor(ctx, actorState, timeSec) {
   ctx.restore();
 }
 
-function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
+const backdropCache = new Map();
+
+function drawStaticSet(ctx, setKind, theme = {}) {
   const skyTop = theme.skyTop || '#78350f';
   const skyMid = theme.skyMid || '#d97706';
   const accent = theme.accent || '#facc15';
 
-  ctx.save();
   if (setKind === 'tin_shack') {
-    // Dark rainy poverty shack exterior/interior cross-section
     const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
     bg.addColorStop(0, '#0f172a');
     bg.addColorStop(0.65, '#1e293b');
@@ -677,18 +677,6 @@ function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
     ctx.lineTo(192, 116);
     ctx.stroke();
 
-    // Falling rain outside window + roof leak drips inside
-    ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
-    ctx.lineWidth = 1.5;
-    for (let i = 0; i < 16; i += 1) {
-      const rx = 78 + ((i * 23 + sceneTime * 110) % 108);
-      const ry = 72 + ((i * 37 + sceneTime * 210) % 86);
-      ctx.beginPath();
-      ctx.moveTo(rx, ry);
-      ctx.lineTo(rx - 4, ry + 11);
-      ctx.stroke();
-    }
-
     // Corrugated tin roof slope
     ctx.fillStyle = '#44403c';
     ctx.beginPath();
@@ -699,37 +687,17 @@ function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
     ctx.closePath();
     ctx.fill();
 
-    // Wooden floor & empty supper table
+    // Wooden floor & supper table + tin bucket
     ctx.fillStyle = '#3f2e21';
     ctx.fillRect(0, 268, CANVAS_W, CANVAS_H - 268);
     ctx.fillStyle = '#78350f';
     ctx.fillRect(220, 224, 150, 12);
     ctx.fillRect(236, 236, 10, 40);
     ctx.fillRect(344, 236, 10, 40);
-    // Single small flickering candle on table
     ctx.fillStyle = '#fef3c7';
     ctx.fillRect(290, 206, 8, 18);
-    const flicker = 22 + Math.sin(totalTime * 14) * 5;
-    const glow = ctx.createRadialGradient(294, 202, 2, 294, 202, flicker * 2.2);
-    glow.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
-    glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(294, 202, flicker * 2.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#facc15';
-    ctx.beginPath();
-    ctx.arc(294, 202, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Roof drip into tin bucket
     ctx.fillStyle = '#52525b';
     ctx.fillRect(588, 250, 30, 26);
-    const dropY = 58 + ((totalTime * 165) % 192);
-    ctx.fillStyle = '#7dd3fc';
-    ctx.beginPath();
-    ctx.arc(603, dropY, 3, 0, Math.PI * 2);
-    ctx.fill();
   } else if (setKind === 'snow_road') {
     const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
     bg.addColorStop(0, '#1e1b4b');
@@ -762,7 +730,6 @@ function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
     ctx.lineTo(718, 152);
     ctx.closePath();
     ctx.fill();
-    // Warm golden lodge windows
     ctx.fillStyle = '#fef08a';
     ctx.fillRect(584, 174, 32, 34);
     ctx.fillRect(644, 174, 32, 34);
@@ -771,26 +738,14 @@ function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
     ctx.textAlign = 'center';
     ctx.fillText('ALPINE LODGE', 630, 144);
 
-    // Snowy winding path
     ctx.fillStyle = '#fefce8';
     ctx.fillRect(0, 248, CANVAS_W, CANVAS_H - 248);
-
-    // Drifting snow motes
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-    for (let i = 0; i < 36; i += 1) {
-      const sx = (i * 67 + totalTime * 52) % CANVAS_W;
-      const sy = (i * 43 + totalTime * 68) % CANVAS_H;
-      ctx.beginPath();
-      ctx.arc(sx, sy, (i % 3) + 1.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
   } else if (setKind === 'bakery_window') {
     const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
     bg.addColorStop(0, '#1e293b');
     bg.addColorStop(1, '#334155');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    // Warm golden sweet shop display window
     const shopGlow = ctx.createRadialGradient(480, 160, 20, 480, 160, 220);
     shopGlow.addColorStop(0, '#fef08a');
     shopGlow.addColorStop(1, '#b45309');
@@ -799,7 +754,6 @@ function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
     ctx.strokeStyle = '#78350f';
     ctx.lineWidth = 8;
     ctx.strokeRect(310, 62, 340, 168);
-    // Golden Kesari trays inside glass
     for (let i = 0; i < 3; i += 1) {
       ctx.fillStyle = '#f59e0b';
       drawRoundedRect(ctx, 350 + i * 95, 165, 68, 22, 6);
@@ -818,8 +772,6 @@ function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
     bg.addColorStop(1, '#78350f');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-    // Warm brass hanging lanterns illuminating the cozy home
     for (let lx = 170; lx <= 590; lx += 210) {
       const glow = ctx.createRadialGradient(lx, 96, 6, lx, 96, 95);
       glow.addColorStop(0, 'rgba(254, 240, 138, 0.78)');
@@ -828,7 +780,6 @@ function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
       ctx.beginPath();
       ctx.arc(lx, 96, 95, 0, Math.PI * 2);
       ctx.fill();
-
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -848,8 +799,6 @@ function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
     bg.addColorStop(1, '#fef9c3');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-    // Sunbeams & festival bunting
     ctx.fillStyle = '#b45309';
     drawRoundedRect(ctx, 175, 36, 410, 34, 14);
     ctx.fill();
@@ -857,33 +806,17 @@ function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
     ctx.font = '800 14px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('FREE VILLAGE COMMUNITY KITCHEN', 380, 58);
-
-    // Long community banana-leaf table
-    ctx.fillStyle = '#92400e';
-    ctx.fillRect(100, 224, 560, 16);
-    for (let bx = 135; bx <= 595; bx += 115) {
-      drawProp(ctx, 'dosa_plate', bx, 216, totalTime);
-    }
-
-    // Golden celebration confetti
-    for (let i = 0; i < 28; i += 1) {
-      ctx.fillStyle = i % 2 === 0 ? '#dc2626' : '#16a34a';
-      const cx = (i * 83 + totalTime * 28) % CANVAS_W;
-      const cy = (i * 59 + totalTime * 48) % CANVAS_H;
-      ctx.fillRect(cx, cy, 6, 4);
-    }
     ctx.fillStyle = '#d97706';
     ctx.fillRect(0, 268, CANVAS_W, CANVAS_H - 268);
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(100, 224, 560, 16);
   } else {
-    // Warm Yellowish Grand Alpine Lodge Kitchen / Frost / Blizzard / Inferno / Gala
     const bg = ctx.createLinearGradient(0, 0, 0, CANVAS_H);
     bg.addColorStop(0, skyTop);
     bg.addColorStop(0.6, skyMid);
     bg.addColorStop(1, theme.tileA || '#fef08a');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
-    // Arched mountain windows
     for (let wx = 120; wx <= 640; wx += 260) {
       ctx.fillStyle = setKind === 'kitchen_blizzard' ? '#bae6fd' : '#1e293b';
       drawRoundedRect(ctx, wx - 54, 48, 108, 105, 16);
@@ -891,14 +824,11 @@ function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
       ctx.strokeStyle = accent;
       ctx.lineWidth = 3;
       ctx.stroke();
-
       if (setKind === 'kitchen_aurora' || setKind === 'banquet_hall') {
         ctx.fillStyle = 'rgba(74, 222, 128, 0.35)';
         ctx.fillRect(wx - 48, 62, 96, 22);
       }
     }
-
-    // Timber counter floor + Prep & Plating counters in background
     ctx.fillStyle = theme.tileB || '#ca8a04';
     ctx.fillRect(0, 258, CANVAS_W, CANVAS_H - 258);
     ctx.fillStyle = '#fef9c3';
@@ -911,33 +841,99 @@ function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
     ctx.font = '800 11px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('PREP & PLATING HEARTH', 380, 226);
-
-    // Environmental effects per kitchen set
-    if (setKind === 'kitchen_blizzard' || setKind === 'kitchen_frost') {
-      ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
-      for (let i = 0; i < 32; i += 1) {
-        const sx = (i * 53 + totalTime * (setKind === 'kitchen_blizzard' ? 190 : 75)) % CANVAS_W;
-        const sy = (i * 41 + totalTime * 55) % CANVAS_H;
-        ctx.beginPath();
-        ctx.arc(sx, sy, 2.4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else if (setKind === 'kitchen_inferno') {
-      for (let fx = 80; fx <= 680; fx += 150) {
-        const h = 24 + Math.sin(totalTime * 12 + fx) * 8;
-        ctx.fillStyle = 'rgba(249, 115, 22, 0.72)';
-        ctx.beginPath();
-        ctx.moveTo(fx - 18, 258);
-        ctx.quadraticCurveTo(fx, 258 - h, fx + 18, 258);
-        ctx.fill();
-      }
-    } else if (setKind === 'banquet_hall') {
+    if (setKind === 'banquet_hall') {
       for (let cx = 200; cx <= 560; cx += 180) {
         ctx.fillStyle = '#fef08a';
         ctx.beginPath();
         ctx.arc(cx, 38, 16, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+  }
+}
+
+function getCachedBackdrop(setKind, theme = {}) {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    return null;
+  }
+  const key = `${setKind}|${theme.skyTop || ''}|${theme.skyMid || ''}|${theme.tileA || ''}|${theme.tileB || ''}|${theme.accent || ''}`;
+  if (backdropCache.has(key)) return backdropCache.get(key);
+  const c = document.createElement('canvas');
+  c.width = CANVAS_W;
+  c.height = CANVAS_H;
+  const sCtx = typeof c.getContext === 'function' ? c.getContext('2d') : null;
+  if (!sCtx || typeof sCtx.createLinearGradient !== 'function') return null;
+  drawStaticSet(sCtx, setKind, theme);
+  backdropCache.set(key, c);
+  return c;
+}
+
+function drawSceneBackdrop(ctx, setKind, sceneTime, totalTime, theme = {}) {
+  ctx.save();
+  const cached = getCachedBackdrop(setKind, theme);
+  if (cached && typeof ctx.drawImage === 'function') {
+    ctx.drawImage(cached, 0, 0);
+  } else {
+    drawStaticSet(ctx, setKind, theme);
+  }
+
+  // Lightweight per-frame animated atmosphere & props
+  if (setKind === 'tin_shack') {
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 16; i += 1) {
+      const rx = 78 + ((i * 23 + totalTime * 110) % 108);
+      const ry = 72 + ((i * 37 + totalTime * 210) % 86);
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 4, ry + 11);
+      ctx.stroke();
+    }
+    const flicker = 22 + Math.sin(totalTime * 12) * 4;
+    const glow = ctx.createRadialGradient(294, 202, 2, 294, 202, flicker * 2.1);
+    glow.addColorStop(0, 'rgba(253, 224, 71, 0.55)');
+    glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(294, 202, flicker * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(294, 202, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    const dropY = 58 + ((totalTime * 165) % 192);
+    ctx.fillStyle = '#7dd3fc';
+    ctx.beginPath();
+    ctx.arc(603, dropY, 3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (setKind === 'snow_road' || setKind === 'kitchen_blizzard' || setKind === 'kitchen_frost') {
+    const speedX = setKind === 'kitchen_blizzard' ? 185 : setKind === 'snow_road' ? 52 : 75;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+    for (let i = 0; i < 32; i += 1) {
+      const sx = (i * 59 + totalTime * speedX) % CANVAS_W;
+      const sy = (i * 43 + totalTime * 62) % CANVAS_H;
+      ctx.beginPath();
+      ctx.arc(sx, sy, (i % 2) + 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (setKind === 'village_feast') {
+    for (let bx = 135; bx <= 595; bx += 115) {
+      drawProp(ctx, 'dosa_plate', bx, 216, totalTime);
+    }
+    for (let i = 0; i < 26; i += 1) {
+      ctx.fillStyle = i % 2 === 0 ? '#dc2626' : '#16a34a';
+      const cx = (i * 83 + totalTime * 28) % CANVAS_W;
+      const cy = (i * 59 + totalTime * 48) % CANVAS_H;
+      ctx.fillRect(cx, cy, 6, 4);
+    }
+  } else if (setKind === 'kitchen_inferno') {
+    for (let fx = 80; fx <= 680; fx += 150) {
+      const h = 24 + Math.sin(totalTime * 11 + fx) * 8;
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(fx - 18, 258);
+      ctx.quadraticCurveTo(fx, 258 - h, fx + 18, 258);
+      ctx.fill();
     }
   }
   ctx.restore();
@@ -955,39 +951,39 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
         {
           title: 'Childhood Alley Shack',
           setKind: 'tin_shack',
-          duration: 4.5,
+          duration: 7.4,
           actors: [
-            { id: 'mother', role: 'mother', fromX: 195, toX: 205, fromY: 242, toY: 242, facing: 1, label: 'Amma' },
-            { id: 'sib1', role: 'sibling', fromX: 258, toX: 258, fromY: 252, toY: 252, facing: 1, label: 'Sister' },
-            { id: 'hero', role: 'chef_poor', fromX: 465, toX: 350, fromY: 246, toY: 246, facing: -1, prop: 'empty_pot', label: shortName },
+            { id: 'mother', role: 'mother', fromX: 188, toX: 222, fromY: 242, toY: 242, facing: 1, label: 'Amma' },
+            { id: 'sib1', role: 'sibling', fromX: 256, toX: 274, fromY: 252, toY: 252, facing: 1, label: 'Sister' },
+            { id: 'hero', role: 'chef_poor', fromX: 500, toX: 345, fromY: 246, toY: 246, facing: -1, prop: 'empty_pot', label: shortName },
           ],
           beats: [
-            { time: 0.25, duration: 2.0, actorId: 'mother', mood: 'shiver', bubble: 'Our pots are empty...', speech: `Rain leaks through our roof, ${shortName}. Our supper pots are empty.` },
-            { time: 2.35, duration: 2.0, actorId: 'hero', mood: 'proud', prop: 'bundle', bubble: 'I will win rice for us!', speech: 'I got a letter from the Alpine Lodge. I will earn our supper tonight!' },
+            { time: 0.35, duration: 3.3, actorId: 'mother', mood: 'shiver', bubble: 'Our pots are empty...', speech: `Rain leaks through our roof, ${shortName}. Our supper pots are empty.` },
+            { time: 3.85, duration: 3.2, actorId: 'hero', mood: 'proud', prop: 'bundle', bubble: 'I will win rice for us!', speech: 'I got a letter from the Alpine Lodge. Tonight I earn our supper!' },
           ],
         },
         {
           title: 'Walking Through Winter',
           setKind: 'snow_road',
-          duration: 3.4,
+          duration: 4.5,
           actors: [
-            { id: 'hero', role: 'chef_poor', fromX: 95, toX: 520, fromY: 236, toY: 232, facing: 1, prop: 'bundle', label: shortName },
+            { id: 'hero', role: 'chef_poor', fromX: 85, toX: 540, fromY: 236, toY: 232, facing: 1, prop: 'bundle', label: shortName },
           ],
           beats: [
-            { time: 0.35, duration: 2.8, actorId: 'hero', mood: 'shiver', bubble: 'Almost at the Lodge!', speech: 'Through freezing wind and snow, I am marching up to the kitchen.' },
+            { time: 0.35, duration: 3.7, actorId: 'hero', mood: 'shiver', bubble: 'Almost at the Lodge!', speech: 'Through freezing wind and snow, I am marching up to the kitchen.' },
           ],
         },
         {
           title: 'First Fire at the Lodge',
           setKind: 'kitchen_dawn',
-          duration: 3.9,
+          duration: 7.0,
           actors: [
-            { id: 'headchef', role: 'headchef', fromX: 560, toX: 470, fromY: 244, toY: 244, facing: -1, prop: 'toque', label: 'Head Chef' },
-            { id: 'hero', role: 'chef', fromX: 120, toX: 285, fromY: 246, toY: 246, facing: 1, label: chef },
+            { id: 'headchef', role: 'headchef', fromX: 575, toX: 460, fromY: 244, toY: 244, facing: -1, prop: 'toque', label: 'Head Chef' },
+            { id: 'hero', role: 'chef', fromX: 115, toX: 295, fromY: 246, toY: 246, facing: 1, label: chef },
           ],
           beats: [
-            { time: 0.25, duration: 1.75, actorId: 'headchef', mood: 'proud', bubble: `Welcome, ${chef}!`, speech: `Welcome aboard, ${chef}! Take your apron and fire the kettles!` },
-            { time: 2.05, duration: 1.75, actorId: 'hero', mood: 'proud', prop: 'pan_flame', bubble: 'Let us cook!', speech: 'Let us brew Filter Kaapi and earn our family their first sack of rice!' },
+            { time: 0.3, duration: 3.1, actorId: 'headchef', mood: 'proud', bubble: `Welcome, ${chef}!`, speech: `Welcome aboard, ${chef}! Take your apron and fire the kettles!` },
+            { time: 3.6, duration: 3.1, actorId: 'hero', mood: 'proud', prop: 'pan_flame', bubble: 'Let us cook!', speech: 'Let us brew Filter Kaapi and bring rice home tonight!' },
           ],
         },
       ],
@@ -999,26 +995,26 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
       {
         title: 'Sending First Coins Home',
         setKind: 'tin_shack',
-        duration: 3.3,
+        duration: 4.2,
         actors: [
-          { id: 'hero', role: 'chef', fromX: 420, toX: 300, fromY: 246, toY: 246, facing: -1, prop: 'coins', label: chef },
-          { id: 'mother', role: 'mother', fromX: 195, toX: 225, fromY: 242, toY: 242, facing: 1, label: 'Amma' },
+          { id: 'hero', role: 'chef', fromX: 450, toX: 295, fromY: 246, toY: 246, facing: -1, prop: 'coins', label: chef },
+          { id: 'mother', role: 'mother', fromX: 190, toX: 230, fromY: 242, toY: 242, facing: 1, label: 'Amma' },
         ],
         beats: [
-          { time: 0.3, duration: 2.7, actorId: 'hero', mood: 'proud', bubble: 'Coins fixed half the roof!', speech: 'Our first coins fixed half the leaky roof back home!' },
+          { time: 0.35, duration: 3.5, actorId: 'hero', mood: 'proud', bubble: 'Coins fixed half the roof!', speech: 'Our first wages fixed half the leaky roof back home.' },
         ],
       },
       {
         title: 'Howling Mountain Draft',
         setKind: 'kitchen_blizzard',
-        duration: 3.6,
+        duration: 6.8,
         actors: [
-          { id: 'hero', role: 'chef', fromX: 180, toX: 390, fromY: 246, toY: 246, facing: 1, prop: 'dosa_plate', label: chef },
-          { id: 'guest', role: 'guest', fromX: 590, toX: 560, fromY: 244, toY: 244, facing: -1, label: 'Hiker' },
+          { id: 'hero', role: 'chef', fromX: 165, toX: 395, fromY: 246, toY: 246, facing: 1, prop: 'dosa_plate', label: chef },
+          { id: 'guest', role: 'guest', fromX: 605, toX: 555, fromY: 244, toY: 244, facing: -1, label: 'Hiker' },
         ],
         beats: [
-          { time: 0.3, duration: 1.6, actorId: 'guest', mood: 'shiver', bubble: 'Idli Sambar, quick!', speech: 'It is freezing! Five Idli Sambar and Dosa orders fast!' },
-          { time: 2.0, duration: 1.5, actorId: 'hero', mood: 'proud', bubble: 'Faster than the wind!', speech: 'I will outrun every cold gust!' },
+          { time: 0.35, duration: 3.0, actorId: 'guest', mood: 'shiver', bubble: 'Idli Sambar, quick!', speech: 'It is freezing! Five Idli Sambar and Dosa orders fast!' },
+          { time: 3.55, duration: 2.9, actorId: 'hero', mood: 'proud', bubble: 'Faster than the wind!', speech: 'I will outrun every cold mountain gust tonight!' },
         ],
       },
     ],
@@ -1026,25 +1022,25 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
       {
         title: "Amma's Potato Secret",
         setKind: 'tin_shack',
-        duration: 3.3,
+        duration: 4.4,
         actors: [
-          { id: 'mother', role: 'mother', fromX: 240, toX: 280, fromY: 242, toY: 242, facing: 1, prop: 'pan_flame', label: 'Amma' },
-          { id: 'hero', role: 'chef_poor', fromX: 420, toX: 350, fromY: 246, toY: 246, facing: -1, label: shortName },
+          { id: 'mother', role: 'mother', fromX: 225, toX: 280, fromY: 242, toY: 242, facing: 1, prop: 'pan_flame', label: 'Amma' },
+          { id: 'hero', role: 'chef_poor', fromX: 440, toX: 345, fromY: 246, toY: 246, facing: -1, label: shortName },
         ],
         beats: [
-          { time: 0.3, duration: 2.7, actorId: 'mother', mood: 'proud', bubble: 'Turmeric & mustard magic!', speech: 'My mother stretched three potatoes with turmeric so nobody slept hungry.' },
+          { time: 0.35, duration: 3.7, actorId: 'mother', mood: 'proud', bubble: 'Turmeric & mustard magic!', speech: 'My mother stretched three potatoes with turmeric so nobody slept hungry.' },
         ],
       },
       {
         title: 'First 3-Ingredient Rush',
         setKind: 'kitchen_dawn',
-        duration: 3.5,
+        duration: 4.5,
         actors: [
-          { id: 'headchef', role: 'headchef', fromX: 540, toX: 500, fromY: 244, toY: 244, facing: -1, label: 'Head Chef' },
-          { id: 'hero', role: 'chef', fromX: 160, toX: 340, fromY: 246, toY: 246, facing: 1, prop: 'dosa_plate', label: chef },
+          { id: 'headchef', role: 'headchef', fromX: 560, toX: 495, fromY: 244, toY: 244, facing: -1, label: 'Head Chef' },
+          { id: 'hero', role: 'chef', fromX: 145, toX: 345, fromY: 246, toY: 246, facing: 1, prop: 'dosa_plate', label: chef },
         ],
         beats: [
-          { time: 0.3, duration: 2.9, actorId: 'hero', mood: 'proud', bubble: 'Crisp 3-Part Masala Dosa!', speech: `Watch ${chef} turn Amma's secret into crispy Masala Dosa in 76 seconds!` },
+          { time: 0.35, duration: 3.8, actorId: 'hero', mood: 'proud', bubble: 'Crisp 3-Part Masala Dosa!', speech: `Watch ${chef} turn Amma's secret into crispy Masala Dosa in seventy-six seconds.` },
         ],
       },
     ],
@@ -1052,14 +1048,25 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
       {
         title: 'Mocked at the Hearth',
         setKind: 'kitchen_frost',
-        duration: 3.6,
+        duration: 4.2,
         actors: [
-          { id: 'snob', role: 'apprentice', fromX: 490, toX: 460, fromY: 246, toY: 246, facing: -1, label: 'Apprentice' },
-          { id: 'hero', role: 'chef', fromX: 170, toX: 280, fromY: 246, toY: 246, facing: 1, label: chef },
+          { id: 'snob', role: 'apprentice', fromX: 515, toX: 460, fromY: 246, toY: 246, facing: -1, label: 'Apprentice' },
+          { id: 'hero', role: 'chef', fromX: 160, toX: 285, fromY: 246, toY: 246, facing: 1, label: chef },
         ],
         beats: [
-          { time: 0.3, duration: 1.6, actorId: 'snob', mood: 'point_laugh', bubble: 'Ha! Patched pockets!', speech: 'Look at those old pockets! You cannot beat the frost!' },
-          { time: 2.0, duration: 1.5, actorId: 'hero', mood: 'proud', prop: 'pan_flame', bubble: 'Watch my flames fly!', speech: 'I cooked over monsoon firewood. Frost will never stop me!' },
+          { time: 0.35, duration: 3.5, actorId: 'snob', mood: 'point_laugh', bubble: 'Ha! Patched pockets!', speech: 'Look at those old pockets! You cannot beat the frost!' },
+        ],
+      },
+      {
+        title: 'Grace Under Frost',
+        setKind: 'kitchen_dawn',
+        duration: 4.2,
+        actors: [
+          { id: 'snob', role: 'apprentice', fromX: 500, toX: 525, fromY: 246, toY: 246, facing: -1, mood: 'shocked', label: 'Apprentice' },
+          { id: 'hero', role: 'chef', fromX: 185, toX: 365, fromY: 246, toY: 246, facing: 1, prop: 'pan_flame', label: chef },
+        ],
+        beats: [
+          { time: 0.35, duration: 3.5, actorId: 'hero', mood: 'proud', prop: 'pan_flame', bubble: 'Watch my flames fly!', speech: 'I cooked over monsoon firewood. Mountain frost will never stop me.' },
         ],
       },
     ],
@@ -1067,29 +1074,51 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
       {
         title: 'Urgent Debt Letter',
         setKind: 'kitchen_blizzard',
-        duration: 3.8,
+        duration: 4.2,
         actors: [
-          { id: 'courier', role: 'courier', fromX: 640, toX: 465, fromY: 246, toY: 246, facing: -1, prop: 'letter', label: 'Courier' },
-          { id: 'hero', role: 'chef', fromX: 180, toX: 310, fromY: 246, toY: 246, facing: 1, label: chef },
+          { id: 'courier', role: 'courier', fromX: 650, toX: 465, fromY: 246, toY: 246, facing: -1, prop: 'letter', label: 'Courier' },
+          { id: 'hero', role: 'chef', fromX: 165, toX: 315, fromY: 246, toY: 246, facing: 1, label: chef },
         ],
         beats: [
-          { time: 0.3, duration: 1.65, actorId: 'courier', mood: 'alert', bubble: 'Final village debt due!', speech: `Urgent letter, ${chef}! Pay the final village grain debt tonight!` },
-          { time: 2.05, duration: 1.6, actorId: 'hero', mood: 'proud', prop: 'pan_flame', bubble: 'Tonight ends our debt!', speech: 'Six gondola guests! Tonight I break our family debt forever!' },
+          { time: 0.35, duration: 3.5, actorId: 'courier', mood: 'alert', bubble: 'Final village debt due!', speech: `Urgent letter, ${chef}! Pay the final village grain debt tonight.` },
+        ],
+      },
+      {
+        title: 'Breaking Poverty Chains',
+        setKind: 'kitchen_dawn',
+        duration: 4.2,
+        actors: [
+          { id: 'guest', role: 'guest', fromX: 580, toX: 520, fromY: 244, toY: 244, facing: -1, label: 'Traveler' },
+          { id: 'hero', role: 'chef', fromX: 165, toX: 345, fromY: 246, toY: 246, facing: 1, prop: 'pan_flame', label: chef },
+        ],
+        beats: [
+          { time: 0.35, duration: 3.5, actorId: 'hero', mood: 'proud', prop: 'pan_flame', bubble: 'Tonight ends our debt!', speech: 'Six gondola guests! Tonight every Ghee Roast ends our debt forever.' },
         ],
       },
     ],
     6: [
       {
-        title: 'Blizzard & Word-Match Boost',
-        setKind: 'kitchen_blizzard',
-        duration: 4.0,
+        title: 'Freedom From Debt',
+        setKind: 'lantern_home',
+        duration: 4.1,
         actors: [
-          { id: 'headchef', role: 'headchef', fromX: 550, toX: 460, fromY: 244, toY: 244, facing: -1, prop: 'word_card', label: 'Head Chef' },
-          { id: 'hero', role: 'chef', fromX: 140, toX: 310, fromY: 246, toY: 246, facing: 1, prop: 'dosa_plate', label: chef },
+          { id: 'mother', role: 'mother', fromX: 205, toX: 245, fromY: 242, toY: 242, facing: 1, prop: 'letter', label: 'Amma' },
+          { id: 'hero', role: 'chef', fromX: 470, toX: 350, fromY: 246, toY: 246, facing: -1, prop: 'coins', label: chef },
         ],
         beats: [
-          { time: 0.25, duration: 1.85, actorId: 'headchef', mood: 'proud', bubble: 'Debt gone! Blizzard here!', speech: 'Your family debt is cleared! Now match Spice Word Cards for +18s!' },
-          { time: 2.15, duration: 1.7, actorId: 'hero', mood: 'cheer', prop: 'word_card', bubble: 'Press [T] for +18s!', speech: 'Word Match mastery will buy me extra seconds in the storm!' },
+          { time: 0.35, duration: 3.4, actorId: 'mother', mood: 'proud', bubble: 'Our debt is gone!', speech: 'The family debt is completely paid! Only golden dreams remain.' },
+        ],
+      },
+      {
+        title: 'Blizzard Word-Match Boost',
+        setKind: 'kitchen_blizzard',
+        duration: 4.5,
+        actors: [
+          { id: 'headchef', role: 'headchef', fromX: 570, toX: 465, fromY: 244, toY: 244, facing: -1, prop: 'word_card', label: 'Head Chef' },
+          { id: 'hero', role: 'chef', fromX: 135, toX: 320, fromY: 246, toY: 246, facing: 1, prop: 'word_card', label: chef },
+        ],
+        beats: [
+          { time: 0.35, duration: 3.8, actorId: 'headchef', mood: 'cheer', bubble: 'Press [T] for +18s!', speech: 'Match Spice Word Cards anytime in the blizzard to earn eighteen extra seconds.' },
         ],
       },
     ],
@@ -1097,24 +1126,24 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
       {
         title: 'Childhood Bakery Dream',
         setKind: 'bakery_window',
-        duration: 3.3,
+        duration: 4.2,
         actors: [
-          { id: 'hero', role: 'chef_poor', fromX: 180, toX: 295, fromY: 248, toY: 248, facing: 1, label: shortName },
+          { id: 'hero', role: 'chef_poor', fromX: 160, toX: 300, fromY: 248, toY: 248, facing: 1, label: shortName },
         ],
         beats: [
-          { time: 0.3, duration: 2.7, actorId: 'hero', mood: 'proud', bubble: 'Someday I will cook Kesari...', speech: 'I used to watch saffron sweets through foggy bakery glass.' },
+          { time: 0.35, duration: 3.5, actorId: 'hero', mood: 'proud', bubble: 'Someday I will cook Kesari...', speech: 'I used to watch warm saffron sweets through foggy bakery glass.' },
         ],
       },
       {
         title: 'Promoted to Sous Chef!',
         setKind: 'kitchen_dawn',
-        duration: 3.5,
+        duration: 4.4,
         actors: [
-          { id: 'headchef', role: 'headchef', fromX: 510, toX: 440, fromY: 244, toY: 244, facing: -1, label: 'Head Chef' },
-          { id: 'hero', role: 'chef', fromX: 200, toX: 325, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'pan_flame', label: chef },
+          { id: 'headchef', role: 'headchef', fromX: 540, toX: 445, fromY: 244, toY: 244, facing: -1, label: 'Head Chef' },
+          { id: 'hero', role: 'chef', fromX: 165, toX: 325, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'pan_flame', label: chef },
         ],
         beats: [
-          { time: 0.3, duration: 2.9, actorId: 'headchef', mood: 'cheer', bubble: `Welcome, ${chef}!`, speech: `You earned your Sous Chef star, ${chef}! Cook golden Rava Kesari!` },
+          { time: 0.35, duration: 3.7, actorId: 'headchef', mood: 'cheer', bubble: `Promoted: ${chef}!`, speech: `You earned your Sous Chef star, ${chef}. Cook golden Rava Kesari!` },
         ],
       },
     ],
@@ -1122,14 +1151,25 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
       {
         title: 'Lanterns & Schoolbooks Home',
         setKind: 'lantern_home',
-        duration: 3.8,
+        duration: 4.4,
         actors: [
-          { id: 'mother', role: 'mother', fromX: 210, toX: 230, fromY: 242, toY: 242, facing: 1, label: 'Amma' },
-          { id: 'sib', role: 'sibling', fromX: 460, toX: 365, fromY: 248, toY: 248, facing: -1, prop: 'schoolbook', label: 'Siblings' },
+          { id: 'mother', role: 'mother', fromX: 200, toX: 240, fromY: 242, toY: 242, facing: 1, label: 'Amma' },
+          { id: 'sib', role: 'sibling', fromX: 485, toX: 365, fromY: 248, toY: 248, facing: -1, prop: 'schoolbook', label: 'Siblings' },
         ],
         beats: [
-          { time: 0.3, duration: 1.65, actorId: 'sib', mood: 'cheer', bubble: 'New schoolbooks & lamps!', speech: `Thanks to ${chef}, we now have bright oil lamps and schoolbooks!` },
-          { time: 2.0, duration: 1.65, actorId: 'mother', mood: 'proud', bubble: 'Conquer all 4 guest bays!', speech: 'Cook proudly tonight! Every clockwise bay awaits your dishes!' },
+          { time: 0.35, duration: 3.7, actorId: 'sib', mood: 'cheer', bubble: 'New schoolbooks & lamps!', speech: `Thanks to ${chef}, our home glows with bright oil lamps and schoolbooks!` },
+        ],
+      },
+      {
+        title: 'Four Clockwise Bays',
+        setKind: 'kitchen_blizzard',
+        duration: 4.1,
+        actors: [
+          { id: 'hero', role: 'chef', fromX: 140, toX: 380, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'dosa_plate', label: chef },
+          { id: 'guest', role: 'guest', fromX: 600, toX: 545, fromY: 244, toY: 244, facing: -1, label: 'Guests' },
+        ],
+        beats: [
+          { time: 0.35, duration: 3.4, actorId: 'hero', mood: 'proud', bubble: 'Conquer all 4 guest bays!', speech: 'Now serve all four clockwise guest bays and use Word Match when needed.' },
         ],
       },
     ],
@@ -1137,14 +1177,25 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
       {
         title: 'The Aurora Critics',
         setKind: 'kitchen_aurora',
-        duration: 3.9,
+        duration: 4.3,
         actors: [
-          { id: 'critic', role: 'critic', fromX: 610, toX: 485, fromY: 244, toY: 244, facing: -1, prop: 'notepad', label: 'Critic' },
-          { id: 'hero', role: 'chef', fromX: 160, toX: 320, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'dosa_plate', label: chef },
+          { id: 'critic', role: 'critic', fromX: 625, toX: 485, fromY: 244, toY: 244, facing: -1, prop: 'notepad', label: 'Critic' },
+          { id: 'hero', role: 'chef', fromX: 150, toX: 320, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'dosa_plate', label: chef },
         ],
         beats: [
-          { time: 0.25, duration: 1.75, actorId: 'critic', mood: 'normal', bubble: 'Let us taste perfection...', speech: 'Critics say a street cook cannot survive twenty-second patience.' },
-          { time: 2.05, duration: 1.7, actorId: 'hero', mood: 'proud', bubble: 'Taste five-star speed!', speech: 'Watch spotless South Indian speed win every critic under the aurora!' },
+          { time: 0.35, duration: 3.6, actorId: 'critic', mood: 'normal', bubble: 'Show me twenty-second speed...', speech: 'Critics say a self-taught cook cannot survive twenty-second patience.' },
+        ],
+      },
+      {
+        title: 'Five-Star Mastery',
+        setKind: 'banquet_hall',
+        duration: 4.1,
+        actors: [
+          { id: 'critic', role: 'critic', fromX: 495, toX: 515, fromY: 244, toY: 244, facing: -1, mood: 'cheer', prop: 'notepad', label: 'Critic' },
+          { id: 'hero', role: 'chef', fromX: 200, toX: 350, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'dosa_plate', label: chef },
+        ],
+        beats: [
+          { time: 0.35, duration: 3.4, actorId: 'hero', mood: 'proud', bubble: 'Spotless South Indian speed!', speech: 'Watch spotless South Indian speed win every critic under the aurora!' },
         ],
       },
     ],
@@ -1152,14 +1203,25 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
       {
         title: 'Fire Forged in Hardship',
         setKind: 'kitchen_inferno',
-        duration: 3.9,
+        duration: 4.3,
         actors: [
-          { id: 'headchef', role: 'headchef', fromX: 540, toX: 490, fromY: 244, toY: 244, facing: -1, label: 'Head Chef' },
-          { id: 'hero', role: 'chef', fromX: 170, toX: 340, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'pan_flame', label: chef },
+          { id: 'headchef', role: 'headchef', fromX: 565, toX: 490, fromY: 244, toY: 244, facing: -1, mood: 'shocked', label: 'Head Chef' },
+          { id: 'hero', role: 'chef', fromX: 160, toX: 335, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'pan_flame', label: chef },
         ],
         beats: [
-          { time: 0.25, duration: 1.7, actorId: 'headchef', mood: 'shocked', bubble: '11 royal guests in 52s!', speech: 'Only fifty-two seconds for eleven royal three-ingredient feasts!' },
-          { time: 2.0, duration: 1.75, actorId: 'hero', mood: 'proud', bubble: 'Hunger forged my fire!', speech: 'Empty bowls taught me never to flinch. Time Tasks keep us burning!' },
+          { time: 0.35, duration: 3.6, actorId: 'headchef', mood: 'shocked', bubble: '11 royal guests in 52s!', speech: 'Only fifty-two seconds for eleven royal three-ingredient feasts tonight!' },
+        ],
+      },
+      {
+        title: 'Unshakeable Courage',
+        setKind: 'kitchen_inferno',
+        duration: 4.1,
+        actors: [
+          { id: 'hero', role: 'chef', fromX: 185, toX: 395, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'pan_flame', label: chef },
+          { id: 'guest', role: 'guest', fromX: 580, toX: 535, fromY: 244, toY: 244, facing: -1, label: 'Royal Guest' },
+        ],
+        beats: [
+          { time: 0.35, duration: 3.4, actorId: 'hero', mood: 'proud', bubble: 'Hunger forged my fire!', speech: 'Empty bowls taught me never to flinch. Word Match keeps us unstoppable!' },
         ],
       },
     ],
@@ -1167,14 +1229,25 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
       {
         title: 'Dakshin Gala Command',
         setKind: 'banquet_hall',
-        duration: 3.8,
+        duration: 4.3,
         actors: [
-          { id: 'critic', role: 'critic', fromX: 550, toX: 515, fromY: 244, toY: 244, facing: -1, label: 'Dignitary' },
-          { id: 'hero', role: 'chef', fromX: 150, toX: 345, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'dosa_plate', label: chef },
+          { id: 'critic', role: 'critic', fromX: 585, toX: 510, fromY: 244, toY: 244, facing: -1, label: 'Dignitary' },
+          { id: 'hero', role: 'chef', fromX: 145, toX: 345, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'dosa_plate', label: chef },
         ],
         beats: [
-          { time: 0.25, duration: 1.7, actorId: 'critic', mood: 'cheer', bubble: 'Bravo, Chef!', speech: 'The alley kid who counted single rice grains now leads the gala!' },
-          { time: 2.0, duration: 1.65, actorId: 'hero', mood: 'proud', bubble: 'One shift from the Crown!', speech: 'Twelve orders tonight — one victory away from Master Chef!' },
+          { time: 0.35, duration: 3.6, actorId: 'critic', mood: 'cheer', bubble: 'From Tin Shack to Gala!', speech: 'The child who counted single rice grains now commands the Dakshin Gala!' },
+        ],
+      },
+      {
+        title: 'Threshold of the Crown',
+        setKind: 'kitchen_aurora',
+        duration: 4.1,
+        actors: [
+          { id: 'headchef', role: 'headchef', fromX: 550, toX: 485, fromY: 244, toY: 244, facing: -1, label: 'Head Chef' },
+          { id: 'hero', role: 'chef', fromX: 170, toX: 345, fromY: 246, toY: 246, facing: 1, sousStar: true, prop: 'word_card', label: chef },
+        ],
+        beats: [
+          { time: 0.35, duration: 3.4, actorId: 'hero', mood: 'proud', bubble: 'One shift from Master Crown!', speech: 'Twelve gala orders tonight — one victory away from the Master Crown.' },
         ],
       },
     ],
@@ -1182,26 +1255,26 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
       {
         title: 'Claiming the Golden Crown',
         setKind: 'banquet_hall',
-        duration: 3.3,
+        duration: 4.5,
         actors: [
-          { id: 'headchef', role: 'headchef', fromX: 485, toX: 430, fromY: 244, toY: 244, facing: -1, label: 'Head Chef' },
-          { id: 'hero', role: 'chef', fromX: 180, toX: 315, fromY: 246, toY: 246, facing: 1, crown: true, prop: 'dosa_plate', label: chef },
+          { id: 'headchef', role: 'headchef', fromX: 510, toX: 430, fromY: 244, toY: 244, facing: -1, label: 'Head Chef' },
+          { id: 'hero', role: 'chef', fromX: 155, toX: 315, fromY: 246, toY: 246, facing: 1, crown: true, prop: 'dosa_plate', label: chef },
         ],
         beats: [
-          { time: 0.25, duration: 2.8, actorId: 'headchef', mood: 'cheer', bubble: 'Win the Village Kitchen!', speech: `Take the Master Crown, ${chef}! Tonight's prize builds a free village kitchen!` },
+          { time: 0.35, duration: 3.8, actorId: 'headchef', mood: 'cheer', bubble: 'Win the Village Kitchen!', speech: `Take the Master Crown, ${chef}! Tonight builds a free kitchen for every child.` },
         ],
       },
       {
         title: 'A Kitchen That Fed Everyone',
         setKind: 'village_feast',
-        duration: 3.6,
+        duration: 4.6,
         actors: [
-          { id: 'hero', role: 'chef', fromX: 150, toX: 255, fromY: 246, toY: 246, facing: 1, crown: true, prop: 'dosa_plate', label: chef },
-          { id: 'kid1', role: 'villager', fromX: 390, toX: 390, fromY: 252, toY: 252, facing: -1, mood: 'eat', label: 'Village Kid' },
-          { id: 'kid2', role: 'villager', fromX: 520, toX: 495, fromY: 252, toY: 252, facing: -1, mood: 'cheer', label: 'Neighbor' },
+          { id: 'hero', role: 'chef', fromX: 135, toX: 255, fromY: 246, toY: 246, facing: 1, crown: true, prop: 'dosa_plate', label: chef },
+          { id: 'kid1', role: 'villager', fromX: 375, toX: 395, fromY: 252, toY: 252, facing: -1, mood: 'eat', label: 'Village Kid' },
+          { id: 'kid2', role: 'villager', fromX: 535, toX: 495, fromY: 252, toY: 252, facing: -1, mood: 'cheer', label: 'Neighbor' },
         ],
         beats: [
-          { time: 0.3, duration: 3.0, actorId: 'hero', mood: 'proud', bubble: 'No child sleeps hungry!', speech: 'Serve all eight summit dishes so no child in our village ever sleeps hungry!' },
+          { time: 0.35, duration: 3.9, actorId: 'hero', mood: 'proud', bubble: 'No child sleeps hungry!', speech: 'Serve all eight summit dishes so no child in our village ever sleeps hungry!' },
         ],
       },
     ],
@@ -1218,6 +1291,50 @@ export function buildChapterCutscene(levelCfg, chefDesignation = 'Chef Guest') {
   };
 }
 
+function pickSweetMaleVoice() {
+  try {
+    if (
+      typeof window === 'undefined' ||
+      !window.speechSynthesis ||
+      typeof window.speechSynthesis.getVoices !== 'function'
+    ) {
+      return null;
+    }
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+
+    const enVoices = voices.filter((v) => /^en/i.test(v.lang || ''));
+    const pool = enVoices.length ? enVoices : voices;
+
+    const preferredMale = [
+      'ryan',
+      'guy',
+      'george',
+      'oliver',
+      'arthur',
+      'daniel',
+      'mark',
+      'david',
+      'google uk english male',
+      'alex',
+      'aaron',
+      'thomas',
+      'fred',
+      'male',
+    ];
+    for (const token of preferredMale) {
+      const hit = pool.find((v) => String(v.name || '').toLowerCase().includes(token));
+      if (hit) return hit;
+    }
+
+    const femaleHints = /zira|hazel|susan|jenny|aria|samantha|victoria|female|karen|moira|tessa|libby|sonia/i;
+    const nonFemale = pool.find((v) => !femaleHints.test(String(v.name || '')));
+    return nonFemale || pool[0];
+  } catch (_err) {
+    return null;
+  }
+}
+
 export function createCutscenePlayer({ canvas, audio = null, onStateChange = null, onComplete = null } = {}) {
   const ctx = canvas && typeof canvas.getContext === 'function' ? canvas.getContext('2d') : null;
   let script = null;
@@ -1230,8 +1347,35 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
   let voiceEnabled = true;
   let lastBeatKey = null;
   let lastAudioSyllableBeatKey = null;
+  let lastRenderedSceneIndex = -1;
+  let dissolveTimeLeft = 0;
+  let didScheduleEndingFade = false;
+  let pendingTimers = [];
+  let dissolveCanvas = null;
+  let dissolveCtx = null;
 
-  function cancelSpeech() {
+  if (typeof window !== 'undefined' && window.speechSynthesis?.addEventListener) {
+    try {
+      window.speechSynthesis.addEventListener('voiceschanged', () => {
+        pickSweetMaleVoice();
+      });
+    } catch (_err) {
+      // Ignore in restricted environments
+    }
+  }
+
+  function clearSpeechTimers() {
+    while (pendingTimers.length > 0) {
+      const id = pendingTimers.pop();
+      clearTimeout(id);
+    }
+  }
+
+  function cancelSpeech(gracefulFade = true) {
+    clearSpeechTimers();
+    if (gracefulFade) {
+      audio?.fadeCutsceneVoiceOut?.(0.35);
+    }
     try {
       if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
         window.speechSynthesis.cancel();
@@ -1241,30 +1385,52 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
     }
   }
 
-  function speakLine(text, role) {
+  function speakLine(text, mood = 'normal', beatDuration = 3.2) {
     if (!voiceEnabled || (audio && typeof audio.isMuted === 'function' && audio.isMuted())) return;
-    try {
-      if (
-        typeof window !== 'undefined' &&
-        window.speechSynthesis &&
-        typeof window.speechSynthesis.speak === 'function' &&
-        typeof window.SpeechSynthesisUtterance === 'function'
-      ) {
-        window.speechSynthesis.cancel();
-        const utter = new window.SpeechSynthesisUtterance(text);
-        utter.rate = 1.04;
-        utter.pitch =
-          role === 'mother' || role === 'sibling' || role === 'villager'
-            ? 1.18
-            : role === 'headchef' || role === 'critic'
-              ? 0.88
-              : 1.03;
-        utter.volume = 0.85;
-        window.speechSynthesis.speak(utter);
+    clearSpeechTimers();
+    audio?.fadeCutsceneVoiceIn?.(0.45);
+
+    const fadeOutWaitMs = Math.max(450, Math.round((Math.max(1.2, beatDuration) - 0.52) * 1000));
+    const fadeOutTimer = setTimeout(() => {
+      if (active && playing && voiceEnabled) {
+        audio?.fadeCutsceneVoiceOut?.(0.5);
       }
-    } catch (_err) {
-      // Ignore TTS failures gracefully
-    }
+    }, fadeOutWaitMs);
+    pendingTimers.push(fadeOutTimer);
+
+    const speakTimer = setTimeout(() => {
+      if (!active || !playing || !voiceEnabled) return;
+      try {
+        if (
+          typeof window !== 'undefined' &&
+          window.speechSynthesis &&
+          typeof window.speechSynthesis.speak === 'function' &&
+          typeof window.SpeechSynthesisUtterance === 'function'
+        ) {
+          const utter = new window.SpeechSynthesisUtterance(text);
+          const sweetMale = pickSweetMaleVoice();
+          if (sweetMale) utter.voice = sweetMale;
+          utter.rate = 0.92;
+          utter.pitch =
+            mood === 'proud' || mood === 'cheer'
+              ? 0.98
+              : mood === 'shiver' || mood === 'sad'
+                ? 0.91
+                : 0.95;
+          utter.volume = 0.88;
+          utter.onstart = () => {
+            audio?.fadeCutsceneVoiceIn?.(0.35);
+          };
+          utter.onend = () => {
+            audio?.fadeCutsceneVoiceOut?.(0.52);
+          };
+          window.speechSynthesis.speak(utter);
+        }
+      } catch (_err) {
+        // Ignore TTS failures gracefully
+      }
+    }, 110);
+    pendingTimers.push(speakTimer);
   }
 
   function locateSceneAt(t) {
@@ -1323,6 +1489,7 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
       activeSpeech: activeBeatWrap?.beat?.speech || '',
       activeSpeaker: activeBeatWrap?.beat?.actorId || '',
       voiceEnabled,
+      voiceStyle: 'sweet_man',
     };
   }
 
@@ -1334,11 +1501,41 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
       lastBeatKey = key;
       const actor = scene.actors.find((a) => a.id === activeBeatWrap.beat.actorId);
       const role = actor?.role || 'chef';
+      const beatDur = activeBeatWrap.beat.duration || 3.2;
       if (playing && key !== lastAudioSyllableBeatKey) {
         lastAudioSyllableBeatKey = key;
-        audio?.playVoiceSyllables?.(role, activeBeatWrap.beat.mood || 'normal');
-        speakLine(activeBeatWrap.beat.speech || activeBeatWrap.beat.bubble, role);
+        audio?.playVoiceSyllables?.(role, activeBeatWrap.beat.mood || 'normal', beatDur);
+        speakLine(
+          activeBeatWrap.beat.speech || activeBeatWrap.beat.bubble,
+          activeBeatWrap.beat.mood || 'normal',
+          beatDur
+        );
       }
+    }
+  }
+
+  function captureSnapshotForDissolve() {
+    if (
+      !canvas ||
+      typeof ctx?.drawImage !== 'function' ||
+      typeof document === 'undefined' ||
+      typeof document.createElement !== 'function'
+    ) {
+      return;
+    }
+    try {
+      if (!dissolveCanvas) {
+        dissolveCanvas = document.createElement('canvas');
+        dissolveCanvas.width = CANVAS_W;
+        dissolveCanvas.height = CANVAS_H;
+        dissolveCtx = dissolveCanvas.getContext('2d');
+      }
+      if (dissolveCtx && typeof dissolveCtx.drawImage === 'function') {
+        dissolveCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+        dissolveCtx.drawImage(canvas, 0, 0, CANVAS_W, CANVAS_H);
+      }
+    } catch (_err) {
+      // Skip snapshot in non-DOM contexts
     }
   }
 
@@ -1363,18 +1560,25 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
       return;
     }
 
+    if (lastRenderedSceneIndex !== -1 && sceneIndex !== lastRenderedSceneIndex) {
+      captureSnapshotForDissolve();
+      dissolveTimeLeft = 0.42;
+    }
+    lastRenderedSceneIndex = sceneIndex;
+
     drawSceneBackdrop(ctx, scene.setKind, sceneTime, currentTime, theme);
 
     const activeBeatWrap = getActiveBeat(scene, sceneTime);
     const activeBeat = activeBeatWrap?.beat || null;
-    const moveT = smoothstep(sceneTime / Math.max(0.6, scene.duration * 0.72));
+    // Continuous motion across ~96% of every scene so characters never freeze prematurely
+    const moveT = smoothstep(sceneTime / Math.max(0.8, scene.duration * 0.96));
 
-    // Render all moving / acting characters
+    // Render all moving / acting characters continuously
     let speakingActorPos = null;
     for (const actor of scene.actors) {
       const curX = lerp(actor.fromX, actor.toX, moveT);
       const curY = lerp(actor.fromY, actor.toY, moveT);
-      const isWalking = Math.abs(actor.toX - actor.fromX) > 6 && moveT < 0.96 && !finished;
+      const isWalking = Math.abs(actor.toX - actor.fromX) > 6 && moveT < 0.98 && !finished;
       const isSpeakingHere = activeBeat && activeBeat.actorId === actor.id;
 
       const resolvedState = {
@@ -1405,13 +1609,26 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
       );
     }
 
+    // Continuous smooth cross-dissolve blend from outgoing scene instead of dark blink
+    if (dissolveTimeLeft > 0 && dissolveCanvas && typeof ctx.drawImage === 'function') {
+      const blendAlpha = clamp(dissolveTimeLeft / 0.42, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = blendAlpha * blendAlpha;
+      ctx.drawImage(dissolveCanvas, 0, 0);
+      ctx.restore();
+    } else if (currentTime < 0.28) {
+      const openAlpha = 1 - currentTime / 0.28;
+      ctx.fillStyle = `rgba(12, 10, 4, ${(openAlpha * 0.6).toFixed(3)})`;
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+    }
+
     // Subtle cinema letterbox bars & scene badge
     ctx.fillStyle = 'rgba(12, 10, 4, 0.86)';
     ctx.fillRect(0, 0, CANVAS_W, 18);
     ctx.fillRect(0, CANVAS_H - 18, CANVAS_W, 18);
 
     ctx.fillStyle = 'rgba(20, 16, 6, 0.8)';
-    drawRoundedRect(ctx, 14, 24, 178, 22, 11);
+    drawRoundedRect(ctx, 14, 24, 198, 22, 11);
     ctx.fill();
     ctx.fillStyle = '#fde047';
     ctx.font = '800 10.5px "Plus Jakarta Sans", sans-serif';
@@ -1422,19 +1639,12 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
       39
     );
 
-    // Smooth cross-fade between scene cuts
-    if (sceneTime < 0.3) {
-      const fadeAlpha = 1 - sceneTime / 0.3;
-      ctx.fillStyle = `rgba(12, 10, 4, ${fadeAlpha.toFixed(3)})`;
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    }
-
     ctx.restore();
   }
 
   return {
     start(levelCfg, chefDesignation = 'Chef Guest') {
-      cancelSpeech();
+      cancelSpeech(false);
       script = buildChapterCutscene(levelCfg, chefDesignation);
       theme = levelCfg?.levelTheme || {};
       totalDuration = script.scenes.reduce((sum, s) => sum + s.duration, 0);
@@ -1444,6 +1654,9 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
       finished = false;
       lastBeatKey = null;
       lastAudioSyllableBeatKey = null;
+      lastRenderedSceneIndex = -1;
+      dissolveTimeLeft = 0;
+      didScheduleEndingFade = false;
       audio?.playSceneTransition?.();
       const loc = locateSceneAt(0);
       triggerBeatAudioIfNew(loc.sceneIndex, loc.scene, 0);
@@ -1454,14 +1667,22 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
 
     update(dt) {
       if (!active || !script) return;
+      const safeDt = Math.max(0, dt);
+      if (dissolveTimeLeft > 0) {
+        dissolveTimeLeft = Math.max(0, dissolveTimeLeft - safeDt);
+      }
       if (playing && !finished) {
-        currentTime = Math.min(totalDuration, currentTime + Math.max(0, dt));
+        currentTime = Math.min(totalDuration, currentTime + safeDt);
         const loc = locateSceneAt(currentTime);
         triggerBeatAudioIfNew(loc.sceneIndex, loc.scene, loc.sceneTime);
+        if (!didScheduleEndingFade && totalDuration > 0.7 && currentTime >= totalDuration - 0.65) {
+          didScheduleEndingFade = true;
+          audio?.fadeCutsceneVoiceOut?.(0.6);
+        }
         if (currentTime >= totalDuration) {
           playing = false;
           finished = true;
-          audio?.playChime?.();
+          audio?.fadeCutsceneVoiceOut?.(0.4);
           if (typeof onComplete === 'function') {
             onComplete();
           }
@@ -1481,8 +1702,9 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
       }
       playing = !playing;
       if (!playing) {
-        cancelSpeech();
+        cancelSpeech(true);
       } else {
+        audio?.fadeCutsceneVoiceIn?.(0.38);
         const loc = locateSceneAt(currentTime);
         lastBeatKey = null;
         triggerBeatAudioIfNew(loc.sceneIndex, loc.scene, loc.sceneTime);
@@ -1494,12 +1716,15 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
 
     replay() {
       if (!active || !script) return;
-      cancelSpeech();
+      cancelSpeech(false);
       currentTime = 0;
       playing = true;
       finished = false;
       lastBeatKey = null;
       lastAudioSyllableBeatKey = null;
+      lastRenderedSceneIndex = -1;
+      dissolveTimeLeft = 0;
+      didScheduleEndingFade = false;
       audio?.playSceneTransition?.();
       const loc = locateSceneAt(0);
       triggerBeatAudioIfNew(loc.sceneIndex, loc.scene, 0);
@@ -1509,11 +1734,14 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
 
     seekRatio(ratio) {
       if (!active || !script || totalDuration <= 0) return;
-      cancelSpeech();
+      cancelSpeech(true);
       currentTime = clamp(ratio, 0, 1) * totalDuration;
       finished = currentTime >= totalDuration;
       if (finished) playing = false;
+      didScheduleEndingFade = finished;
       lastBeatKey = null;
+      lastRenderedSceneIndex = -1;
+      dissolveTimeLeft = 0;
       const loc = locateSceneAt(currentTime);
       triggerBeatAudioIfNew(loc.sceneIndex, loc.scene, loc.sceneTime);
       render();
@@ -1522,7 +1750,11 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
 
     setVoiceEnabled(next) {
       voiceEnabled = Boolean(next);
-      if (!voiceEnabled) cancelSpeech();
+      if (!voiceEnabled) {
+        cancelSpeech(true);
+      } else if (active && playing) {
+        audio?.fadeCutsceneVoiceIn?.(0.38);
+      }
       emitState();
       return voiceEnabled;
     },
@@ -1530,11 +1762,13 @@ export function createCutscenePlayer({ canvas, audio = null, onStateChange = nul
     isVoiceEnabled: () => voiceEnabled,
 
     stop() {
-      cancelSpeech();
+      cancelSpeech(true);
       active = false;
       playing = false;
       finished = false;
       lastBeatKey = null;
+      lastRenderedSceneIndex = -1;
+      dissolveTimeLeft = 0;
       emitState();
     },
 

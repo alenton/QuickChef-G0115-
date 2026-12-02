@@ -12,6 +12,7 @@
 export function createAudioEngine(initialMuted = false) {
   let audioCtx = null;
   let masterGain = null;
+  let cutsceneGain = null;
   let muted = Boolean(initialMuted);
   let lastBlipAtMs = 0;
   let lastSoundEvent = null;
@@ -30,6 +31,11 @@ export function createAudioEngine(initialMuted = false) {
         masterGain.gain.value = 0.72;
         masterGain.connect(audioCtx.destination);
       }
+      if (audioCtx && !cutsceneGain && typeof audioCtx.createGain === 'function') {
+        cutsceneGain = audioCtx.createGain();
+        cutsceneGain.gain.value = 0.0001;
+        cutsceneGain.connect(masterGain || audioCtx.destination);
+      }
       if (audioCtx && audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
         const maybePromise = audioCtx.resume();
         if (maybePromise && typeof maybePromise.catch === 'function') {
@@ -46,6 +52,27 @@ export function createAudioEngine(initialMuted = false) {
     lastSoundEvent = { kind, muted, ...meta };
   }
 
+  function rampCutsceneBus(targetGain, duration = 0.45) {
+    const ctx = ensureContext();
+    if (!ctx || !cutsceneGain?.gain) return false;
+    try {
+      const now = ctx.currentTime || 0;
+      const g = cutsceneGain.gain;
+      const dur = Math.max(0.05, Number(duration) || 0.45);
+      const curVal = Number.isFinite(g.value) ? Math.max(0.0001, g.value) : 0.0001;
+      g.cancelScheduledValues?.(now);
+      g.setValueAtTime?.(curVal, now);
+      if (targetGain <= 0.001 && typeof g.exponentialRampToValueAtTime === 'function') {
+        g.exponentialRampToValueAtTime(0.0001, now + dur);
+      } else {
+        g.linearRampToValueAtTime?.(Math.max(0.0001, targetGain), now + dur);
+      }
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
   function playTone({
     freq = 440,
     endFreq = null,
@@ -54,7 +81,9 @@ export function createAudioEngine(initialMuted = false) {
     gain = 0.12,
     delay = 0,
     attack = 0.012,
+    release = null,
     filterFreq = null,
+    useCutsceneBus = false,
   }) {
     const ctx = ensureContext();
     if (!ctx) return false;
@@ -62,7 +91,7 @@ export function createAudioEngine(initialMuted = false) {
       const start = (ctx.currentTime || 0) + delay;
       const osc = ctx.createOscillator();
       const env = ctx.createGain();
-      const targetOut = masterGain || ctx.destination;
+      const targetOut = (useCutsceneBus && cutsceneGain) || masterGain || ctx.destination;
 
       osc.type = type;
       osc.frequency.setValueAtTime(freq, start);
@@ -70,8 +99,15 @@ export function createAudioEngine(initialMuted = false) {
         osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + duration);
       }
 
+      const safeAttack = Math.min(attack, duration * 0.45);
+      const safeRelease = release !== null ? Math.min(release, duration * 0.5) : Math.max(0.02, duration - safeAttack);
+      const releaseStart = Math.max(start + safeAttack, start + duration - safeRelease);
+
       env.gain.setValueAtTime(0.0001, start);
-      env.gain.linearRampToValueAtTime(gain, start + Math.min(attack, duration * 0.4));
+      env.gain.linearRampToValueAtTime(gain, start + safeAttack);
+      if (releaseStart > start + safeAttack) {
+        env.gain.setValueAtTime(gain, releaseStart);
+      }
       env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
 
       if (filterFreq && typeof ctx.createBiquadFilter === 'function') {
@@ -267,38 +303,89 @@ export function createAudioEngine(initialMuted = false) {
       playTone({ freq: 1046.5, type: 'sine', duration: 0.36, gain: 0.13, delay: 0.34 });
     },
 
-    // Expressive short character vocal syllables for cutscene talking animation
-    playVoiceSyllables: (role = 'chef', mood = 'normal') => {
-      recordEvent('voiceSyllables', { role, mood });
+    fadeCutsceneVoiceIn: (fadeDuration = 0.48) => {
+      recordEvent('cutsceneFadeIn', { fadeDuration });
+      return rampCutsceneBus(0.86, fadeDuration);
+    },
+
+    fadeCutsceneVoiceOut: (fadeDuration = 0.45) => {
+      recordEvent('cutsceneFadeOut', { fadeDuration });
+      return rampCutsceneBus(0.0001, fadeDuration);
+    },
+
+    // Warm, gentle sweet male vocal cadence with smooth fade-in and fade-off envelope
+    playVoiceSyllables: (role = 'chef', mood = 'normal', phraseSeconds = 2.0) => {
+      recordEvent('voiceSyllables', { role, mood, phraseSeconds, voiceStyle: 'sweet_man' });
+      rampCutsceneBus(0.86, 0.42);
+      // Warm gentle male baritone-tenor fundamental range (138Hz - 188Hz)
       const baseFreq =
-        role === 'mother' || role === 'sibling' || role === 'villager'
-          ? 340
-          : role === 'headchef' || role === 'critic'
-            ? 195
-            : 265;
-      const offsets =
+        role === 'headchef' || role === 'critic'
+          ? 142
+          : role === 'mother' || role === 'sibling' || role === 'villager'
+            ? 176
+            : 158;
+      const contour =
         mood === 'shiver' || mood === 'sad'
-          ? [0, -18, -32]
+          ? [0, -8, -14]
           : mood === 'proud' || mood === 'cheer'
-            ? [0, 32, 68]
-            : [0, 22, -10];
-      offsets.forEach((delta, idx) => {
+            ? [0, 18, 28]
+            : [0, 12, 4];
+
+      const syllableDur = Math.max(0.28, Math.min(0.46, phraseSeconds * 0.22));
+      contour.forEach((delta, idx) => {
+        const f = Math.max(115, baseFreq + delta);
+        const startDelay = 0.08 + idx * (syllableDur * 0.62);
+        // Smooth warm sine fundamental fading gently in and out
         playTone({
-          freq: Math.max(120, baseFreq + delta),
-          endFreq: Math.max(120, baseFreq + delta + (mood === 'proud' ? 24 : -14)),
-          type: 'triangle',
-          duration: 0.068,
-          gain: 0.048,
-          delay: idx * 0.085,
-          filterFreq: 1350,
+          freq: f,
+          endFreq: f + (mood === 'proud' ? 10 : -4),
+          type: 'sine',
+          duration: syllableDur,
+          gain: 0.055,
+          delay: startDelay,
+          attack: syllableDur * 0.36,
+          release: syllableDur * 0.44,
+          filterFreq: 620,
+          useCutsceneBus: true,
+        });
+        // Soft warm upper overtone at 1.5x (velvet hum)
+        playTone({
+          freq: f * 1.5,
+          type: 'sine',
+          duration: syllableDur * 0.9,
+          gain: 0.018,
+          delay: startDelay + 0.02,
+          attack: syllableDur * 0.38,
+          release: syllableDur * 0.45,
+          filterFreq: 720,
+          useCutsceneBus: true,
         });
       });
     },
 
     playSceneTransition: () => {
       recordEvent('sceneTransition');
-      playTone({ freq: 392.0, type: 'sine', duration: 0.22, gain: 0.06, delay: 0 });
-      playTone({ freq: 523.25, type: 'sine', duration: 0.28, gain: 0.065, delay: 0.09 });
+      rampCutsceneBus(0.86, 0.52);
+      playTone({
+        freq: 293.66,
+        type: 'sine',
+        duration: 0.55,
+        gain: 0.042,
+        delay: 0,
+        attack: 0.22,
+        release: 0.28,
+        useCutsceneBus: true,
+      });
+      playTone({
+        freq: 440.0,
+        type: 'sine',
+        duration: 0.65,
+        gain: 0.046,
+        delay: 0.14,
+        attack: 0.24,
+        release: 0.34,
+        useCutsceneBus: true,
+      });
     },
   };
 }

@@ -165,31 +165,65 @@ export function bootstrap() {
   const renderer = createRenderer(els.canvas);
   const audio = createAudioEngine(gameState.muted);
 
+  const cutsceneUiCache = {
+    playText: null,
+    voiceText: null,
+    timeText: null,
+    beginText: null,
+    finished: null,
+    pctWidth: null,
+    pctVal: null,
+  };
+
   function syncCutsceneControls(pbState) {
     if (!pbState) return;
-    if (els.btnStoryPlayPause) {
-      els.btnStoryPlayPause.textContent = pbState.finished
-        ? '▶ Watch Again'
-        : pbState.playing
-          ? '❚❚ Pause'
-          : '▶ Play';
+    const playText = pbState.finished
+      ? '▶ Watch Again'
+      : pbState.playing
+        ? '❚❚ Pause'
+        : '▶ Play';
+    if (els.btnStoryPlayPause && cutsceneUiCache.playText !== playText) {
+      cutsceneUiCache.playText = playText;
+      els.btnStoryPlayPause.textContent = playText;
     }
-    if (els.btnStoryVoice) {
-      els.btnStoryVoice.textContent = pbState.voiceEnabled ? 'Voice: On' : 'Voice: Off';
+
+    const voiceText = pbState.voiceEnabled ? 'Voice: On' : 'Voice: Off';
+    if (els.btnStoryVoice && cutsceneUiCache.voiceText !== voiceText) {
+      cutsceneUiCache.voiceText = voiceText;
+      els.btnStoryVoice.textContent = voiceText;
     }
-    const pct = Math.round((pbState.progress || 0) * 100);
-    if (els.storyProgressFill?.style) {
-      els.storyProgressFill.style.width = `${pct}%`;
+
+    const rawPct = Math.max(0, Math.min(100, (pbState.progress || 0) * 100));
+    const pctWidth = rawPct === 0 ? '0%' : `${rawPct.toFixed(1)}%`;
+    if (els.storyProgressFill?.style && cutsceneUiCache.pctWidth !== pctWidth) {
+      cutsceneUiCache.pctWidth = pctWidth;
+      els.storyProgressFill.style.width = pctWidth;
     }
-    els.storyProgressTrack?.setAttribute?.('aria-valuenow', String(pct));
-    if (els.storyTimeLabel) {
-      els.storyTimeLabel.textContent = `${formatTime(Math.floor(pbState.currentTime || 0))} / ${formatTime(Math.ceil(pbState.totalDuration || 0))}`;
+
+    const pctRounded = String(Math.round(rawPct));
+    if (els.storyProgressTrack && cutsceneUiCache.pctVal !== pctRounded) {
+      cutsceneUiCache.pctVal = pctRounded;
+      els.storyProgressTrack.setAttribute?.('aria-valuenow', pctRounded);
     }
+
+    const timeText = `${formatTime(Math.floor(pbState.currentTime || 0))} / ${formatTime(Math.ceil(pbState.totalDuration || 0))}`;
+    if (els.storyTimeLabel && cutsceneUiCache.timeText !== timeText) {
+      cutsceneUiCache.timeText = timeText;
+      els.storyTimeLabel.textContent = timeText;
+    }
+
+    const beginText = pbState.finished
+      ? `Begin Shift ${gameState.currentLevel || 1} →`
+      : 'Skip Story →';
     if (els.btnStoryBegin) {
-      els.btnStoryBegin.classList?.toggle?.('is-ready', Boolean(pbState.finished));
-      els.btnStoryBegin.textContent = pbState.finished
-        ? `Begin Shift ${gameState.currentLevel || 1} →`
-        : 'Skip Story →';
+      if (cutsceneUiCache.finished !== Boolean(pbState.finished)) {
+        cutsceneUiCache.finished = Boolean(pbState.finished);
+        els.btnStoryBegin.classList?.toggle?.('is-ready', cutsceneUiCache.finished);
+      }
+      if (cutsceneUiCache.beginText !== beginText) {
+        cutsceneUiCache.beginText = beginText;
+        els.btnStoryBegin.textContent = beginText;
+      }
     }
   }
 
@@ -517,6 +551,14 @@ export function bootstrap() {
       els.btnStoryBegin.textContent = 'Skip Story →';
     }
     storyFreezeActive = true;
+    lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    syncHUD(gameState);
+    renderer.renderFrame(gameState, {
+      floorBounds: layout.floorBounds,
+      highlightedStationId,
+      tutorialGuide,
+      headChefVisualState: headChef.getVisualState(),
+    });
     els.storyModal.classList.remove('is-hidden');
     cutscene.start(levelCfg, gameState.chefTitle);
     if (els.btnStoryBegin && typeof els.btnStoryBegin.focus === 'function') {
@@ -2242,12 +2284,14 @@ export function bootstrap() {
     const dt = clampDeltaSeconds(now, lastFrameTime, MAX_DELTA_SECONDS);
     lastFrameTime = now;
 
-    gameState.elapsedTime += dt;
-    headChef.update(dt);
-
     if (storyFreezeActive) {
       cutscene.update(dt);
+      window.requestAnimationFrame(gameLoop);
+      return;
     }
+
+    gameState.elapsedTime += dt;
+    headChef.update(dt);
 
     if (gameState.gamePhase === GAME_PHASES.PLAYING) {
       updatePlaying(dt);
