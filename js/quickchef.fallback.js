@@ -414,11 +414,18 @@ function resetProgress() {
 
   const __mod_level = (() => {
 /**
- * QuickChef(G0115) — 12-Level Mountain Lodge South Indian Campaign Configuration
- * Each level defines customer targets, timers, South Indian recipe pools, and hazard patterns.
+ * QuickChef(G0115) — 12-Chapter Story Mode & Distinct Kitchen Shifts
+ * Tells the journey of an apprentice cook rising out of severe poverty
+ * to become Master Mountain Chef across 12 unique, escalating shifts.
  */
 
 const TOTAL_LEVELS = 12;
+
+const PROLOGUE_STORY = Object.freeze({
+  title: 'Prologue: Empty Pots & Unbroken Resolve',
+  text:
+    'In the narrow lower alley beneath the snowline, {chef} grew up in a tin-roofed room where rain leaked beside a single dented brass pot. On cold nights with nothing on the stove, {chef} gathered fallen cardamom husks, scrubbed dawn tea stalls for leftover dosa batter, and practiced flipping golden crescents on a borrowed pan — determined to trade hunger forever for a life of mastery.',
+});
 
 const LEVELS = Object.freeze([
   {
@@ -432,6 +439,27 @@ const LEVELS = Object.freeze([
     recipePool: ['filter_kaapi', 'coconut_dosa'],
     hazardPatterns: [],
     targetScore: 350,
+    allowTimeTask: false,
+    timeTaskRewardSeconds: 0,
+    maxTimeTasks: 0,
+    levelTheme: {
+      badge: 'Chapter 1 • Dawn Shack',
+      skyTop: '#92400e',
+      skyMid: '#d97706',
+      skyHorizon: '#fef9c3',
+      tileA: '#f2e29c',
+      tileB: '#e8d58a',
+      tileC: '#f6e8a6',
+      islandA: '#fef9c3',
+      islandB: '#fef3c7',
+      accent: '#facc15',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 1: Empty Pots & First Fire',
+      storyText:
+        'Holding nothing but patched shoes and a letter from a sympathetic innkeeper, {chef} steps onto the Grand Alpine Lodge floor before sunrise. At home, younger siblings still wait by an empty table. Tonight’s simple Filter Kaapi and Coconut Dosa orders buy the family’s first sack of rice.',
+      objectiveNote: 'Pick 2 matching ingredients at once, prep on any side, and serve both morning guests.',
+    },
     headChefIntro: 'Tutorial Shift! Follow my glowing highlights: pick two ingredients, combine at the Prep Counter, and serve both guests on banana leaves!',
   },
   {
@@ -439,8 +467,8 @@ const LEVELS = Object.freeze([
     name: 'Misty Pass & Hot-Stone Rush',
     customerCount: 5,
     maxConcurrentCustomers: 2,
-    timerSeconds: 105,
-    customerPatienceSeconds: 42,
+    timerSeconds: 102,
+    customerPatienceSeconds: 38,
     recipePool: ['coconut_dosa', 'idli_sambar', 'filter_kaapi'],
     hazardPatterns: [
       {
@@ -483,6 +511,27 @@ const LEVELS = Object.freeze([
       },
     ],
     targetScore: 700,
+    allowTimeTask: false,
+    timeTaskRewardSeconds: 0,
+    maxTimeTasks: 0,
+    levelTheme: {
+      badge: 'Chapter 2 • Marigold Pass',
+      skyTop: '#a16207',
+      skyMid: '#eab308',
+      skyHorizon: '#fef08a',
+      tileA: '#edd77e',
+      tileB: '#e1c96e',
+      tileC: '#f5e18e',
+      islandA: '#fef08a',
+      islandB: '#fde68a',
+      accent: '#eab308',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 2: Cold Feet, Borrowed Apron',
+      storyText:
+        'A winter draft whips through the mountain pass while {chef} cooks in a threadbare borrowed apron. Yesterday’s coins patched half the leaking alley roof — tonight five steaming Idli Sambar and Dosa plates must go out faster than the cold gusts can push you back.',
+      objectiveNote: 'Unique Menu: Idli Sambar & Dosa trio • Hazards: Alternating Mist Gusts & Hot-Stone Tiles.',
+    },
     headChefIntro: 'Read the rhythm, Chef! Alpine Mist Gusts sweep alternating aisles while timed Hot-Stone Tiles heat the crossroads — adapt your lane while plating Coconut Dosa & Idli Sambar!',
   },
   {
@@ -490,18 +539,18 @@ const LEVELS = Object.freeze([
     name: 'Pine Ridge Tiffin Hour',
     customerCount: 4,
     maxConcurrentCustomers: 2,
-    timerSeconds: 98,
-    customerPatienceSeconds: 38,
-    recipePool: ['masala_dosa', 'idli_sambar', 'ghee_rava_upma'],
+    timerSeconds: 76,
+    customerPatienceSeconds: 33,
+    recipePool: ['masala_dosa', 'ghee_rava_upma', 'idli_sambar'],
     hazardPatterns: [
       {
         type: 'STEAM_VENT',
         label: 'Pine Steam Vent',
-        interval: 8.0,
-        telegraph: 1.65,
+        interval: 7.4,
+        telegraph: 1.5,
         active: 2.4,
-        cooldown: 1.2,
-        initialDelay: 1.6,
+        cooldown: 1.1,
+        initialDelay: 1.4,
         slowMultiplier: 0.45,
         count: 1,
         sequence: [
@@ -515,11 +564,11 @@ const LEVELS = Object.freeze([
         type: 'HOT_PAN_FLARE',
         shape: 'TILE',
         label: 'Ridge Hot-Stone Tile',
-        interval: 8.0,
-        telegraph: 1.65,
+        interval: 7.4,
+        telegraph: 1.5,
         active: 2.3,
-        cooldown: 1.2,
-        initialDelay: 5.6,
+        cooldown: 1.1,
+        initialDelay: 5.0,
         slowMultiplier: 0.48,
         pushForce: 95,
         count: 1,
@@ -531,29 +580,50 @@ const LEVELS = Object.freeze([
         ],
       },
     ],
-    targetScore: 800,
-    headChefIntro: 'First 3-ingredient specialty arrives: Crispy Masala Dosa! Combine Batter, Potato Masala, and Chutney while alternating lanes past Pine Steam & Hot-Stone Zones!',
+    targetScore: 850,
+    allowTimeTask: false,
+    timeTaskRewardSeconds: 0,
+    maxTimeTasks: 0,
+    levelTheme: {
+      badge: 'Chapter 3 • Honey Bazaar',
+      skyTop: '#854d0e',
+      skyMid: '#ca8a04',
+      skyHorizon: '#fde047',
+      tileA: '#f5dc78',
+      tileB: '#ebd068',
+      tileC: '#fae58e',
+      islandA: '#fef3c7',
+      islandB: '#fde68a',
+      accent: '#f59e0b',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 3: Amma’s Frugal Masala Secret',
+      storyText:
+        'Back in the days of famine, {chef}’s mother stretched three small potatoes with turmeric and mustard seeds so everyone slept full. Now {chef} turns that cherished alley recipe into Crispy 3-Ingredient Masala Dosa and warm Ghee Rava Upma under tight 76-second pressure.',
+      objectiveNote: 'Unique Menu: First 3-Ingredient Masala Dosa & Ghee Rava Upma • Hazards: Pine Steam Vents.',
+    },
+    headChefIntro: 'First 3-ingredient specialty arrives: Crispy Masala Dosa! Grab Batter, Masala, and Chutney together while dodging Pine Steam & Ridge Hot-Stones!',
   },
   {
     level: 4,
-    name: 'Masala Dosa Hearth',
+    name: 'Masala Dosa Frost Hearth',
     customerCount: 5,
     maxConcurrentCustomers: 3,
-    timerSeconds: 94,
-    customerPatienceSeconds: 36,
-    recipePool: ['masala_dosa', 'coconut_dosa', 'filter_kaapi'],
+    timerSeconds: 72,
+    customerPatienceSeconds: 30,
+    recipePool: ['masala_dosa', 'coconut_dosa', 'rava_masala_dosa', 'filter_kaapi'],
     hazardPatterns: [
       {
         type: 'HOT_PAN_FLARE',
         shape: 'TILE',
         label: 'Hearth Stone Tile',
-        interval: 7.6,
-        telegraph: 1.55,
+        interval: 6.9,
+        telegraph: 1.4,
         active: 2.3,
-        cooldown: 1.15,
-        initialDelay: 1.5,
-        slowMultiplier: 0.46,
-        pushForce: 105,
+        cooldown: 1.0,
+        initialDelay: 1.4,
+        slowMultiplier: 0.45,
+        pushForce: 110,
         count: 1,
         sequence: [
           { cx: 470, cy: 310, width: 88, height: 88, laneName: 'North-West Tile' },
@@ -565,12 +635,12 @@ const LEVELS = Object.freeze([
       {
         type: 'SLIPPERY_FROST',
         label: 'Wing Frost Chill',
-        interval: 7.6,
-        telegraph: 1.55,
+        interval: 6.9,
+        telegraph: 1.4,
         active: 2.6,
-        cooldown: 1.2,
-        initialDelay: 5.3,
-        slowMultiplier: 0.5,
+        cooldown: 1.0,
+        initialDelay: 4.8,
+        slowMultiplier: 0.48,
         count: 1,
         sequence: [
           { stationId: 'bin_batter', cx: 165, cy: 267, laneName: 'West Pantry Wing' },
@@ -580,28 +650,49 @@ const LEVELS = Object.freeze([
         ],
       },
     ],
-    targetScore: 1050,
-    headChefIntro: 'Five hungry skiers at three bays! Sidestep alternating Hearth Tiles and wing-chilling Frost zones while plating Masala Dosas!',
+    targetScore: 1100,
+    allowTimeTask: false,
+    timeTaskRewardSeconds: 0,
+    maxTimeTasks: 0,
+    levelTheme: {
+      badge: 'Chapter 4 • Frost Citron',
+      skyTop: '#713f12',
+      skyMid: '#eab308',
+      skyHorizon: '#fef9c3',
+      tileA: '#f6ea9c',
+      tileB: '#eae088',
+      tileC: '#fbf2b2',
+      islandA: '#fefce8',
+      islandB: '#fef08a',
+      accent: '#fde047',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 4: Scorned Hands & Frozen Bins',
+      storyText:
+        'Wealthy kitchen apprentices mock {chef}’s patched coat when mountain frost freezes the ingredient pods shut. Having once cooked over wet firewood in monsoon hunger, {chef} calmly plans routes around frozen stations to serve crisp Rava Masala Dosa before patience runs dry.',
+      objectiveNote: 'Unique Menu: Rava Masala Dosa + Idli Sambar + Kaapi • Hazards: Frost freezes counters & bins!',
+    },
+    headChefIntro: 'Five guests across three bays! Watch out — Frost locks ingredient wings while Hearth Tiles ignite across crossroads!',
   },
   {
     level: 5,
-    name: 'Gondola Tiffin Rush',
+    name: 'Gondola Last-Coin Rush',
     customerCount: 6,
     maxConcurrentCustomers: 3,
-    timerSeconds: 90,
-    customerPatienceSeconds: 34,
-    recipePool: ['masala_dosa', 'rava_masala_dosa', 'idli_sambar'],
+    timerSeconds: 68,
+    customerPatienceSeconds: 27,
+    recipePool: ['ghee_roast_thali', 'masala_dosa', 'idli_sambar'],
     hazardPatterns: [
       {
         type: 'GUST_DRAFT',
         shape: 'CORRIDOR',
         label: 'Gondola Crosswind',
-        interval: 7.2,
-        telegraph: 1.5,
-        active: 2.4,
-        cooldown: 1.1,
-        initialDelay: 1.4,
-        pushForce: 195,
+        interval: 6.4,
+        telegraph: 1.35,
+        active: 2.35,
+        cooldown: 0.95,
+        initialDelay: 1.2,
+        pushForce: 205,
         count: 1,
         sequence: [
           { cx: 640, cy: 310, width: 520, height: 82, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Upper Aisle' },
@@ -613,11 +704,11 @@ const LEVELS = Object.freeze([
       {
         type: 'STEAM_VENT',
         label: 'Alpine Steam Plume',
-        interval: 7.2,
-        telegraph: 1.5,
-        active: 2.4,
-        cooldown: 1.1,
-        initialDelay: 5.0,
+        interval: 6.4,
+        telegraph: 1.35,
+        active: 2.3,
+        cooldown: 0.95,
+        initialDelay: 4.3,
         slowMultiplier: 0.42,
         count: 1,
         sequence: [
@@ -628,28 +719,49 @@ const LEVELS = Object.freeze([
         ],
       },
     ],
-    targetScore: 1300,
-    headChefIntro: 'Tighter clock & crisp Rava Masala Dosa orders! Read rotating Crosswind lanes alternating against Alpine Steam Plumes!',
+    targetScore: 1380,
+    allowTimeTask: false,
+    timeTaskRewardSeconds: 0,
+    maxTimeTasks: 0,
+    levelTheme: {
+      badge: 'Chapter 5 • Debt-Breaker Gold',
+      skyTop: '#b45309',
+      skyMid: '#f59e0b',
+      skyHorizon: '#fde68a',
+      tileA: '#f2ce6b',
+      tileB: '#e6c05a',
+      tileC: '#f9d97d',
+      islandA: '#fef3c7',
+      islandB: '#fde047',
+      accent: '#f59e0b',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 5: The Final Grain Debt',
+      storyText:
+        'A letter from home warns that tonight’s wages are {chef}’s last chance to erase the family’s crushing village grain debt before winter closes the valley road. Six hungry gondola passengers arrive under howling crosswinds — every Ghee Roast Sambar plate breaks the chains of poverty.',
+      objectiveNote: 'Unique Menu: Ghee Roast Sambar + Masala Dosa • Clear this to unlock Post-Shift Bonus Time Tasks!',
+    },
+    headChefIntro: '68-second debt-breaker rush! Craft Ghee Roast Sambar & Masala Dosa across rotating Gondola Crosswinds!',
   },
   {
     level: 6,
     name: 'Snowstorm Ghee Roast',
     customerCount: 7,
     maxConcurrentCustomers: 3,
-    timerSeconds: 86,
-    customerPatienceSeconds: 32,
+    timerSeconds: 64,
+    customerPatienceSeconds: 24,
     recipePool: ['ghee_roast_thali', 'rava_masala_dosa', 'masala_dosa'],
     hazardPatterns: [
       {
         type: 'GUST_DRAFT',
         shape: 'CORRIDOR',
         label: 'Blizzard Gale',
-        interval: 6.8,
-        telegraph: 1.4,
-        active: 2.4,
-        cooldown: 1.0,
-        initialDelay: 1.2,
-        pushForce: 205,
+        interval: 6.1,
+        telegraph: 1.3,
+        active: 2.35,
+        cooldown: 0.9,
+        initialDelay: 1.0,
+        pushForce: 215,
         count: 1,
         sequence: [
           { cx: 640, cy: 310, width: 520, height: 82, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Upper Aisle' },
@@ -661,12 +773,12 @@ const LEVELS = Object.freeze([
       {
         type: 'SLIPPERY_FROST',
         label: 'Glacier Frost Zone',
-        interval: 6.8,
-        telegraph: 1.4,
-        active: 2.5,
-        cooldown: 1.0,
-        initialDelay: 4.6,
-        slowMultiplier: 0.44,
+        interval: 6.1,
+        telegraph: 1.3,
+        active: 2.4,
+        cooldown: 0.9,
+        initialDelay: 4.1,
+        slowMultiplier: 0.42,
         count: 1,
         sequence: [
           { stationId: 'bin_ghee', cx: 1115, cy: 267, laneName: 'East Ghee Vessel' },
@@ -676,28 +788,49 @@ const LEVELS = Object.freeze([
         ],
       },
     ],
-    targetScore: 1550,
-    headChefIntro: 'Seven 3-ingredient orders under blizzard pressure! Route around alternating Blizzard Gales and Glacier Frost zones for Ghee Roast Sambar!',
+    targetScore: 1650,
+    allowTimeTask: true,
+    timeTaskRewardSeconds: 18,
+    maxTimeTasks: 2,
+    levelTheme: {
+      badge: 'Chapter 6 • Storm Sunlit Gold',
+      skyTop: '#854d0e',
+      skyMid: '#ca8a04',
+      skyHorizon: '#fef08a',
+      tileA: '#f7e9a3',
+      tileB: '#ecdc90',
+      tileC: '#fbf1b8',
+      islandA: '#fefce8',
+      islandB: '#fef08a',
+      accent: '#facc15',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 6: Word Mastery in the Blizzard',
+      storyText:
+        'The family debt is gone, yet an icy gale now hammers the lodge! Seven demanding 3-ingredient feasts stand between {chef} and Sous Chef rank. Whenever seconds run thin from Shift 6 onward, prove your ingredient mastery in the "+ Time Task" word-match challenge to earn +18 extra seconds!',
+      objectiveNote: 'All 3-Ingredient Specialties • NEW: Click "+ Time Task" [T] anytime to match ingredient words for +18s!',
+    },
+    headChefIntro: 'Pure 3-ingredient blizzard gauntlet! Need more seconds? Press [T] or click "+ Time Task" to match ingredient words for +18s!',
   },
   {
     level: 7,
     name: 'Sous Chef Sweet Kesari',
     customerCount: 8,
     maxConcurrentCustomers: 3,
-    timerSeconds: 84,
-    customerPatienceSeconds: 30,
-    recipePool: ['rava_kesari', 'masala_dosa', 'filter_kaapi'],
+    timerSeconds: 60,
+    customerPatienceSeconds: 22,
+    recipePool: ['rava_kesari', 'masala_dosa', 'ghee_rava_upma'],
     hazardPatterns: [
       {
         type: 'GUST_DRAFT',
         shape: 'CORRIDOR',
         label: 'Moving Mist Wave',
-        interval: 6.4,
-        telegraph: 1.35,
+        interval: 5.8,
+        telegraph: 1.25,
         active: 2.3,
-        cooldown: 0.9,
-        initialDelay: 1.2,
-        pushForce: 205,
+        cooldown: 0.85,
+        initialDelay: 1.0,
+        pushForce: 215,
         count: 1,
         sequence: [
           { startCx: 380, endCx: 900, cy: 310, width: 170, height: 80, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Upper Aisle Sweep' },
@@ -708,13 +841,13 @@ const LEVELS = Object.freeze([
         type: 'HOT_PAN_FLARE',
         shape: 'TILE',
         label: 'Kesari Hearth Tile',
-        interval: 6.4,
-        telegraph: 1.35,
+        interval: 5.8,
+        telegraph: 1.25,
         active: 2.2,
-        cooldown: 0.9,
-        initialDelay: 4.4,
-        slowMultiplier: 0.44,
-        pushForce: 110,
+        cooldown: 0.85,
+        initialDelay: 3.9,
+        slowMultiplier: 0.42,
+        pushForce: 115,
         count: 1,
         sequence: [
           { cx: 297, cy: 395, width: 88, height: 88, laneName: 'West Crossroad Tile' },
@@ -724,28 +857,49 @@ const LEVELS = Object.freeze([
         ],
       },
     ],
-    targetScore: 1750,
-    headChefIntro: 'Sous Chef rush begins! Plate Saffron Rava Kesari while dodging Moving Mist Waves sweeping across alternating kitchen aisles!',
+    targetScore: 1850,
+    allowTimeTask: true,
+    timeTaskRewardSeconds: 18,
+    maxTimeTasks: 2,
+    levelTheme: {
+      badge: 'Chapter 7 • Saffron Sous-Chef',
+      skyTop: '#a16207',
+      skyMid: '#f59e0b',
+      skyHorizon: '#fde047',
+      tileA: '#f5cb5c',
+      tileB: '#ebc04d',
+      tileC: '#fad776',
+      islandA: '#fef3c7',
+      islandB: '#fde68a',
+      accent: '#f59e0b',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 7: Saffron Beyond Survival',
+      storyText:
+        'Promoted to Sous Chef! Holding golden saffron and steaming ghee for Sweet Rava Kesari, {chef} remembers childhood festival evenings spent peeking through bakery glass just to smell warm sweets. Moving mist waves now sweep across aisles on a brutal 60s clock — match ingredient words for +18s when needed!',
+      objectiveNote: 'Unique Menu: New Saffron Rava Kesari! • Moving Mist Waves + +18s Ingredient Word Task available.',
+    },
+    headChefIntro: 'Sous Chef rush! Moving Mist Waves sweep horizontally across the lanes while 8 guests order Saffron Rava Kesari — press [T] for Time Tasks!',
   },
   {
     level: 8,
     name: 'Alpine Udupi Express',
     customerCount: 9,
     maxConcurrentCustomers: 4,
-    timerSeconds: 82,
-    customerPatienceSeconds: 29,
-    recipePool: ['masala_dosa', 'ghee_roast_thali', 'rava_kesari'],
+    timerSeconds: 57,
+    customerPatienceSeconds: 21,
+    recipePool: ['rava_kesari', 'ghee_roast_thali', 'coconut_dosa'],
     hazardPatterns: [
       {
         type: 'GUST_DRAFT',
         shape: 'CORRIDOR',
         label: 'Udupi Gale Corridor',
-        interval: 6.0,
-        telegraph: 1.3,
-        active: 2.3,
-        cooldown: 0.85,
-        initialDelay: 1.1,
-        pushForce: 215,
+        interval: 5.4,
+        telegraph: 1.2,
+        active: 2.25,
+        cooldown: 0.8,
+        initialDelay: 1.0,
+        pushForce: 222,
         count: 1,
         sequence: [
           { startCx: 380, endCx: 900, cy: 310, width: 170, height: 80, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Upper Sweep East' },
@@ -757,12 +911,12 @@ const LEVELS = Object.freeze([
       {
         type: 'STEAM_VENT',
         label: 'Rush Steam Plume',
-        interval: 6.0,
-        telegraph: 1.3,
-        active: 2.2,
-        cooldown: 0.85,
-        initialDelay: 4.1,
-        slowMultiplier: 0.42,
+        interval: 5.4,
+        telegraph: 1.2,
+        active: 2.15,
+        cooldown: 0.8,
+        initialDelay: 3.7,
+        slowMultiplier: 0.4,
         count: 1,
         sequence: [
           { cx: 470, cy: 310, radius: 44, laneName: 'Upper West Lane' },
@@ -774,12 +928,12 @@ const LEVELS = Object.freeze([
       {
         type: 'SLIPPERY_FROST',
         label: 'Pantry Chill',
-        interval: 7.4,
-        telegraph: 1.3,
-        active: 2.2,
-        cooldown: 0.9,
-        initialDelay: 2.7,
-        slowMultiplier: 0.46,
+        interval: 6.6,
+        telegraph: 1.2,
+        active: 2.15,
+        cooldown: 0.85,
+        initialDelay: 2.4,
+        slowMultiplier: 0.44,
         count: 1,
         sequence: [
           { stationId: 'bin_rava', cx: 1115, cy: 423, laneName: 'East Rava Vessel' },
@@ -789,28 +943,49 @@ const LEVELS = Object.freeze([
         ],
       },
     ],
-    targetScore: 2050,
-    headChefIntro: 'All four bays packed! Track sweeping Udupi Gale Corridors and rapid Rush Steam Plumes while keeping combos hot!',
+    targetScore: 2150,
+    allowTimeTask: true,
+    timeTaskRewardSeconds: 16,
+    maxTimeTasks: 2,
+    levelTheme: {
+      badge: 'Chapter 8 • Lantern Glow Gold',
+      skyTop: '#78350f',
+      skyMid: '#d97706',
+      skyHorizon: '#fde68a',
+      tileA: '#ebd684',
+      tileB: '#dfc870',
+      tileC: '#f4e095',
+      islandA: '#fef9c3',
+      islandB: '#fef08a',
+      accent: '#facc15',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 8: Lanterns & Schoolbooks Home',
+      storyText:
+        'A letter arrives inked by young hands back home: thanks to {chef}’s hard-won wages, new schoolbooks and brass oil lamps now brighten the old shack every night. Tonight all 4 guest bays surge nonstop in a clockwise storm — stay razor sharp and solve Time Tasks (+16s) if the clock bites!',
+      objectiveNote: 'All 4 Bays Active • Unique Menu + 3 Simultaneous Hazard Systems + +16s Spice Word Tasks.',
+    },
+    headChefIntro: 'All 4 bays open! Clockwise Udupi Gale Sweeps, Steam Vents, & Pantry Chill fire fast — press [T] for +16s Time Task!',
   },
   {
     level: 9,
     name: 'Aurora Terrace Darshini',
     customerCount: 10,
     maxConcurrentCustomers: 4,
-    timerSeconds: 80,
-    customerPatienceSeconds: 28,
+    timerSeconds: 54,
+    customerPatienceSeconds: 20,
     recipePool: ['rava_masala_dosa', 'ghee_roast_thali', 'rava_kesari', 'idli_sambar'],
     hazardPatterns: [
       {
         type: 'GUST_DRAFT',
         shape: 'CORRIDOR',
         label: 'Aurora Sweep Gust',
-        interval: 5.6,
-        telegraph: 1.25,
-        active: 2.25,
-        cooldown: 0.8,
-        initialDelay: 1.0,
-        pushForce: 222,
+        interval: 5.0,
+        telegraph: 1.15,
+        active: 2.2,
+        cooldown: 0.75,
+        initialDelay: 0.9,
+        pushForce: 228,
         count: 1,
         sequence: [
           { startCx: 900, endCx: 380, cy: 310, width: 175, height: 80, pushX: -1, pushY: 0, dirLabel: 'WEST', laneName: 'Upper Sweep West' },
@@ -823,13 +998,13 @@ const LEVELS = Object.freeze([
         type: 'HOT_PAN_FLARE',
         shape: 'TILE',
         label: 'Aurora Stone Tile',
-        interval: 5.6,
-        telegraph: 1.25,
-        active: 2.1,
-        cooldown: 0.8,
-        initialDelay: 3.8,
-        slowMultiplier: 0.42,
-        pushForce: 115,
+        interval: 5.0,
+        telegraph: 1.15,
+        active: 2.05,
+        cooldown: 0.75,
+        initialDelay: 3.4,
+        slowMultiplier: 0.4,
+        pushForce: 120,
         count: 1,
         sequence: [
           { cx: 470, cy: 310, width: 88, height: 88, laneName: 'Upper West Tile' },
@@ -841,12 +1016,12 @@ const LEVELS = Object.freeze([
       {
         type: 'SLIPPERY_FROST',
         label: 'Terrace Frost',
-        interval: 6.8,
-        telegraph: 1.25,
-        active: 2.2,
-        cooldown: 0.85,
-        initialDelay: 2.3,
-        slowMultiplier: 0.45,
+        interval: 6.0,
+        telegraph: 1.15,
+        active: 2.15,
+        cooldown: 0.8,
+        initialDelay: 2.0,
+        slowMultiplier: 0.42,
         count: 1,
         sequence: [
           { stationId: 'plate_1', cx: 640, cy: 586, laneName: 'Plating Chill' },
@@ -856,28 +1031,49 @@ const LEVELS = Object.freeze([
         ],
       },
     ],
-    targetScore: 2350,
-    headChefIntro: 'Ten alpine orders under Aurora skies! Fast Aurora Sweep Gusts & Stone Tiles demand snappy routing!',
+    targetScore: 2450,
+    allowTimeTask: true,
+    timeTaskRewardSeconds: 16,
+    maxTimeTasks: 2,
+    levelTheme: {
+      badge: 'Chapter 9 • Aurora Gold',
+      skyTop: '#713f12',
+      skyMid: '#ca8a04',
+      skyHorizon: '#fde047',
+      tileA: '#f5e193',
+      tileB: '#e6d07e',
+      tileC: '#f9eaab',
+      islandA: '#fefce8',
+      islandB: '#fde68a',
+      accent: '#eab308',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 9: The Critic Under the Aurora',
+      storyText:
+        'Renowned food critics dine at Aurora Terrace tonight, skeptical whether a self-taught cook from the slums can handle high-altitude South Indian haute cuisine under 20-second patience timers. Let speed and spotless plating silence every doubt — use "+ Time Task" (+16s) if pressure climbs!',
+      objectiveNote: 'Counter-Clockwise Sweeps + 10 Guests in 54s • Hard Mode + +16s Dish Word Link Task!',
+    },
+    headChefIntro: 'Ten alpine guests in 54 seconds! Counter-clockwise Aurora Gusts & Stone Tiles test precision — press [T] for +16s Time Task!',
   },
   {
     level: 10,
-    name: 'Summit Chettinad Kitchen',
+    name: 'Summit Chettinad Inferno',
     customerCount: 11,
     maxConcurrentCustomers: 4,
-    timerSeconds: 78,
-    customerPatienceSeconds: 26,
-    recipePool: ['ghee_roast_thali', 'masala_dosa', 'rava_masala_dosa', 'filter_kaapi'],
+    timerSeconds: 52,
+    customerPatienceSeconds: 19,
+    recipePool: ['ghee_roast_thali', 'masala_dosa', 'rava_masala_dosa', 'rava_kesari'],
     hazardPatterns: [
       {
         type: 'GUST_DRAFT',
         shape: 'CORRIDOR',
         label: 'Summit Jetstream',
-        interval: 5.2,
-        telegraph: 1.2,
-        active: 2.2,
-        cooldown: 0.75,
-        initialDelay: 0.9,
-        pushForce: 230,
+        interval: 4.6,
+        telegraph: 1.1,
+        active: 2.15,
+        cooldown: 0.7,
+        initialDelay: 0.8,
+        pushForce: 235,
         count: 2,
         sequence: [
           { startCx: 380, endCx: 900, cy: 310, width: 175, height: 80, pushX: 1, pushY: 0, dirLabel: 'EAST', laneName: 'Upper Jetstream' },
@@ -889,12 +1085,12 @@ const LEVELS = Object.freeze([
       {
         type: 'STEAM_VENT',
         label: 'Summit Steam Burst',
-        interval: 5.2,
-        telegraph: 1.2,
-        active: 2.1,
-        cooldown: 0.75,
-        initialDelay: 3.5,
-        slowMultiplier: 0.4,
+        interval: 4.6,
+        telegraph: 1.1,
+        active: 2.05,
+        cooldown: 0.7,
+        initialDelay: 3.1,
+        slowMultiplier: 0.38,
         count: 1,
         sequence: [
           { cx: 297, cy: 395, radius: 44, laneName: 'West Crossroads' },
@@ -907,13 +1103,13 @@ const LEVELS = Object.freeze([
         type: 'HOT_PAN_FLARE',
         shape: 'TILE',
         label: 'Summit Ember Tile',
-        interval: 6.0,
-        telegraph: 1.2,
+        interval: 5.4,
+        telegraph: 1.1,
         active: 2.0,
-        cooldown: 0.75,
-        initialDelay: 2.1,
-        slowMultiplier: 0.42,
-        pushForce: 120,
+        cooldown: 0.7,
+        initialDelay: 1.9,
+        slowMultiplier: 0.4,
+        pushForce: 125,
         count: 1,
         sequence: [
           { cx: 810, cy: 310, width: 88, height: 88, laneName: 'Upper East Tile' },
@@ -923,35 +1119,56 @@ const LEVELS = Object.freeze([
         ],
       },
     ],
-    targetScore: 2650,
-    headChefIntro: 'Eleven peak rush-hour guests! Twin Moving Jetstream Corridors & Summit Ember Tiles fire at rapid tempo — plate fast!',
+    targetScore: 2750,
+    allowTimeTask: true,
+    timeTaskRewardSeconds: 15,
+    maxTimeTasks: 2,
+    levelTheme: {
+      badge: 'Chapter 10 • Molten Amber',
+      skyTop: '#9a3412',
+      skyMid: '#ea580c',
+      skyHorizon: '#fde047',
+      tileA: '#f8d46b',
+      tileB: '#e8c158',
+      tileC: '#fae088',
+      islandA: '#fef3c7',
+      islandB: '#fde047',
+      accent: '#f59e0b',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 10: Fire Forged in Hardship',
+      storyText:
+        'Only 52 seconds on the shift clock for 11 guests ordering ALL FOUR 3-ingredient royal specialties! Someone born into comfort might fold here, yet {chef} remembers staring at empty bowls in childhood and refuses to flinch. Solve Recipe Word Match tasks (+15s) to conquer the storm!',
+      objectiveNote: 'All 4 3-Ingredient Dishes • Twin Moving Jetstreams • High Difficulty + +15s Recipe Word Match!',
+    },
+    headChefIntro: '52-second Summit Inferno! Twin Moving Jetstreams sweep all lanes — grab 3 ingredients cleanly & press [T] for +15s Time Task!',
   },
   {
     level: 11,
     name: 'Glacier Dakshin Gala',
     customerCount: 12,
     maxConcurrentCustomers: 4,
-    timerSeconds: 80,
-    customerPatienceSeconds: 25,
+    timerSeconds: 54,
+    customerPatienceSeconds: 18,
     recipePool: [
       'masala_dosa',
       'rava_masala_dosa',
       'ghee_roast_thali',
       'rava_kesari',
       'ghee_rava_upma',
-      'filter_kaapi',
+      'idli_sambar',
     ],
     hazardPatterns: [
       {
         type: 'GUST_DRAFT',
         shape: 'CORRIDOR',
         label: 'Glacier Twin Gale',
-        interval: 5.0,
-        telegraph: 1.15,
-        active: 2.15,
-        cooldown: 0.7,
-        initialDelay: 0.8,
-        pushForce: 235,
+        interval: 4.5,
+        telegraph: 1.05,
+        active: 2.1,
+        cooldown: 0.65,
+        initialDelay: 0.75,
+        pushForce: 240,
         count: 2,
         syncGroup: true,
         sequence: [
@@ -965,13 +1182,13 @@ const LEVELS = Object.freeze([
         type: 'HOT_PAN_FLARE',
         shape: 'TILE',
         label: 'Gala Ember Slabs',
-        interval: 5.0,
-        telegraph: 1.15,
+        interval: 4.5,
+        telegraph: 1.05,
         active: 2.0,
-        cooldown: 0.7,
-        initialDelay: 2.05,
-        slowMultiplier: 0.4,
-        pushForce: 125,
+        cooldown: 0.65,
+        initialDelay: 1.9,
+        slowMultiplier: 0.38,
+        pushForce: 128,
         count: 2,
         syncGroup: true,
         sequence: [
@@ -984,12 +1201,12 @@ const LEVELS = Object.freeze([
       {
         type: 'SLIPPERY_FROST',
         label: 'Summit Deep Freeze',
-        interval: 5.0,
-        telegraph: 1.15,
+        interval: 4.5,
+        telegraph: 1.05,
         active: 2.2,
-        cooldown: 0.7,
-        initialDelay: 3.3,
-        slowMultiplier: 0.44,
+        cooldown: 0.65,
+        initialDelay: 3.1,
+        slowMultiplier: 0.42,
         count: 1,
         sequence: [
           { stationId: 'bin_sambar', cx: 165, cy: 423, laneName: 'West Sambar Chill' },
@@ -999,16 +1216,37 @@ const LEVELS = Object.freeze([
         ],
       },
     ],
-    targetScore: 3050,
-    headChefIntro: 'Summit eve Gala — 12 orders with full gourmet variety! Twin Glacier Gales & synchronized Ember Slabs test your footwork!',
+    targetScore: 3150,
+    allowTimeTask: true,
+    timeTaskRewardSeconds: 15,
+    maxTimeTasks: 2,
+    levelTheme: {
+      badge: 'Chapter 11 • Champagne Gala',
+      skyTop: '#78350f',
+      skyMid: '#eab308',
+      skyHorizon: '#fef9c3',
+      tileA: '#f7ebb2',
+      tileB: '#eee09b',
+      tileC: '#fbf3c4',
+      islandA: '#fefce8',
+      islandB: '#fef08a',
+      accent: '#fde047',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 11: From Tin Shack to Gala Eve',
+      storyText:
+        'Dignitaries fill the banquet hall while snow piles high outside. The alley kid who once counted every grain of rice now commands the entire Dakshin Gala — 12 synchronized orders in 54 furious seconds with twin gales and ember slabs closing lanes. Earn +15s via Ingredient Word Match when pushed to the brink!',
+      objectiveNote: '6 Gala Dishes • Synchronized Twin Hazards + Deep Freeze • Press [T] for +15s Bonus Time.',
+    },
+    headChefIntro: 'Gala Eve Rush — 12 guests in 54s! Synchronized Twin Gales & Slabs test everything — press [T] for +15s Word Match!',
   },
   {
     level: 12,
     name: 'Grand Banana-Leaf Sadya',
     customerCount: 14,
     maxConcurrentCustomers: 4,
-    timerSeconds: 86,
-    customerPatienceSeconds: 24,
+    timerSeconds: 60,
+    customerPatienceSeconds: 17,
     rewardTitle: 'Master Mountain Chef',
     recipePool: [
       'masala_dosa',
@@ -1025,12 +1263,12 @@ const LEVELS = Object.freeze([
         type: 'GUST_DRAFT',
         shape: 'CORRIDOR',
         label: 'Summit Apex Jets',
-        interval: 4.6,
-        telegraph: 1.1,
-        active: 2.1,
-        cooldown: 0.65,
-        initialDelay: 0.7,
-        pushForce: 245,
+        interval: 4.3,
+        telegraph: 1.05,
+        active: 2.05,
+        cooldown: 0.6,
+        initialDelay: 0.6,
+        pushForce: 250,
         count: 2,
         syncGroup: true,
         sequence: [
@@ -1044,13 +1282,13 @@ const LEVELS = Object.freeze([
         type: 'HOT_PAN_FLARE',
         shape: 'TILE',
         label: 'Volcanic Hearth Slabs',
-        interval: 4.6,
-        telegraph: 1.1,
+        interval: 4.3,
+        telegraph: 1.05,
         active: 1.95,
-        cooldown: 0.65,
-        initialDelay: 1.85,
-        slowMultiplier: 0.4,
-        pushForce: 130,
+        cooldown: 0.6,
+        initialDelay: 1.7,
+        slowMultiplier: 0.38,
+        pushForce: 135,
         count: 2,
         syncGroup: true,
         sequence: [
@@ -1063,12 +1301,12 @@ const LEVELS = Object.freeze([
       {
         type: 'STEAM_VENT',
         label: 'Sadya Steam Choir',
-        interval: 4.6,
-        telegraph: 1.1,
+        interval: 4.3,
+        telegraph: 1.05,
         active: 2.0,
-        cooldown: 0.65,
-        initialDelay: 3.0,
-        slowMultiplier: 0.38,
+        cooldown: 0.6,
+        initialDelay: 2.8,
+        slowMultiplier: 0.36,
         count: 2,
         syncGroup: true,
         sequence: [
@@ -1081,12 +1319,12 @@ const LEVELS = Object.freeze([
       {
         type: 'SLIPPERY_FROST',
         label: 'Crown Frost Shift',
-        interval: 5.8,
-        telegraph: 1.15,
-        active: 2.2,
-        cooldown: 0.7,
-        initialDelay: 2.4,
-        slowMultiplier: 0.42,
+        interval: 5.4,
+        telegraph: 1.05,
+        active: 2.1,
+        cooldown: 0.65,
+        initialDelay: 2.2,
+        slowMultiplier: 0.4,
         count: 1,
         sequence: [
           { stationId: 'bin_ghee', cx: 1115, cy: 267, laneName: 'East Ghee Crown' },
@@ -1096,8 +1334,29 @@ const LEVELS = Object.freeze([
         ],
       },
     ],
-    targetScore: 3600,
-    headChefIntro: 'Grand Summit Finale! Serve all 8 dishes to 14 guests across synchronized Summit Hazards to claim the Master Mountain Chef title!',
+    targetScore: 3750,
+    allowTimeTask: true,
+    timeTaskRewardSeconds: 15,
+    maxTimeTasks: 2,
+    levelTheme: {
+      badge: 'Chapter 12 • Royal Crown Gold',
+      skyTop: '#713f12',
+      skyMid: '#f59e0b',
+      skyHorizon: '#fef08a',
+      tileA: '#facc15',
+      tileB: '#eab308',
+      tileC: '#fde047',
+      islandA: '#fefce8',
+      islandB: '#fef08a',
+      accent: '#fef08a',
+    },
+    storyChapter: {
+      chapterTitle: 'Chapter 12: Finale — The Kitchen That Fed a Village',
+      storyText:
+        'Victory tonight wins the Master Mountain Chef crown AND the lodge’s endowment to build a free warm community kitchen back in {chef}’s childhood village so no child there ever sleeps hungry again. Serve ALL 8 dishes to 14 guests across all 4 Summit Hazards — use [T] for +15s Word Match anytime!',
+      objectiveNote: 'Grand Finale: All 8 Recipes • All 4 Hazard Systems • Claim Master Mountain Chef!',
+    },
+    headChefIntro: 'Grand Summit Finale! Serve all 8 dishes to 14 guests across all 4 Summit Hazards — press [T] for +15s Time Task to claim Master Mountain Chef!',
   },
 ]);
 
@@ -1113,7 +1372,26 @@ function getLevelConfig(levelNumber) {
   return LEVELS[clamped - 1];
 }
 
-    return { TOTAL_LEVELS, LEVELS, isValidLevel, getLevelConfig };
+function formatLevelStory(levelConfig, chefDesignation = 'Chef Guest') {
+  const cfg = levelConfig || LEVELS[0];
+  const who = chefDesignation || 'Chef Guest';
+  const prologue = PROLOGUE_STORY.text.replace(/\{chef\}/g, who);
+  const rawChapter = cfg.storyChapter || {};
+  const storyText = (rawChapter.storyText || cfg.headChefIntro || '').replace(/\{chef\}/g, who);
+  return {
+    level: cfg.level,
+    shiftName: cfg.name,
+    chapterTitle: rawChapter.chapterTitle || `Chapter ${cfg.level}: ${cfg.name}`,
+    prologueTitle: PROLOGUE_STORY.title,
+    prologueText: prologue,
+    storyText,
+    objectiveNote: rawChapter.objectiveNote || '',
+    badge: cfg.levelTheme?.badge || `Shift ${cfg.level}`,
+    showPrologue: cfg.level === 1,
+  };
+}
+
+    return { TOTAL_LEVELS, PROLOGUE_STORY, LEVELS, isValidLevel, getLevelConfig, formatLevelStory };
   })();
 
   const __mod_recipes = (() => {
@@ -1497,6 +1775,98 @@ function isOrderMatch(platedRecipeId, customerOrderRecipeId) {
 }
 
     return { INGREDIENTS, RECIPES, normalizeIngredients, getIngredientById, getRecipeById, getRecipesForPool, findMatchingRecipe, getPotentialRecipes, evaluateIngredientPlacement, evaluateMultiIngredientPlacement, combineAndPlateIngredients, canAddIngredient, isOrderMatch };
+  })();
+
+  const __mod_tasks = (() => {
+/**
+ * QuickChef(G0115) — Post-Level-5 Extra Time Word-Matching Task Engine
+ * Unlocks from Level 6 onward: chefs match South Indian ingredient words
+ * and dish recipes under pressure to earn bonus shift seconds.
+ */
+
+const WORD_MATCH_BANK = Object.freeze([
+  // Ingredient <-> Culinary Word Description Pairs
+  { id: 'batter', word: 'DOSA BATTER', match: 'Fermented Rice & Lentil', tier: 'ingredient' },
+  { id: 'masala', word: 'POTATO MASALA', match: 'Turmeric Spiced Aloo', tier: 'ingredient' },
+  { id: 'chutney', word: 'COCONUT CHUTNEY', match: 'Cool Creamy Coconut Dip', tier: 'ingredient' },
+  { id: 'sambar', word: 'HOT SAMBAR', match: 'Tamarind Vegetable Stew', tier: 'ingredient' },
+  { id: 'rava', word: 'ROASTED RAVA', match: 'Golden Semolina Grain', tier: 'ingredient' },
+  { id: 'ghee', word: 'PURE GHEE', match: 'Clarified Golden Butter', tier: 'ingredient' },
+  { id: 'coffee', word: 'FILTER COFFEE', match: 'Brass Decoction Roast', tier: 'ingredient' },
+  { id: 'milk', word: 'FARM MILK', match: 'Steamed Frothy Dairy', tier: 'ingredient' },
+
+  // Recipe <-> Ingredient Word Formula Pairs (for Rush Levels 9-12)
+  { id: 'masala_dosa', word: 'CRISPY MASALA DOSA', match: 'Batter + Masala + Chutney', tier: 'recipe' },
+  { id: 'rava_masala_dosa', word: 'RAVA MASALA DOSA', match: 'Rava + Masala + Chutney', tier: 'recipe' },
+  { id: 'ghee_roast_thali', word: 'GHEE ROAST SAMBAR', match: 'Batter + Ghee + Sambar', tier: 'recipe' },
+  { id: 'rava_kesari', word: 'SAFFRON RAVA KESARI', match: 'Rava + Ghee + Milk', tier: 'recipe' },
+]);
+
+function deterministicShuffle(list = [], seed = 1) {
+  const copy = [...list];
+  let state = (seed * 9301 + 49297) % 233280;
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    state = (state * 9301 + 49297) % 233280;
+    const j = state % (i + 1);
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  // Ensure right column does not stay identically aligned with left column
+  if (copy.length > 1 && copy.every((item, idx) => item.id === list[idx].id)) {
+    const first = copy.shift();
+    copy.push(first);
+  }
+  return copy;
+}
+
+/**
+ * Generates an interactive Ingredient Word Match task for Levels 6–12.
+ * Returns null if `levelConfig` has not unlocked Time Tasks (`level <= 5`).
+ */
+function createTimeTaskSession(levelConfig, attemptIndex = 0) {
+  const lvl = levelConfig?.level ?? 1;
+  if (lvl <= 5 || !levelConfig?.allowTimeTask) {
+    return null;
+  }
+
+  const pairCount = lvl >= 10 ? 5 : 4;
+  const rewardSeconds = levelConfig.timeTaskRewardSeconds || (lvl >= 9 ? 15 : 18);
+
+  const ingredientPairs = WORD_MATCH_BANK.filter((p) => p.tier === 'ingredient');
+  const recipePairs = WORD_MATCH_BANK.filter((p) => p.tier === 'recipe');
+  const sourcePool = lvl >= 9
+    ? [...ingredientPairs, ...recipePairs]
+    : ingredientPairs;
+
+  const offset = (lvl * 3 + attemptIndex * 4) % sourcePool.length;
+  const picked = [];
+  for (let i = 0; i < pairCount; i += 1) {
+    picked.push(sourcePool[(offset + i) % sourcePool.length]);
+  }
+
+  const leftItems = picked.map((p) => ({ id: p.id, label: p.word }));
+  const rightRaw = picked.map((p) => ({ id: p.id, label: p.match }));
+  const rightItems = deterministicShuffle(rightRaw, lvl * 17 + attemptIndex * 31 + 7);
+
+  return {
+    level: lvl,
+    rewardSeconds,
+    pairCount,
+    taskTitle: lvl >= 9 ? 'Pantry & Recipe Word Match' : 'Ingredient Word Match',
+    subtitle: `Match all ${pairCount} ingredient words to their meanings to earn +${rewardSeconds}s!`,
+    leftItems,
+    rightItems,
+    matchedIds: new Set(),
+    mistakes: 0,
+  };
+}
+
+function evaluateWordPairMatch(leftId, rightId) {
+  return Boolean(leftId && rightId && leftId === rightId);
+}
+
+    return { WORD_MATCH_BANK, createTimeTaskSession, evaluateWordPairMatch };
   })();
 
   const __mod_audio = (() => {
@@ -4958,6 +5328,7 @@ const { ARENA_CONFIG, STATION_TYPES, getHeldIngredients } = __mod_entities;
 const { getStationInteractionZone } = __mod_collision;
 const { HAZARD_PHASES, HAZARD_TYPES } = __mod_hazards;
 const { renderHeadChefSprite } = __mod_headchef;
+const { getLevelConfig } = __mod_level;
 const { getIngredientById, getRecipeById } = __mod_recipes;
 
 function drawRoundedRect(ctx, x, y, width, height, radius = 8) {
@@ -5038,6 +5409,7 @@ function createRenderer(canvas) {
 
   // Offscreen static-layer caches (created lazily in real browsers for fast 60fps blits)
   let skyCacheCanvas = null;
+  let cachedSkyLevel = -1;
   let arenaFloorCacheCanvas = null;
   let cachedFloorKey = '';
 
@@ -5050,12 +5422,13 @@ function createRenderer(canvas) {
     );
   }
 
-  function ensureStaticCaches(fb) {
+  function ensureStaticCaches(fb, levelNum = 1, levelTheme = null) {
     if (!canUseOffscreenCache()) return false;
     const safeFb = fb || ARENA_CONFIG.floorBounds;
-    const floorKey = `${safeFb.x},${safeFb.y},${safeFb.width},${safeFb.height}`;
+    const safeLevel = levelNum || 1;
+    const floorKey = `${safeFb.x},${safeFb.y},${safeFb.width},${safeFb.height},L${safeLevel}`;
 
-    if (!skyCacheCanvas) {
+    if (!skyCacheCanvas || cachedSkyLevel !== safeLevel) {
       const skyOff = document.createElement('canvas');
       skyOff.width = width;
       skyOff.height = height;
@@ -5063,11 +5436,12 @@ function createRenderer(canvas) {
       if (!offCtx) return false;
       ctx = offCtx;
       try {
-        renderMountainBackdrop(0);
+        renderMountainBackdrop(0, levelTheme);
       } finally {
         ctx = mainCtx;
       }
       skyCacheCanvas = skyOff;
+      cachedSkyLevel = safeLevel;
     }
 
     if (!arenaFloorCacheCanvas || cachedFloorKey !== floorKey) {
@@ -5079,7 +5453,7 @@ function createRenderer(canvas) {
       ctx = offCtx;
       try {
         renderLodgeArchitecture(0);
-        renderTimberAndStoneFloor(safeFb);
+        renderTimberAndStoneFloor(safeFb, levelTheme);
       } finally {
         ctx = mainCtx;
       }
@@ -5226,13 +5600,13 @@ function createRenderer(canvas) {
     }
   }
 
-  function renderMountainBackdrop(elapsed) {
-    // Crisp modern sunlit golden-yellow morning sky warming toward alpine horizon
+  function renderMountainBackdrop(elapsed, theme = null) {
+    // Crisp modern sunlit golden-yellow morning sky warming toward alpine horizon (unique shade per level!)
     const skyGrad = ctx.createLinearGradient(0, 0, 0, 178);
-    skyGrad.addColorStop(0, '#92400e');
-    skyGrad.addColorStop(0.38, '#d97706');
-    skyGrad.addColorStop(0.75, '#facc15');
-    skyGrad.addColorStop(1, '#fef9c3');
+    skyGrad.addColorStop(0, theme?.skyTop || '#92400e');
+    skyGrad.addColorStop(0.38, theme?.skyMid || '#d97706');
+    skyGrad.addColorStop(0.75, theme?.accent || '#facc15');
+    skyGrad.addColorStop(1, theme?.skyHorizon || '#fef9c3');
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, width, 182);
 
@@ -5507,12 +5881,12 @@ function createRenderer(canvas) {
     }
   }
 
-  function renderTimberAndStoneFloor(fb) {
+  function renderTimberAndStoneFloor(fb, theme = null) {
     // Sleek dark-bronze studio frame & bright golden-yellow perimeter accent
     drawRoundedRect(ctx, fb.x - 16, fb.y - 16, fb.width + 32, fb.height + 32, 20);
     ctx.fillStyle = '#171308';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.strokeStyle = theme?.accent || 'rgba(250, 204, 21, 0.55)';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
@@ -5523,7 +5897,7 @@ function createRenderer(canvas) {
       [fb.x - 12, fb.y + fb.height + 2],
       [fb.x + fb.width + 2, fb.y + fb.height + 2],
     ];
-    ctx.fillStyle = '#fde047';
+    ctx.fillStyle = theme?.accent || '#fde047';
     for (const [cx, cy] of corners) {
       drawRoundedRect(ctx, cx, cy, 10, 10, 3);
       ctx.fill();
@@ -5535,18 +5909,21 @@ function createRenderer(canvas) {
     ctx.clip();
 
     // Warm sunlit honey-butter outer ceramic tiles
-    ctx.fillStyle = '#dec97c';
+    ctx.fillStyle = theme?.tileB || '#dec97c';
     ctx.fillRect(fb.x, fb.y, fb.width, fb.height);
 
     const tileOuterW = 92;
     const tileOuterH = 52;
+    const outerA = theme?.tileA || '#e9d68e';
+    const outerB = theme?.tileB || '#dfcb80';
+    const outerC = theme?.tileC || '#f1df9a';
     for (let row = 0; row * tileOuterH < fb.height; row += 1) {
       const py = fb.y + row * tileOuterH;
       const rowOffset = (row % 2) * (tileOuterW * 0.5);
       for (let col = -1; col * tileOuterW < fb.width + tileOuterW; col += 1) {
         const px = fb.x + col * tileOuterW + rowOffset;
         const tone = Math.abs(row + col) % 3;
-        ctx.fillStyle = tone === 0 ? '#e9d68e' : tone === 1 ? '#dfcb80' : '#f1df9a';
+        ctx.fillStyle = tone === 0 ? outerA : tone === 1 ? outerB : outerC;
         ctx.fillRect(px + 1, py + 1, tileOuterW - 2, tileOuterH - 2);
 
         // Crisp subtle porcelain specular hairline
@@ -5572,7 +5949,7 @@ function createRenderer(canvas) {
     ctx.fill();
 
     drawRoundedRect(ctx, stoneX, stoneY, stoneW, stoneH, 10);
-    ctx.fillStyle = '#fef3c7';
+    ctx.fillStyle = theme?.islandB || '#fef3c7';
     ctx.fill();
 
     ctx.save();
@@ -5581,7 +5958,12 @@ function createRenderer(canvas) {
 
     const tileW = 68;
     const tileH = 56;
-    const quartzPalette = ['#fef9c3', '#fef3c7', '#fde68a', '#fefce8'];
+    const quartzPalette = [
+      theme?.islandA || '#fef9c3',
+      theme?.islandB || '#fef3c7',
+      '#fde68a',
+      '#fefce8',
+    ];
     for (let r = 0; r * tileH < stoneH; r += 1) {
       const ty = stoneY + r * tileH;
       const stagger = (r % 2) * (tileW * 0.5);
@@ -7055,13 +7437,16 @@ function createRenderer(canvas) {
       ctx.clearRect(0, 0, width, height);
     }
 
-    if (ensureStaticCaches(context.floorBounds)) {
+    const levelNum = state.currentLevel || 1;
+    const levelTheme = getLevelConfig(levelNum)?.levelTheme || null;
+
+    if (ensureStaticCaches(context.floorBounds, levelNum, levelTheme)) {
       ctx.drawImage(skyCacheCanvas, 0, 0, width, height);
       renderMistLayer(elapsed);
       ctx.drawImage(arenaFloorCacheCanvas, 0, 0, width, height);
       renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state, true);
     } else {
-      renderMountainBackdrop(elapsed);
+      renderMountainBackdrop(elapsed, levelTheme);
       renderMistLayer(elapsed);
       renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state);
     }
@@ -7130,7 +7515,8 @@ const { loadProgress,
   saveChefProfile,
   setMutedPreference,
   unlockLevel } = __mod_storage;
-const { TOTAL_LEVELS, getLevelConfig } = __mod_level;
+const { TOTAL_LEVELS, formatLevelStory, getLevelConfig } = __mod_level;
+const { createTimeTaskSession, evaluateWordPairMatch } = __mod_tasks;
 const { combineAndPlateIngredients,
   evaluateIngredientPlacement,
   evaluateMultiIngredientPlacement,
@@ -7195,6 +7581,8 @@ function getElements() {
     hudCalloutTag: document.getElementById('hud-callout-tag'),
     hudCalloutText: document.getElementById('hud-callout-text'),
     hudCustomers: document.getElementById('hud-customers'),
+    appShell: document.getElementById('app-shell'),
+    btnTimeTask: document.getElementById('btn-time-task'),
     btnLevels: document.getElementById('btn-levels'),
     btnRestart: document.getElementById('btn-restart'),
     btnPause: document.getElementById('btn-pause'),
@@ -7215,6 +7603,15 @@ function getElements() {
     overlayBody: document.getElementById('overlay-modal-body'),
     overlayActions: document.getElementById('overlay-modal-actions'),
     btnCloseOverlay: document.getElementById('btn-close-overlay'),
+    storyModal: document.getElementById('story-modal'),
+    storyChapterBadge: document.getElementById('story-chapter-badge'),
+    storyChapterTitle: document.getElementById('story-chapter-title'),
+    storyPrologueBox: document.getElementById('story-prologue-box'),
+    storyPrologueTitle: document.getElementById('story-prologue-title'),
+    storyPrologueText: document.getElementById('story-prologue-text'),
+    storyChapterText: document.getElementById('story-chapter-text'),
+    storyObjectiveNote: document.getElementById('story-objective-note'),
+    btnStoryBegin: document.getElementById('btn-story-begin'),
     headchefBubble: document.getElementById('headchef-bubble'),
     headchefSpeaker: document.getElementById('headchef-speaker'),
     headchefText: document.getElementById('headchef-text'),
@@ -7262,6 +7659,10 @@ function bootstrap() {
   let lastWholeSecond = Math.ceil(gameState.timer);
   let lastEarnedStars = 0;
   let lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  let storyFreezeActive = false;
+  let pendingOnboardingBriefing = false;
+  let timeTaskSession = null;
+  let timeTaskUsedCount = 0;
 
   function resolveChefName(rawInput) {
     const cleaned = sanitizeChefName(rawInput || '');
@@ -7450,6 +7851,25 @@ function bootstrap() {
       if (els.btnPause) els.btnPause.disabled = !canControlShift;
       if (els.btnRestart) els.btnRestart.disabled = !canControlShift;
     }
+    if (els.btnTimeTask) {
+      const maxTasks = levelCfg.maxTimeTasks || 0;
+      const remainingTasks = Math.max(0, maxTasks - timeTaskUsedCount);
+      const showTaskBtn =
+        state.gamePhase === GAME_PHASES.PLAYING &&
+        Boolean(levelCfg.allowTimeTask) &&
+        levelCfg.level > 5;
+      const taskKey = `${showTaskBtn}:${remainingTasks}:${levelCfg.timeTaskRewardSeconds || 0}`;
+      if (hudSnapshot.timeTaskKey !== taskKey) {
+        hudSnapshot.timeTaskKey = taskKey;
+        els.btnTimeTask.classList.toggle('is-hidden', !showTaskBtn);
+        if (showTaskBtn) {
+          els.btnTimeTask.disabled = remainingTasks <= 0;
+          els.btnTimeTask.textContent = remainingTasks > 0
+            ? `+${levelCfg.timeTaskRewardSeconds || 15}s Task [T] (${remainingTasks})`
+            : 'Time Tasks Done';
+        }
+      }
+    }
     if (els.welcomeProgressSummary) {
       const summarySource = state.gamePhase === GAME_PHASES.WELCOME && els.chefNameInput
         ? previewChefProfile(els.chefNameInput.value || '')
@@ -7503,11 +7923,235 @@ function bootstrap() {
     }
   }
 
+  function openStoryModal(levelCfg) {
+    if (!els.storyModal) return false;
+    const story = formatLevelStory(levelCfg, gameState.chefTitle);
+    if (els.storyChapterBadge) {
+      els.storyChapterBadge.textContent = `${story.badge.toUpperCase()} • STORY MODE`;
+    }
+    if (els.storyChapterTitle) {
+      els.storyChapterTitle.textContent = story.chapterTitle;
+    }
+    if (els.storyPrologueBox) {
+      els.storyPrologueBox.classList.toggle('is-hidden', !story.showPrologue);
+      if (story.showPrologue) {
+        if (els.storyPrologueTitle) els.storyPrologueTitle.textContent = story.prologueTitle;
+        if (els.storyPrologueText) els.storyPrologueText.textContent = story.prologueText;
+      }
+    }
+    if (els.storyChapterText) {
+      els.storyChapterText.textContent = story.storyText;
+    }
+    if (els.storyObjectiveNote) {
+      els.storyObjectiveNote.textContent = story.objectiveNote || levelCfg.headChefIntro || '';
+      els.storyObjectiveNote.classList.toggle('is-hidden', !(story.objectiveNote || levelCfg.headChefIntro));
+    }
+    if (els.btnStoryBegin) {
+      els.btnStoryBegin.textContent = `Begin Shift ${levelCfg.level} →`;
+    }
+    storyFreezeActive = true;
+    els.storyModal.classList.remove('is-hidden');
+    if (els.btnStoryBegin && typeof els.btnStoryBegin.focus === 'function') {
+      els.btnStoryBegin.focus();
+    }
+    return true;
+  }
+
+  function dismissStoryModal() {
+    if (!storyFreezeActive && (!els.storyModal || els.storyModal.classList.contains('is-hidden'))) {
+      return;
+    }
+    storyFreezeActive = false;
+    els.storyModal?.classList.add('is-hidden');
+    lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const levelCfg = getLevelConfig(gameState.currentLevel || 1);
+    audio.playBell();
+    if (pendingOnboardingBriefing) {
+      pendingOnboardingBriefing = false;
+      headChef.startOnboardingBriefing(gameState.chefTitle, levelCfg);
+    } else {
+      headChef.triggerEvent('LEVEL_INTRO', {
+        level: levelCfg.level,
+        introText: levelCfg.headChefIntro,
+      });
+    }
+  }
+
+  function closeTimeTaskModal(cancelled = true) {
+    if (!timeTaskSession) return;
+    timeTaskSession = null;
+    els.overlayModal?.classList.add('is-hidden');
+    els.overlayBody?.classList.remove('overlay-body--result');
+    lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (cancelled) {
+      syncHUD(gameState);
+    }
+  }
+
+  function openTimeTaskModal() {
+    if (gameState.gamePhase !== GAME_PHASES.PLAYING || storyFreezeActive || timeTaskSession) return false;
+    const levelCfg = getLevelConfig(gameState.currentLevel || 1);
+    if (levelCfg.level <= 5 || !levelCfg.allowTimeTask) return false;
+    if (timeTaskUsedCount >= (levelCfg.maxTimeTasks || 2)) return false;
+
+    const session = createTimeTaskSession(levelCfg, timeTaskUsedCount);
+    if (!session || !els.overlayModal || !els.overlayBody) return false;
+
+    timeTaskSession = session;
+    inputState.keys.clear();
+    els.overlayBody.classList.add('overlay-body--result');
+    if (els.overlayTitle) els.overlayTitle.textContent = session.taskTitle;
+    if (els.overlaySubtitle) els.overlaySubtitle.textContent = session.subtitle;
+
+    let selectedLeftId = null;
+    let wrongFlashKey = null;
+
+    function renderWordTaskBoard(statusMessage = '') {
+      if (!els.overlayBody) return;
+      els.overlayBody.replaceChildren();
+
+      const wrap = document.createElement('div');
+      wrap.className = 'word-task-wrap';
+
+      const statusBar = document.createElement('div');
+      statusBar.className = 'word-task-status';
+      const defaultMsg = statusMessage || `Matched ${session.matchedIds.size} / ${session.pairCount} pairs`;
+      const rewardTag = document.createElement('span');
+      rewardTag.textContent = `Reward: +${session.rewardSeconds}s`;
+      const statusText = document.createElement('span');
+      statusText.textContent = defaultMsg;
+      statusBar.append(statusText, rewardTag);
+      wrap.appendChild(statusBar);
+
+      const grid = document.createElement('div');
+      grid.className = 'word-task-grid';
+
+      const leftCol = document.createElement('div');
+      leftCol.className = 'word-task-col';
+      const leftHead = document.createElement('div');
+      leftHead.className = 'word-task-col__title';
+      leftHead.textContent = '1. Pick Ingredient / Dish';
+      leftCol.appendChild(leftHead);
+
+      for (const item of session.leftItems) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'word-card';
+        btn.dataset.wordId = item.id;
+        const isMatched = session.matchedIds.has(item.id);
+        if (isMatched) {
+          btn.classList.add('is-matched');
+          btn.disabled = true;
+          btn.textContent = `✓ ${item.label}`;
+        } else {
+          if (selectedLeftId === item.id) btn.classList.add('is-selected');
+          if (wrongFlashKey === `L:${item.id}`) btn.classList.add('is-wrong');
+          btn.textContent = item.label;
+          btn.addEventListener('click', () => {
+            audio.unlock();
+            selectedLeftId = selectedLeftId === item.id ? null : item.id;
+            wrongFlashKey = null;
+            renderWordTaskBoard(selectedLeftId ? 'Now pick its matching word on the right!' : '');
+          });
+        }
+        leftCol.appendChild(btn);
+      }
+
+      const rightCol = document.createElement('div');
+      rightCol.className = 'word-task-col';
+      const rightHead = document.createElement('div');
+      rightHead.className = 'word-task-col__title';
+      rightHead.textContent = '2. Match Meaning / Blend';
+      rightCol.appendChild(rightHead);
+
+      for (const item of session.rightItems) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'word-card';
+        btn.dataset.matchId = item.id;
+        const isMatched = session.matchedIds.has(item.id);
+        if (isMatched) {
+          btn.classList.add('is-matched');
+          btn.disabled = true;
+          btn.textContent = `✓ ${item.label}`;
+        } else {
+          if (wrongFlashKey === `R:${item.id}`) btn.classList.add('is-wrong');
+          btn.textContent = item.label;
+          btn.addEventListener('click', () => {
+            audio.unlock();
+            if (!selectedLeftId) {
+              renderWordTaskBoard('Select an ingredient word on the left first!');
+              return;
+            }
+            if (evaluateWordPairMatch(selectedLeftId, item.id)) {
+              session.matchedIds.add(item.id);
+              selectedLeftId = null;
+              wrongFlashKey = null;
+              audio.playCombine();
+              if (session.matchedIds.size >= session.pairCount) {
+                timeTaskUsedCount += 1;
+                gameState.timer = Math.max(1, gameState.timer + session.rewardSeconds);
+                gameState.maxTimer = Math.max(gameState.maxTimer, gameState.timer);
+                closeTimeTaskModal(false);
+                audio.playBell();
+                if (gameState.player) {
+                  spawnFloatingText(
+                    `+${session.rewardSeconds}s Time Earned!`,
+                    gameState.player.x + 22,
+                    gameState.player.y - 18,
+                    { duration: 1.4, color: '#fef08a', borderColor: '#4ade80' }
+                  );
+                }
+                headChef.say(
+                  `Great ingredient mastery, ${gameState.chefTitle}! +${session.rewardSeconds}s added to the timer!`,
+                  { tag: '+EXTRA TIME', mood: 'proud', duration: 3.6 }
+                );
+                syncHUD(gameState);
+                return;
+              }
+              renderWordTaskBoard(`Matched ${session.matchedIds.size} / ${session.pairCount}! Keep going!`);
+            } else {
+              session.mistakes += 1;
+              wrongFlashKey = `R:${item.id}`;
+              audio.playError();
+              renderWordTaskBoard('Not a match — check ingredients and try again!');
+            }
+          });
+        }
+        rightCol.appendChild(btn);
+      }
+
+      grid.append(leftCol, rightCol);
+      wrap.appendChild(grid);
+      els.overlayBody.appendChild(wrap);
+    }
+
+    renderWordTaskBoard();
+
+    if (els.overlayActions) {
+      const cancelBtn = document.createElement('button');
+      cancelBtn.id = 'btn-cancel-task';
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn-secondary';
+      cancelBtn.textContent = 'Back to Kitchen';
+      cancelBtn.addEventListener('click', () => closeTimeTaskModal(true));
+      els.overlayActions.replaceChildren(cancelBtn);
+      els.overlayActions.classList.remove('is-hidden');
+    }
+
+    els.overlayModal.classList.remove('is-hidden');
+    return true;
+  }
+
   function loadShiftArena(levelNumber, targetPhase = GAME_PHASES.PLAYING, options = {}) {
     const levelCfg = getLevelConfig(levelNumber);
     inputState.keys.clear();
     highlightedStationId = null;
     lastEarnedStars = 0;
+    timeTaskSession = null;
+    timeTaskUsedCount = 0;
+    storyFreezeActive = false;
+    pendingOnboardingBriefing = false;
     lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
     layout = createDefaultKitchenLayout(levelCfg);
     const designation = getChefDesignation(
@@ -7547,14 +8191,19 @@ function bootstrap() {
     tutorialGuide = computeLevel1TutorialGuide(gameState);
 
     if (targetPhase === GAME_PHASES.PLAYING) {
-      audio.playBell();
-      if (options.onboarding) {
-        headChef.startOnboardingBriefing(gameState.chefTitle, levelCfg);
+      if (!options.skipStory && els.storyModal && els.btnStoryBegin) {
+        pendingOnboardingBriefing = Boolean(options.onboarding);
+        openStoryModal(levelCfg);
       } else {
-        headChef.triggerEvent('LEVEL_INTRO', {
-          level: levelCfg.level,
-          introText: levelCfg.headChefIntro,
-        });
+        audio.playBell();
+        if (options.onboarding) {
+          headChef.startOnboardingBriefing(gameState.chefTitle, levelCfg);
+        } else {
+          headChef.triggerEvent('LEVEL_INTRO', {
+            level: levelCfg.level,
+            introText: levelCfg.headChefIntro,
+          });
+        }
       }
     }
   }
@@ -8346,6 +8995,7 @@ function bootstrap() {
   function handleCanvasClick(event) {
     if (event.button !== 0) return;
     if (gameState.gamePhase !== GAME_PHASES.PLAYING) return;
+    if (storyFreezeActive || timeTaskSession) return;
     const player = gameState.player;
     if (!player) return;
 
@@ -8450,7 +9100,7 @@ function bootstrap() {
     if (gameState.gamePhase === GAME_PHASES.WELCOME) return;
     audio.unlock();
     els.overlayModal?.classList.add('is-hidden');
-    loadShiftArena(gameState.currentLevel || 1, GAME_PHASES.PLAYING);
+    loadShiftArena(gameState.currentLevel || 1, GAME_PHASES.PLAYING, { skipStory: true });
     headChef.say('Fresh counter, fresh start! Let us ace this shift!', {
       tag: 'RESTART',
       mood: 'excited',
@@ -8465,6 +9115,26 @@ function bootstrap() {
 
       const code = event.code;
       inputState.keys.add(code);
+
+      if (storyFreezeActive) {
+        if (
+          (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'Escape') &&
+          !event.repeat
+        ) {
+          event.preventDefault();
+          audio.unlock();
+          dismissStoryModal();
+        }
+        return;
+      }
+
+      if (timeTaskSession) {
+        if ((code === 'Escape' || code === 'KeyP') && !event.repeat) {
+          event.preventDefault();
+          closeTimeTaskModal(true);
+        }
+        return;
+      }
 
       if (
         (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') &&
@@ -8508,6 +9178,11 @@ function bootstrap() {
         toggleMute();
       } else if (code === 'KeyF') {
         toggleFullscreen();
+      } else if (code === 'KeyT' && gameState.gamePhase === GAME_PHASES.PLAYING) {
+        if (!event.repeat) {
+          event.preventDefault();
+          openTimeTaskModal();
+        }
       } else if (
         (code === 'Space' || code === 'KeyE') &&
         gameState.gamePhase === GAME_PHASES.PLAYING
@@ -8627,10 +9302,16 @@ function bootstrap() {
     });
 
     els.btnCloseOverlay?.addEventListener('click', () => {
+      if (timeTaskSession) {
+        closeTimeTaskModal(true);
+        return;
+      }
       els.overlayModal?.classList.add('is-hidden');
       focusWelcomeInput(false);
     });
 
+    els.btnStoryBegin?.addEventListener('click', dismissStoryModal);
+    els.btnTimeTask?.addEventListener('click', openTimeTaskModal);
     els.btnRestart?.addEventListener('click', restartCurrentShift);
     els.btnPause?.addEventListener('click', togglePause);
     els.btnMute?.addEventListener('click', toggleMute);
@@ -8649,6 +9330,7 @@ function bootstrap() {
   }
 
   function updatePlaying(dt) {
+    if (storyFreezeActive || timeTaskSession) return;
     const player = gameState.player;
     if (!player) return;
 

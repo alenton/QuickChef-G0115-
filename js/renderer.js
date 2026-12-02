@@ -13,6 +13,7 @@ import { ARENA_CONFIG, STATION_TYPES, getHeldIngredients } from './entities.js';
 import { getStationInteractionZone } from './collision.js';
 import { HAZARD_PHASES, HAZARD_TYPES } from './hazards.js';
 import { renderHeadChefSprite } from './headchef.js';
+import { getLevelConfig } from './level.js';
 import { getIngredientById, getRecipeById } from './recipes.js';
 
 function drawRoundedRect(ctx, x, y, width, height, radius = 8) {
@@ -93,6 +94,7 @@ export function createRenderer(canvas) {
 
   // Offscreen static-layer caches (created lazily in real browsers for fast 60fps blits)
   let skyCacheCanvas = null;
+  let cachedSkyLevel = -1;
   let arenaFloorCacheCanvas = null;
   let cachedFloorKey = '';
 
@@ -105,12 +107,13 @@ export function createRenderer(canvas) {
     );
   }
 
-  function ensureStaticCaches(fb) {
+  function ensureStaticCaches(fb, levelNum = 1, levelTheme = null) {
     if (!canUseOffscreenCache()) return false;
     const safeFb = fb || ARENA_CONFIG.floorBounds;
-    const floorKey = `${safeFb.x},${safeFb.y},${safeFb.width},${safeFb.height}`;
+    const safeLevel = levelNum || 1;
+    const floorKey = `${safeFb.x},${safeFb.y},${safeFb.width},${safeFb.height},L${safeLevel}`;
 
-    if (!skyCacheCanvas) {
+    if (!skyCacheCanvas || cachedSkyLevel !== safeLevel) {
       const skyOff = document.createElement('canvas');
       skyOff.width = width;
       skyOff.height = height;
@@ -118,11 +121,12 @@ export function createRenderer(canvas) {
       if (!offCtx) return false;
       ctx = offCtx;
       try {
-        renderMountainBackdrop(0);
+        renderMountainBackdrop(0, levelTheme);
       } finally {
         ctx = mainCtx;
       }
       skyCacheCanvas = skyOff;
+      cachedSkyLevel = safeLevel;
     }
 
     if (!arenaFloorCacheCanvas || cachedFloorKey !== floorKey) {
@@ -134,7 +138,7 @@ export function createRenderer(canvas) {
       ctx = offCtx;
       try {
         renderLodgeArchitecture(0);
-        renderTimberAndStoneFloor(safeFb);
+        renderTimberAndStoneFloor(safeFb, levelTheme);
       } finally {
         ctx = mainCtx;
       }
@@ -281,13 +285,13 @@ export function createRenderer(canvas) {
     }
   }
 
-  function renderMountainBackdrop(elapsed) {
-    // Crisp modern sunlit golden-yellow morning sky warming toward alpine horizon
+  function renderMountainBackdrop(elapsed, theme = null) {
+    // Crisp modern sunlit golden-yellow morning sky warming toward alpine horizon (unique shade per level!)
     const skyGrad = ctx.createLinearGradient(0, 0, 0, 178);
-    skyGrad.addColorStop(0, '#92400e');
-    skyGrad.addColorStop(0.38, '#d97706');
-    skyGrad.addColorStop(0.75, '#facc15');
-    skyGrad.addColorStop(1, '#fef9c3');
+    skyGrad.addColorStop(0, theme?.skyTop || '#92400e');
+    skyGrad.addColorStop(0.38, theme?.skyMid || '#d97706');
+    skyGrad.addColorStop(0.75, theme?.accent || '#facc15');
+    skyGrad.addColorStop(1, theme?.skyHorizon || '#fef9c3');
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, width, 182);
 
@@ -562,12 +566,12 @@ export function createRenderer(canvas) {
     }
   }
 
-  function renderTimberAndStoneFloor(fb) {
+  function renderTimberAndStoneFloor(fb, theme = null) {
     // Sleek dark-bronze studio frame & bright golden-yellow perimeter accent
     drawRoundedRect(ctx, fb.x - 16, fb.y - 16, fb.width + 32, fb.height + 32, 20);
     ctx.fillStyle = '#171308';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.strokeStyle = theme?.accent || 'rgba(250, 204, 21, 0.55)';
     ctx.lineWidth = 2.5;
     ctx.stroke();
 
@@ -578,7 +582,7 @@ export function createRenderer(canvas) {
       [fb.x - 12, fb.y + fb.height + 2],
       [fb.x + fb.width + 2, fb.y + fb.height + 2],
     ];
-    ctx.fillStyle = '#fde047';
+    ctx.fillStyle = theme?.accent || '#fde047';
     for (const [cx, cy] of corners) {
       drawRoundedRect(ctx, cx, cy, 10, 10, 3);
       ctx.fill();
@@ -590,18 +594,21 @@ export function createRenderer(canvas) {
     ctx.clip();
 
     // Warm sunlit honey-butter outer ceramic tiles
-    ctx.fillStyle = '#dec97c';
+    ctx.fillStyle = theme?.tileB || '#dec97c';
     ctx.fillRect(fb.x, fb.y, fb.width, fb.height);
 
     const tileOuterW = 92;
     const tileOuterH = 52;
+    const outerA = theme?.tileA || '#e9d68e';
+    const outerB = theme?.tileB || '#dfcb80';
+    const outerC = theme?.tileC || '#f1df9a';
     for (let row = 0; row * tileOuterH < fb.height; row += 1) {
       const py = fb.y + row * tileOuterH;
       const rowOffset = (row % 2) * (tileOuterW * 0.5);
       for (let col = -1; col * tileOuterW < fb.width + tileOuterW; col += 1) {
         const px = fb.x + col * tileOuterW + rowOffset;
         const tone = Math.abs(row + col) % 3;
-        ctx.fillStyle = tone === 0 ? '#e9d68e' : tone === 1 ? '#dfcb80' : '#f1df9a';
+        ctx.fillStyle = tone === 0 ? outerA : tone === 1 ? outerB : outerC;
         ctx.fillRect(px + 1, py + 1, tileOuterW - 2, tileOuterH - 2);
 
         // Crisp subtle porcelain specular hairline
@@ -627,7 +634,7 @@ export function createRenderer(canvas) {
     ctx.fill();
 
     drawRoundedRect(ctx, stoneX, stoneY, stoneW, stoneH, 10);
-    ctx.fillStyle = '#fef3c7';
+    ctx.fillStyle = theme?.islandB || '#fef3c7';
     ctx.fill();
 
     ctx.save();
@@ -636,7 +643,12 @@ export function createRenderer(canvas) {
 
     const tileW = 68;
     const tileH = 56;
-    const quartzPalette = ['#fef9c3', '#fef3c7', '#fde68a', '#fefce8'];
+    const quartzPalette = [
+      theme?.islandA || '#fef9c3',
+      theme?.islandB || '#fef3c7',
+      '#fde68a',
+      '#fefce8',
+    ];
     for (let r = 0; r * tileH < stoneH; r += 1) {
       const ty = stoneY + r * tileH;
       const stagger = (r % 2) * (tileW * 0.5);
@@ -2110,13 +2122,16 @@ export function createRenderer(canvas) {
       ctx.clearRect(0, 0, width, height);
     }
 
-    if (ensureStaticCaches(context.floorBounds)) {
+    const levelNum = state.currentLevel || 1;
+    const levelTheme = getLevelConfig(levelNum)?.levelTheme || null;
+
+    if (ensureStaticCaches(context.floorBounds, levelNum, levelTheme)) {
       ctx.drawImage(skyCacheCanvas, 0, 0, width, height);
       renderMistLayer(elapsed);
       ctx.drawImage(arenaFloorCacheCanvas, 0, 0, width, height);
       renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state, true);
     } else {
-      renderMountainBackdrop(elapsed);
+      renderMountainBackdrop(elapsed, levelTheme);
       renderMistLayer(elapsed);
       renderKitchenArena(context.floorBounds, state.stations, context.highlightedStationId, elapsed, state);
     }

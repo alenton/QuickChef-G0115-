@@ -30,7 +30,8 @@ import {
   setMutedPreference,
   unlockLevel,
 } from './storage.js';
-import { TOTAL_LEVELS, getLevelConfig } from './level.js';
+import { TOTAL_LEVELS, formatLevelStory, getLevelConfig } from './level.js';
+import { createTimeTaskSession, evaluateWordPairMatch } from './tasks.js';
 import {
   combineAndPlateIngredients,
   evaluateIngredientPlacement,
@@ -103,6 +104,8 @@ function getElements() {
     hudCalloutTag: document.getElementById('hud-callout-tag'),
     hudCalloutText: document.getElementById('hud-callout-text'),
     hudCustomers: document.getElementById('hud-customers'),
+    appShell: document.getElementById('app-shell'),
+    btnTimeTask: document.getElementById('btn-time-task'),
     btnLevels: document.getElementById('btn-levels'),
     btnRestart: document.getElementById('btn-restart'),
     btnPause: document.getElementById('btn-pause'),
@@ -123,6 +126,15 @@ function getElements() {
     overlayBody: document.getElementById('overlay-modal-body'),
     overlayActions: document.getElementById('overlay-modal-actions'),
     btnCloseOverlay: document.getElementById('btn-close-overlay'),
+    storyModal: document.getElementById('story-modal'),
+    storyChapterBadge: document.getElementById('story-chapter-badge'),
+    storyChapterTitle: document.getElementById('story-chapter-title'),
+    storyPrologueBox: document.getElementById('story-prologue-box'),
+    storyPrologueTitle: document.getElementById('story-prologue-title'),
+    storyPrologueText: document.getElementById('story-prologue-text'),
+    storyChapterText: document.getElementById('story-chapter-text'),
+    storyObjectiveNote: document.getElementById('story-objective-note'),
+    btnStoryBegin: document.getElementById('btn-story-begin'),
     headchefBubble: document.getElementById('headchef-bubble'),
     headchefSpeaker: document.getElementById('headchef-speaker'),
     headchefText: document.getElementById('headchef-text'),
@@ -170,6 +182,10 @@ export function bootstrap() {
   let lastWholeSecond = Math.ceil(gameState.timer);
   let lastEarnedStars = 0;
   let lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  let storyFreezeActive = false;
+  let pendingOnboardingBriefing = false;
+  let timeTaskSession = null;
+  let timeTaskUsedCount = 0;
 
   function resolveChefName(rawInput) {
     const cleaned = sanitizeChefName(rawInput || '');
@@ -358,6 +374,25 @@ export function bootstrap() {
       if (els.btnPause) els.btnPause.disabled = !canControlShift;
       if (els.btnRestart) els.btnRestart.disabled = !canControlShift;
     }
+    if (els.btnTimeTask) {
+      const maxTasks = levelCfg.maxTimeTasks || 0;
+      const remainingTasks = Math.max(0, maxTasks - timeTaskUsedCount);
+      const showTaskBtn =
+        state.gamePhase === GAME_PHASES.PLAYING &&
+        Boolean(levelCfg.allowTimeTask) &&
+        levelCfg.level > 5;
+      const taskKey = `${showTaskBtn}:${remainingTasks}:${levelCfg.timeTaskRewardSeconds || 0}`;
+      if (hudSnapshot.timeTaskKey !== taskKey) {
+        hudSnapshot.timeTaskKey = taskKey;
+        els.btnTimeTask.classList.toggle('is-hidden', !showTaskBtn);
+        if (showTaskBtn) {
+          els.btnTimeTask.disabled = remainingTasks <= 0;
+          els.btnTimeTask.textContent = remainingTasks > 0
+            ? `+${levelCfg.timeTaskRewardSeconds || 15}s Task [T] (${remainingTasks})`
+            : 'Time Tasks Done';
+        }
+      }
+    }
     if (els.welcomeProgressSummary) {
       const summarySource = state.gamePhase === GAME_PHASES.WELCOME && els.chefNameInput
         ? previewChefProfile(els.chefNameInput.value || '')
@@ -411,11 +446,235 @@ export function bootstrap() {
     }
   }
 
+  function openStoryModal(levelCfg) {
+    if (!els.storyModal) return false;
+    const story = formatLevelStory(levelCfg, gameState.chefTitle);
+    if (els.storyChapterBadge) {
+      els.storyChapterBadge.textContent = `${story.badge.toUpperCase()} • STORY MODE`;
+    }
+    if (els.storyChapterTitle) {
+      els.storyChapterTitle.textContent = story.chapterTitle;
+    }
+    if (els.storyPrologueBox) {
+      els.storyPrologueBox.classList.toggle('is-hidden', !story.showPrologue);
+      if (story.showPrologue) {
+        if (els.storyPrologueTitle) els.storyPrologueTitle.textContent = story.prologueTitle;
+        if (els.storyPrologueText) els.storyPrologueText.textContent = story.prologueText;
+      }
+    }
+    if (els.storyChapterText) {
+      els.storyChapterText.textContent = story.storyText;
+    }
+    if (els.storyObjectiveNote) {
+      els.storyObjectiveNote.textContent = story.objectiveNote || levelCfg.headChefIntro || '';
+      els.storyObjectiveNote.classList.toggle('is-hidden', !(story.objectiveNote || levelCfg.headChefIntro));
+    }
+    if (els.btnStoryBegin) {
+      els.btnStoryBegin.textContent = `Begin Shift ${levelCfg.level} →`;
+    }
+    storyFreezeActive = true;
+    els.storyModal.classList.remove('is-hidden');
+    if (els.btnStoryBegin && typeof els.btnStoryBegin.focus === 'function') {
+      els.btnStoryBegin.focus();
+    }
+    return true;
+  }
+
+  function dismissStoryModal() {
+    if (!storyFreezeActive && (!els.storyModal || els.storyModal.classList.contains('is-hidden'))) {
+      return;
+    }
+    storyFreezeActive = false;
+    els.storyModal?.classList.add('is-hidden');
+    lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const levelCfg = getLevelConfig(gameState.currentLevel || 1);
+    audio.playBell();
+    if (pendingOnboardingBriefing) {
+      pendingOnboardingBriefing = false;
+      headChef.startOnboardingBriefing(gameState.chefTitle, levelCfg);
+    } else {
+      headChef.triggerEvent('LEVEL_INTRO', {
+        level: levelCfg.level,
+        introText: levelCfg.headChefIntro,
+      });
+    }
+  }
+
+  function closeTimeTaskModal(cancelled = true) {
+    if (!timeTaskSession) return;
+    timeTaskSession = null;
+    els.overlayModal?.classList.add('is-hidden');
+    els.overlayBody?.classList.remove('overlay-body--result');
+    lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (cancelled) {
+      syncHUD(gameState);
+    }
+  }
+
+  function openTimeTaskModal() {
+    if (gameState.gamePhase !== GAME_PHASES.PLAYING || storyFreezeActive || timeTaskSession) return false;
+    const levelCfg = getLevelConfig(gameState.currentLevel || 1);
+    if (levelCfg.level <= 5 || !levelCfg.allowTimeTask) return false;
+    if (timeTaskUsedCount >= (levelCfg.maxTimeTasks || 2)) return false;
+
+    const session = createTimeTaskSession(levelCfg, timeTaskUsedCount);
+    if (!session || !els.overlayModal || !els.overlayBody) return false;
+
+    timeTaskSession = session;
+    inputState.keys.clear();
+    els.overlayBody.classList.add('overlay-body--result');
+    if (els.overlayTitle) els.overlayTitle.textContent = session.taskTitle;
+    if (els.overlaySubtitle) els.overlaySubtitle.textContent = session.subtitle;
+
+    let selectedLeftId = null;
+    let wrongFlashKey = null;
+
+    function renderWordTaskBoard(statusMessage = '') {
+      if (!els.overlayBody) return;
+      els.overlayBody.replaceChildren();
+
+      const wrap = document.createElement('div');
+      wrap.className = 'word-task-wrap';
+
+      const statusBar = document.createElement('div');
+      statusBar.className = 'word-task-status';
+      const defaultMsg = statusMessage || `Matched ${session.matchedIds.size} / ${session.pairCount} pairs`;
+      const rewardTag = document.createElement('span');
+      rewardTag.textContent = `Reward: +${session.rewardSeconds}s`;
+      const statusText = document.createElement('span');
+      statusText.textContent = defaultMsg;
+      statusBar.append(statusText, rewardTag);
+      wrap.appendChild(statusBar);
+
+      const grid = document.createElement('div');
+      grid.className = 'word-task-grid';
+
+      const leftCol = document.createElement('div');
+      leftCol.className = 'word-task-col';
+      const leftHead = document.createElement('div');
+      leftHead.className = 'word-task-col__title';
+      leftHead.textContent = '1. Pick Ingredient / Dish';
+      leftCol.appendChild(leftHead);
+
+      for (const item of session.leftItems) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'word-card';
+        btn.dataset.wordId = item.id;
+        const isMatched = session.matchedIds.has(item.id);
+        if (isMatched) {
+          btn.classList.add('is-matched');
+          btn.disabled = true;
+          btn.textContent = `✓ ${item.label}`;
+        } else {
+          if (selectedLeftId === item.id) btn.classList.add('is-selected');
+          if (wrongFlashKey === `L:${item.id}`) btn.classList.add('is-wrong');
+          btn.textContent = item.label;
+          btn.addEventListener('click', () => {
+            audio.unlock();
+            selectedLeftId = selectedLeftId === item.id ? null : item.id;
+            wrongFlashKey = null;
+            renderWordTaskBoard(selectedLeftId ? 'Now pick its matching word on the right!' : '');
+          });
+        }
+        leftCol.appendChild(btn);
+      }
+
+      const rightCol = document.createElement('div');
+      rightCol.className = 'word-task-col';
+      const rightHead = document.createElement('div');
+      rightHead.className = 'word-task-col__title';
+      rightHead.textContent = '2. Match Meaning / Blend';
+      rightCol.appendChild(rightHead);
+
+      for (const item of session.rightItems) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'word-card';
+        btn.dataset.matchId = item.id;
+        const isMatched = session.matchedIds.has(item.id);
+        if (isMatched) {
+          btn.classList.add('is-matched');
+          btn.disabled = true;
+          btn.textContent = `✓ ${item.label}`;
+        } else {
+          if (wrongFlashKey === `R:${item.id}`) btn.classList.add('is-wrong');
+          btn.textContent = item.label;
+          btn.addEventListener('click', () => {
+            audio.unlock();
+            if (!selectedLeftId) {
+              renderWordTaskBoard('Select an ingredient word on the left first!');
+              return;
+            }
+            if (evaluateWordPairMatch(selectedLeftId, item.id)) {
+              session.matchedIds.add(item.id);
+              selectedLeftId = null;
+              wrongFlashKey = null;
+              audio.playCombine();
+              if (session.matchedIds.size >= session.pairCount) {
+                timeTaskUsedCount += 1;
+                gameState.timer = Math.max(1, gameState.timer + session.rewardSeconds);
+                gameState.maxTimer = Math.max(gameState.maxTimer, gameState.timer);
+                closeTimeTaskModal(false);
+                audio.playBell();
+                if (gameState.player) {
+                  spawnFloatingText(
+                    `+${session.rewardSeconds}s Time Earned!`,
+                    gameState.player.x + 22,
+                    gameState.player.y - 18,
+                    { duration: 1.4, color: '#fef08a', borderColor: '#4ade80' }
+                  );
+                }
+                headChef.say(
+                  `Great ingredient mastery, ${gameState.chefTitle}! +${session.rewardSeconds}s added to the timer!`,
+                  { tag: '+EXTRA TIME', mood: 'proud', duration: 3.6 }
+                );
+                syncHUD(gameState);
+                return;
+              }
+              renderWordTaskBoard(`Matched ${session.matchedIds.size} / ${session.pairCount}! Keep going!`);
+            } else {
+              session.mistakes += 1;
+              wrongFlashKey = `R:${item.id}`;
+              audio.playError();
+              renderWordTaskBoard('Not a match — check ingredients and try again!');
+            }
+          });
+        }
+        rightCol.appendChild(btn);
+      }
+
+      grid.append(leftCol, rightCol);
+      wrap.appendChild(grid);
+      els.overlayBody.appendChild(wrap);
+    }
+
+    renderWordTaskBoard();
+
+    if (els.overlayActions) {
+      const cancelBtn = document.createElement('button');
+      cancelBtn.id = 'btn-cancel-task';
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'btn-secondary';
+      cancelBtn.textContent = 'Back to Kitchen';
+      cancelBtn.addEventListener('click', () => closeTimeTaskModal(true));
+      els.overlayActions.replaceChildren(cancelBtn);
+      els.overlayActions.classList.remove('is-hidden');
+    }
+
+    els.overlayModal.classList.remove('is-hidden');
+    return true;
+  }
+
   function loadShiftArena(levelNumber, targetPhase = GAME_PHASES.PLAYING, options = {}) {
     const levelCfg = getLevelConfig(levelNumber);
     inputState.keys.clear();
     highlightedStationId = null;
     lastEarnedStars = 0;
+    timeTaskSession = null;
+    timeTaskUsedCount = 0;
+    storyFreezeActive = false;
+    pendingOnboardingBriefing = false;
     lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
     layout = createDefaultKitchenLayout(levelCfg);
     const designation = getChefDesignation(
@@ -455,14 +714,19 @@ export function bootstrap() {
     tutorialGuide = computeLevel1TutorialGuide(gameState);
 
     if (targetPhase === GAME_PHASES.PLAYING) {
-      audio.playBell();
-      if (options.onboarding) {
-        headChef.startOnboardingBriefing(gameState.chefTitle, levelCfg);
+      if (!options.skipStory && els.storyModal && els.btnStoryBegin) {
+        pendingOnboardingBriefing = Boolean(options.onboarding);
+        openStoryModal(levelCfg);
       } else {
-        headChef.triggerEvent('LEVEL_INTRO', {
-          level: levelCfg.level,
-          introText: levelCfg.headChefIntro,
-        });
+        audio.playBell();
+        if (options.onboarding) {
+          headChef.startOnboardingBriefing(gameState.chefTitle, levelCfg);
+        } else {
+          headChef.triggerEvent('LEVEL_INTRO', {
+            level: levelCfg.level,
+            introText: levelCfg.headChefIntro,
+          });
+        }
       }
     }
   }
@@ -1254,6 +1518,7 @@ export function bootstrap() {
   function handleCanvasClick(event) {
     if (event.button !== 0) return;
     if (gameState.gamePhase !== GAME_PHASES.PLAYING) return;
+    if (storyFreezeActive || timeTaskSession) return;
     const player = gameState.player;
     if (!player) return;
 
@@ -1358,7 +1623,7 @@ export function bootstrap() {
     if (gameState.gamePhase === GAME_PHASES.WELCOME) return;
     audio.unlock();
     els.overlayModal?.classList.add('is-hidden');
-    loadShiftArena(gameState.currentLevel || 1, GAME_PHASES.PLAYING);
+    loadShiftArena(gameState.currentLevel || 1, GAME_PHASES.PLAYING, { skipStory: true });
     headChef.say('Fresh counter, fresh start! Let us ace this shift!', {
       tag: 'RESTART',
       mood: 'excited',
@@ -1373,6 +1638,26 @@ export function bootstrap() {
 
       const code = event.code;
       inputState.keys.add(code);
+
+      if (storyFreezeActive) {
+        if (
+          (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'Escape') &&
+          !event.repeat
+        ) {
+          event.preventDefault();
+          audio.unlock();
+          dismissStoryModal();
+        }
+        return;
+      }
+
+      if (timeTaskSession) {
+        if ((code === 'Escape' || code === 'KeyP') && !event.repeat) {
+          event.preventDefault();
+          closeTimeTaskModal(true);
+        }
+        return;
+      }
 
       if (
         (code === 'Enter' || code === 'NumpadEnter' || code === 'Space') &&
@@ -1416,6 +1701,11 @@ export function bootstrap() {
         toggleMute();
       } else if (code === 'KeyF') {
         toggleFullscreen();
+      } else if (code === 'KeyT' && gameState.gamePhase === GAME_PHASES.PLAYING) {
+        if (!event.repeat) {
+          event.preventDefault();
+          openTimeTaskModal();
+        }
       } else if (
         (code === 'Space' || code === 'KeyE') &&
         gameState.gamePhase === GAME_PHASES.PLAYING
@@ -1535,10 +1825,16 @@ export function bootstrap() {
     });
 
     els.btnCloseOverlay?.addEventListener('click', () => {
+      if (timeTaskSession) {
+        closeTimeTaskModal(true);
+        return;
+      }
       els.overlayModal?.classList.add('is-hidden');
       focusWelcomeInput(false);
     });
 
+    els.btnStoryBegin?.addEventListener('click', dismissStoryModal);
+    els.btnTimeTask?.addEventListener('click', openTimeTaskModal);
     els.btnRestart?.addEventListener('click', restartCurrentShift);
     els.btnPause?.addEventListener('click', togglePause);
     els.btnMute?.addEventListener('click', toggleMute);
@@ -1557,6 +1853,7 @@ export function bootstrap() {
   }
 
   function updatePlaying(dt) {
+    if (storyFreezeActive || timeTaskSession) return;
     const player = gameState.player;
     if (!player) return;
 

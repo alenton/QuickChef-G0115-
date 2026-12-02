@@ -67,6 +67,14 @@
 
         <div class="hud-group hud-group--controls">
           <span id="hud-phase-pill" class="phase-pill">WELCOME</span>
+          <button
+            id="btn-time-task"
+            class="hud-btn hud-btn--task is-hidden"
+            type="button"
+            title="Match Ingredient Words for Extra Time (T)"
+          >
+            + Time Task [T]
+          </button>
           <button id="btn-levels" class="hud-btn" type="button" title="Select Level (1-12)">
             Shifts
           </button>
@@ -190,6 +198,31 @@
             <div id="overlay-modal-body" class="overlay-body"></div>
             <div id="overlay-modal-actions" class="modal-actions">
               <button id="btn-close-overlay" class="btn-secondary" type="button">Close</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Story Mode Prologue & Per-Chapter Intro Modal -->
+        <div
+          id="story-modal"
+          class="modal-backdrop is-hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="story-chapter-title"
+        >
+          <div class="modal-card modal-card--story">
+            <div id="story-chapter-badge" class="modal-crest">CHAPTER 1 &bull; STORY MODE</div>
+            <h2 id="story-chapter-title" class="modal-title">Chapter 1: Empty Pots &amp; First Fire</h2>
+            <div id="story-prologue-box" class="story-prologue-box is-hidden">
+              <div id="story-prologue-title" class="story-prologue-box__title"></div>
+              <p id="story-prologue-text" class="story-prologue-box__text"></p>
+            </div>
+            <p id="story-chapter-text" class="story-chapter-text"></p>
+            <div id="story-objective-note" class="result-unlock-banner"></div>
+            <div class="modal-actions">
+              <button id="btn-story-begin" class="btn-primary" type="button">
+                Begin Shift &rarr;
+              </button>
             </div>
           </div>
         </div>
