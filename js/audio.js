@@ -266,5 +266,39 @@ export function createAudioEngine(initialMuted = false) {
       playTone({ freq: 783.99, type: 'triangle', duration: 0.22, gain: 0.12, delay: 0.22 });
       playTone({ freq: 1046.5, type: 'sine', duration: 0.36, gain: 0.13, delay: 0.34 });
     },
+
+    // Expressive short character vocal syllables for cutscene talking animation
+    playVoiceSyllables: (role = 'chef', mood = 'normal') => {
+      recordEvent('voiceSyllables', { role, mood });
+      const baseFreq =
+        role === 'mother' || role === 'sibling' || role === 'villager'
+          ? 340
+          : role === 'headchef' || role === 'critic'
+            ? 195
+            : 265;
+      const offsets =
+        mood === 'shiver' || mood === 'sad'
+          ? [0, -18, -32]
+          : mood === 'proud' || mood === 'cheer'
+            ? [0, 32, 68]
+            : [0, 22, -10];
+      offsets.forEach((delta, idx) => {
+        playTone({
+          freq: Math.max(120, baseFreq + delta),
+          endFreq: Math.max(120, baseFreq + delta + (mood === 'proud' ? 24 : -14)),
+          type: 'triangle',
+          duration: 0.068,
+          gain: 0.048,
+          delay: idx * 0.085,
+          filterFreq: 1350,
+        });
+      });
+    },
+
+    playSceneTransition: () => {
+      recordEvent('sceneTransition');
+      playTone({ freq: 392.0, type: 'sine', duration: 0.22, gain: 0.06, delay: 0 });
+      playTone({ freq: 523.25, type: 'sine', duration: 0.28, gain: 0.065, delay: 0.09 });
+    },
   };
 }

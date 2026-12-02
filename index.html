@@ -202,7 +202,7 @@
           </div>
         </div>
 
-        <!-- Story Mode Prologue & Per-Chapter Intro Modal -->
+        <!-- Story Mode Animated Cutscene Theater -->
         <div
           id="story-modal"
           class="modal-backdrop is-hidden"
@@ -211,17 +211,61 @@
           aria-labelledby="story-chapter-title"
         >
           <div class="modal-card modal-card--story">
-            <div id="story-chapter-badge" class="modal-crest">CHAPTER 1 &bull; STORY MODE</div>
-            <h2 id="story-chapter-title" class="modal-title">Chapter 1: Empty Pots &amp; First Fire</h2>
-            <div id="story-prologue-box" class="story-prologue-box is-hidden">
-              <div id="story-prologue-title" class="story-prologue-box__title"></div>
-              <p id="story-prologue-text" class="story-prologue-box__text"></p>
+            <div class="story-header-row">
+              <div class="story-header-meta">
+                <div id="story-chapter-badge" class="modal-crest">CHAPTER 1 &bull; CUTSCENE</div>
+                <div id="story-prologue-box" class="story-prologue-chip is-hidden">
+                  <span id="story-prologue-title" class="story-prologue-chip__text">From Poverty to the Summit</span>
+                </div>
+              </div>
+              <h2 id="story-chapter-title" class="modal-title story-modal-title">
+                Chapter 1: Empty Pots &amp; First Fire
+              </h2>
             </div>
-            <p id="story-chapter-text" class="story-chapter-text"></p>
-            <div id="story-objective-note" class="result-unlock-banner"></div>
-            <div class="modal-actions">
-              <button id="btn-story-begin" class="btn-primary" type="button">
-                Begin Shift &rarr;
+
+            <div class="story-cinema-stage">
+              <canvas
+                id="story-canvas"
+                class="story-canvas"
+                width="760"
+                height="340"
+                aria-label="Animated story video cutscene"
+              ></canvas>
+            </div>
+
+            <div class="story-player-bar" aria-label="Story Cutscene Controls">
+              <button id="btn-story-playpause" class="story-ctrl-btn" type="button" title="Play / Pause [P]">
+                &#10074;&#10074; Pause
+              </button>
+              <button id="btn-story-replay" class="story-ctrl-btn" type="button" title="Replay Cutscene">
+                &#8634; Replay
+              </button>
+              <div
+                id="story-progress-track"
+                class="story-progress-track"
+                role="slider"
+                aria-label="Story video progress"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="0"
+                tabindex="0"
+              >
+                <div id="story-progress-fill" class="story-progress-fill"></div>
+              </div>
+              <span id="story-time-label" class="story-time-label">00:00 / 00:12</span>
+              <button id="btn-story-voice" class="story-ctrl-btn" type="button" title="Toggle Spoken Voice">
+                Voice: On
+              </button>
+            </div>
+
+            <!-- Screen-reader & campaign summary hooks kept clean without wall-of-text reading -->
+            <p id="story-prologue-text" class="story-sr-only"></p>
+            <p id="story-chapter-text" class="story-sr-only"></p>
+            <div id="story-objective-note" class="story-objective-chip"></div>
+
+            <div class="modal-actions story-actions">
+              <button id="btn-story-begin" class="btn-primary story-begin-btn" type="button">
+                Skip Story &rarr;
               </button>
             </div>
           </div>

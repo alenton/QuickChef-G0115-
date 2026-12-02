@@ -65,6 +65,7 @@ import {
 } from './headchef.js';
 import { createRenderer } from './renderer.js';
 import { createAudioEngine } from './audio.js';
+import { createCutscenePlayer } from './cutscene.js';
 
 export const MAX_DELTA_SECONDS = 0.05;
 
@@ -134,6 +135,13 @@ function getElements() {
     storyPrologueText: document.getElementById('story-prologue-text'),
     storyChapterText: document.getElementById('story-chapter-text'),
     storyObjectiveNote: document.getElementById('story-objective-note'),
+    storyCanvas: document.getElementById('story-canvas'),
+    btnStoryPlayPause: document.getElementById('btn-story-playpause'),
+    btnStoryReplay: document.getElementById('btn-story-replay'),
+    storyProgressTrack: document.getElementById('story-progress-track'),
+    storyProgressFill: document.getElementById('story-progress-fill'),
+    storyTimeLabel: document.getElementById('story-time-label'),
+    btnStoryVoice: document.getElementById('btn-story-voice'),
     btnStoryBegin: document.getElementById('btn-story-begin'),
     headchefBubble: document.getElementById('headchef-bubble'),
     headchefSpeaker: document.getElementById('headchef-speaker'),
@@ -156,6 +164,41 @@ export function bootstrap() {
 
   const renderer = createRenderer(els.canvas);
   const audio = createAudioEngine(gameState.muted);
+
+  function syncCutsceneControls(pbState) {
+    if (!pbState) return;
+    if (els.btnStoryPlayPause) {
+      els.btnStoryPlayPause.textContent = pbState.finished
+        ? '▶ Watch Again'
+        : pbState.playing
+          ? '❚❚ Pause'
+          : '▶ Play';
+    }
+    if (els.btnStoryVoice) {
+      els.btnStoryVoice.textContent = pbState.voiceEnabled ? 'Voice: On' : 'Voice: Off';
+    }
+    const pct = Math.round((pbState.progress || 0) * 100);
+    if (els.storyProgressFill?.style) {
+      els.storyProgressFill.style.width = `${pct}%`;
+    }
+    els.storyProgressTrack?.setAttribute?.('aria-valuenow', String(pct));
+    if (els.storyTimeLabel) {
+      els.storyTimeLabel.textContent = `${formatTime(Math.floor(pbState.currentTime || 0))} / ${formatTime(Math.ceil(pbState.totalDuration || 0))}`;
+    }
+    if (els.btnStoryBegin) {
+      els.btnStoryBegin.classList?.toggle?.('is-ready', Boolean(pbState.finished));
+      els.btnStoryBegin.textContent = pbState.finished
+        ? `Begin Shift ${gameState.currentLevel || 1} →`
+        : 'Skip Story →';
+    }
+  }
+
+  const cutscene = createCutscenePlayer({
+    canvas: els.storyCanvas,
+    audio,
+    onStateChange: syncCutsceneControls,
+  });
+
   const headChef = createHeadChefController({
     root: els.headchefBubble,
     speakerEl: els.headchefSpeaker,
@@ -450,7 +493,7 @@ export function bootstrap() {
     if (!els.storyModal) return false;
     const story = formatLevelStory(levelCfg, gameState.chefTitle);
     if (els.storyChapterBadge) {
-      els.storyChapterBadge.textContent = `${story.badge.toUpperCase()} • STORY MODE`;
+      els.storyChapterBadge.textContent = `${story.badge.toUpperCase()} • STORY CUTSCENE`;
     }
     if (els.storyChapterTitle) {
       els.storyChapterTitle.textContent = story.chapterTitle;
@@ -470,10 +513,12 @@ export function bootstrap() {
       els.storyObjectiveNote.classList.toggle('is-hidden', !(story.objectiveNote || levelCfg.headChefIntro));
     }
     if (els.btnStoryBegin) {
-      els.btnStoryBegin.textContent = `Begin Shift ${levelCfg.level} →`;
+      els.btnStoryBegin.classList.remove('is-ready');
+      els.btnStoryBegin.textContent = 'Skip Story →';
     }
     storyFreezeActive = true;
     els.storyModal.classList.remove('is-hidden');
+    cutscene.start(levelCfg, gameState.chefTitle);
     if (els.btnStoryBegin && typeof els.btnStoryBegin.focus === 'function') {
       els.btnStoryBegin.focus();
     }
@@ -484,6 +529,7 @@ export function bootstrap() {
     if (!storyFreezeActive && (!els.storyModal || els.storyModal.classList.contains('is-hidden'))) {
       return;
     }
+    cutscene.stop();
     storyFreezeActive = false;
     els.storyModal?.classList.add('is-hidden');
     lastFrameTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -1578,6 +1624,7 @@ export function bootstrap() {
     const nextMuted = audio.toggleMute();
     setMutedPreference(nextMuted);
     setState({ muted: nextMuted }, 'muteToggle');
+    cutscene.setVoiceEnabled(!nextMuted);
   }
 
   function togglePause() {
@@ -1640,10 +1687,16 @@ export function bootstrap() {
       inputState.keys.add(code);
 
       if (storyFreezeActive) {
-        if (
-          (code === 'Enter' || code === 'NumpadEnter' || code === 'Space' || code === 'Escape') &&
-          !event.repeat
-        ) {
+        if (code === 'Space' && tag !== 'BUTTON' && !event.repeat) {
+          event.preventDefault();
+          audio.unlock();
+          cutscene.togglePlayPause();
+        } else if (code === 'KeyP' && !event.repeat) {
+          event.preventDefault();
+          cutscene.togglePlayPause();
+        } else if (code === 'KeyM' && !event.repeat) {
+          toggleMute();
+        } else if ((code === 'Enter' || code === 'NumpadEnter' || code === 'Escape') && !event.repeat) {
           event.preventDefault();
           audio.unlock();
           dismissStoryModal();
@@ -1834,6 +1887,29 @@ export function bootstrap() {
     });
 
     els.btnStoryBegin?.addEventListener('click', dismissStoryModal);
+    els.btnStoryPlayPause?.addEventListener('click', () => {
+      audio.unlock();
+      cutscene.togglePlayPause();
+    });
+    els.storyCanvas?.addEventListener('click', () => {
+      audio.unlock();
+      cutscene.togglePlayPause();
+    });
+    els.btnStoryReplay?.addEventListener('click', () => {
+      audio.unlock();
+      cutscene.replay();
+    });
+    els.btnStoryVoice?.addEventListener('click', () => {
+      audio.unlock();
+      cutscene.setVoiceEnabled(!cutscene.isVoiceEnabled());
+    });
+    els.storyProgressTrack?.addEventListener('click', (event) => {
+      audio.unlock();
+      const rect = els.storyProgressTrack.getBoundingClientRect?.();
+      if (!rect || !rect.width) return;
+      const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+      cutscene.seekRatio(ratio);
+    });
     els.btnTimeTask?.addEventListener('click', openTimeTaskModal);
     els.btnRestart?.addEventListener('click', restartCurrentShift);
     els.btnPause?.addEventListener('click', togglePause);
@@ -2168,6 +2244,10 @@ export function bootstrap() {
 
     gameState.elapsedTime += dt;
     headChef.update(dt);
+
+    if (storyFreezeActive) {
+      cutscene.update(dt);
+    }
 
     if (gameState.gamePhase === GAME_PHASES.PLAYING) {
       updatePlaying(dt);
