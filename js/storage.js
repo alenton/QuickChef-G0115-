@@ -1,7 +1,7 @@
 /**
  * QuickChef(G0115) — Safe Persistent LocalStorage Wrapper
- * Stores and loads player name, chef designation, unlocked level progress (1-12),
- * best scores, and mute preference without ever throwing in restricted browser contexts.
+ * Stores and loads per-chef progression profiles (unlocked levels 1-12,
+ * high scores, stars, designations) plus audio preference cleanly across sessions.
  */
 
 export const STORAGE_KEY = 'quickchef_g0115_progress_v1';
@@ -18,6 +18,7 @@ export const DEFAULT_SAVE_DATA = Object.freeze({
   highScores: {},
   bestStars: {},
   muted: false,
+  profiles: {},
 });
 
 let memoryFallback = cloneDefaults();
@@ -31,6 +32,7 @@ function cloneDefaults() {
     highScores: {},
     bestStars: {},
     muted: DEFAULT_SAVE_DATA.muted,
+    profiles: {},
   };
 }
 
@@ -43,6 +45,11 @@ export function clampLevel(level) {
 export function sanitizeChefName(rawName) {
   if (typeof rawName !== 'string') return '';
   return rawName.replace(/\s+/g, ' ').trim().slice(0, 18);
+}
+
+export function getChefProfileKey(rawName) {
+  const clean = sanitizeChefName(rawName || '');
+  return (clean || 'Guest').toLowerCase();
 }
 
 /**
@@ -96,6 +103,48 @@ export function isStorageAvailable() {
   }
 }
 
+function sanitizeLevelMapScores(rawScores) {
+  const clean = {};
+  if (rawScores && typeof rawScores === 'object' && !Array.isArray(rawScores)) {
+    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
+      const val = Number(rawScores[lvl]);
+      if (Number.isFinite(val) && val > 0) {
+        clean[lvl] = Math.floor(val);
+      }
+    }
+  }
+  return clean;
+}
+
+function sanitizeLevelMapStars(rawStars) {
+  const clean = {};
+  if (rawStars && typeof rawStars === 'object' && !Array.isArray(rawStars)) {
+    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
+      const starsVal = Number(rawStars[lvl]);
+      if (Number.isFinite(starsVal) && starsVal > 0) {
+        clean[lvl] = Math.max(1, Math.min(3, Math.floor(starsVal)));
+      }
+    }
+  }
+  return clean;
+}
+
+function sanitizeProfileRecord(rawRecord, fallbackName = '') {
+  const name = sanitizeChefName(rawRecord?.chefName ?? fallbackName);
+  const unlocked = clampLevel(rawRecord?.unlockedLevel ?? MIN_LEVEL);
+  const masterEarned = Boolean(rawRecord?.masterChefEarned);
+  const scores = sanitizeLevelMapScores(rawRecord?.highScores || rawRecord?.bestScores);
+  const stars = sanitizeLevelMapStars(rawRecord?.bestStars);
+  return {
+    chefName: name,
+    unlockedLevel: unlocked,
+    masterChefEarned: masterEarned,
+    highScores: scores,
+    bestStars: stars,
+    chefTitle: formatChefDesignation(name, unlocked, masterEarned),
+  };
+}
+
 function sanitizeSaveData(raw) {
   const safe = cloneDefaults();
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -107,32 +156,27 @@ function sanitizeSaveData(raw) {
   safe.unlockedLevel = clampLevel(raw.unlockedLevel ?? MIN_LEVEL);
   safe.masterChefEarned = Boolean(raw.masterChefEarned);
   safe.muted = Boolean(raw.muted);
+  safe.highScores = sanitizeLevelMapScores(raw.highScores || raw.bestScores);
+  safe.bestStars = sanitizeLevelMapStars(raw.bestStars);
 
-  const rawScores = raw.highScores && typeof raw.highScores === 'object' && !Array.isArray(raw.highScores)
-    ? raw.highScores
-    : raw.bestScores && typeof raw.bestScores === 'object' && !Array.isArray(raw.bestScores)
-      ? raw.bestScores
-      : null;
-
-  if (rawScores) {
-    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
-      const val = Number(rawScores[lvl]);
-      if (Number.isFinite(val) && val > 0) {
-        safe.highScores[lvl] = Math.floor(val);
-      }
+  if (raw.profiles && typeof raw.profiles === 'object' && !Array.isArray(raw.profiles)) {
+    for (const [k, rec] of Object.entries(raw.profiles)) {
+      if (!rec || typeof rec !== 'object') continue;
+      const cleanRec = sanitizeProfileRecord(rec, k === 'guest' ? '' : k);
+      safe.profiles[getChefProfileKey(cleanRec.chefName || k)] = cleanRec;
     }
   }
 
-  const rawStars = raw.bestStars && typeof raw.bestStars === 'object' && !Array.isArray(raw.bestStars)
-    ? raw.bestStars
-    : null;
-  if (rawStars) {
-    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
-      const starsVal = Number(rawStars[lvl]);
-      if (Number.isFinite(starsVal) && starsVal > 0) {
-        safe.bestStars[lvl] = Math.max(1, Math.min(3, Math.floor(starsVal)));
-      }
-    }
+  // Keep active chef's own profile entry in sync inside `profiles`
+  const activeKey = getChefProfileKey(safe.chefName);
+  if (
+    safe.chefName ||
+    safe.unlockedLevel > MIN_LEVEL ||
+    safe.masterChefEarned ||
+    Object.keys(safe.highScores).length > 0 ||
+    Object.keys(safe.bestStars).length > 0
+  ) {
+    safe.profiles[activeKey] = sanitizeProfileRecord(safe, safe.chefName);
   }
 
   safe.chefTitle = formatChefDesignation(safe.chefName, safe.unlockedLevel, safe.masterChefEarned);
@@ -171,21 +215,35 @@ export function loadProgress() {
 
 export function saveProgress(partial = {}) {
   const current = loadProgress();
-  const mergedScores = { ...current.highScores };
-  const incomingScores = partial.highScores || partial.bestScores;
-  if (incomingScores && typeof incomingScores === 'object' && !Array.isArray(incomingScores)) {
-    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
-      if (Object.prototype.hasOwnProperty.call(incomingScores, lvl)) {
-        mergedScores[lvl] = incomingScores[lvl];
-      }
+  const mergedProfiles = { ...(current.profiles || {}) };
+  if (partial.profiles && typeof partial.profiles === 'object' && !Array.isArray(partial.profiles)) {
+    for (const [k, rec] of Object.entries(partial.profiles)) {
+      mergedProfiles[k] = sanitizeProfileRecord(rec, k === 'guest' ? '' : k);
     }
   }
 
-  const mergedStars = { ...current.bestStars };
-  if (partial.bestStars && typeof partial.bestStars === 'object' && !Array.isArray(partial.bestStars)) {
-    for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
-      if (Object.prototype.hasOwnProperty.call(partial.bestStars, lvl)) {
-        mergedStars[lvl] = partial.bestStars[lvl];
+  let mergedScores;
+  let mergedStars;
+  if (partial.replaceLevelData) {
+    mergedScores = sanitizeLevelMapScores(partial.highScores);
+    mergedStars = sanitizeLevelMapStars(partial.bestStars);
+  } else {
+    mergedScores = { ...current.highScores };
+    const incomingScores = partial.highScores || partial.bestScores;
+    if (incomingScores && typeof incomingScores === 'object' && !Array.isArray(incomingScores)) {
+      for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
+        if (Object.prototype.hasOwnProperty.call(incomingScores, lvl)) {
+          mergedScores[lvl] = incomingScores[lvl];
+        }
+      }
+    }
+
+    mergedStars = { ...current.bestStars };
+    if (partial.bestStars && typeof partial.bestStars === 'object' && !Array.isArray(partial.bestStars)) {
+      for (let lvl = MIN_LEVEL; lvl <= MAX_LEVEL; lvl += 1) {
+        if (Object.prototype.hasOwnProperty.call(partial.bestStars, lvl)) {
+          mergedStars[lvl] = partial.bestStars[lvl];
+        }
       }
     }
   }
@@ -195,18 +253,73 @@ export function saveProgress(partial = {}) {
     ...partial,
     highScores: mergedScores,
     bestStars: mergedStars,
+    profiles: mergedProfiles,
   });
   writeStorage(next);
   return next;
 }
 
+/**
+ * Read-only lookup of a chef name's saved progression (or fresh Level 1 defaults for a new chef).
+ */
+export function previewChefProfile(chefName) {
+  const current = loadProgress();
+  const cleanName = sanitizeChefName(chefName || '');
+  const targetKey = getChefProfileKey(cleanName);
+  const currentKey = getChefProfileKey(current.chefName);
+
+  if (targetKey === currentKey) {
+    return sanitizeProfileRecord({ ...current, chefName: cleanName }, cleanName);
+  }
+
+  const stored = current.profiles?.[targetKey];
+  if (stored) {
+    return sanitizeProfileRecord({ ...stored, chefName: cleanName }, cleanName);
+  }
+
+  return sanitizeProfileRecord({ chefName: cleanName, unlockedLevel: MIN_LEVEL }, cleanName);
+}
+
+/**
+ * Switches to or updates the chef profile for `chefName`.
+ * - Same chef name: continues from that chef's saved level, scores, and stars.
+ * - Different chef name: saves the previous chef's progress and loads the new chef
+ *   (starting from Level 1 if that chef name has not played before).
+ */
 export function saveChefProfile(chefName, levelForTitle = null) {
   const current = loadProgress();
-  const cleanName = sanitizeChefName(chefName);
-  const titleLevel = levelForTitle !== null ? clampLevel(levelForTitle) : current.unlockedLevel;
+  const cleanName = sanitizeChefName(chefName || '');
+  const targetKey = getChefProfileKey(cleanName);
+  const prevKey = getChefProfileKey(current.chefName);
+  const updatedProfiles = { ...(current.profiles || {}) };
+
+  // Snapshot previous chef's progress cleanly before switching
+  if (
+    current.chefName ||
+    current.unlockedLevel > MIN_LEVEL ||
+    current.masterChefEarned ||
+    Object.keys(current.highScores).length > 0 ||
+    Object.keys(current.bestStars).length > 0
+  ) {
+    updatedProfiles[prevKey] = sanitizeProfileRecord(current, current.chefName);
+  }
+
+  const existingTarget = targetKey === prevKey ? updatedProfiles[prevKey] : updatedProfiles[targetKey];
+  const nextUnlocked = existingTarget ? existingTarget.unlockedLevel : MIN_LEVEL;
+  const nextMaster = existingTarget ? existingTarget.masterChefEarned : false;
+  const nextScores = existingTarget ? existingTarget.highScores : {};
+  const nextStars = existingTarget ? existingTarget.bestStars : {};
+  const titleLevel = levelForTitle !== null ? clampLevel(levelForTitle) : nextUnlocked;
+
   return saveProgress({
     chefName: cleanName,
-    chefTitle: formatChefDesignation(cleanName, titleLevel, current.masterChefEarned),
+    unlockedLevel: nextUnlocked,
+    masterChefEarned: nextMaster,
+    highScores: nextScores,
+    bestStars: nextStars,
+    replaceLevelData: true,
+    profiles: updatedProfiles,
+    chefTitle: formatChefDesignation(cleanName, titleLevel, nextMaster),
   });
 }
 

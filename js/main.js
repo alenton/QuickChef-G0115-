@@ -22,6 +22,7 @@ import {
 import {
   loadProgress,
   markMasterChefEarned,
+  previewChefProfile,
   recordLevelHighScore,
   recordLevelStars,
   sanitizeChefName,
@@ -184,26 +185,45 @@ export function bootstrap() {
     }
   }
 
+  function formatProfileSummaryText(profile) {
+    const unlocked = profile?.unlockedLevel || 1;
+    const bestValues = Object.values(profile?.highScores || {});
+    const topScore = bestValues.length > 0 ? Math.max(...bestValues) : 0;
+    const totalStars = Object.values(profile?.bestStars || {}).reduce((acc, s) => acc + (Number(s) || 0), 0);
+    const starSummary = totalStars > 0 ? ` • Stars: ${totalStars}/${TOTAL_LEVELS * 3}` : '';
+    return topScore > 0
+      ? `Unlocked Shifts: ${unlocked} / ${TOTAL_LEVELS}${starSummary} • Top Score: ${topScore}`
+      : `Unlocked Shifts: ${unlocked} / ${TOTAL_LEVELS}${starSummary}`;
+  }
+
   function syncDesignationPreview(rawName) {
-    const startShift = gameState.unlockedLevel || 1;
+    const profile = previewChefProfile(rawName || '');
+    const startShift = profile.unlockedLevel || 1;
     const tierLevel = gameState.gamePhase === GAME_PHASES.WELCOME
       ? startShift
       : gameState.currentLevel;
-    const designation = getChefDesignation(rawName, tierLevel, gameState.masterChefEarned);
+    const designation = getChefDesignation(rawName, tierLevel, profile.masterChefEarned);
     if (els.chefDesignationPreview) {
       els.chefDesignationPreview.textContent = designation;
     }
     if (els.chefTierBadge) {
-      els.chefTierBadge.textContent = getChefTierLabel(tierLevel, gameState.masterChefEarned);
+      els.chefTierBadge.textContent = getChefTierLabel(tierLevel, profile.masterChefEarned);
     }
     if (els.btnStartGame) {
-      els.btnStartGame.textContent = `Start Shift ${startShift}`;
+      els.btnStartGame.textContent = startShift > 1
+        ? `Continue Shift ${startShift}`
+        : 'Start Shift 1';
     }
     if (els.welcomeGreeting) {
       const cleaned = sanitizeChefName(rawName || '');
       els.welcomeGreeting.textContent = cleaned
-        ? `Welcome back to the Grand Alpine Lodge, ${designation}! The mountain hearth is warm and hungry guests await.`
+        ? startShift > 1
+          ? `Welcome back to the Grand Alpine Lodge, ${designation}! Ready to continue from Shift ${startShift}.`
+          : `Welcome to the Grand Alpine Lodge, ${designation}! Starting fresh from Shift 1.`
         : 'Welcome to the Grand Alpine Lodge! Fresh snow is falling outside, the hearth is lit, and hungry mountain guests are gathering at the counter.';
+    }
+    if (els.welcomeProgressSummary) {
+      setTextIfChanged(els.welcomeProgressSummary, 'progressSummary', formatProfileSummaryText(profile));
     }
   }
 
@@ -339,14 +359,10 @@ export function bootstrap() {
       if (els.btnRestart) els.btnRestart.disabled = !canControlShift;
     }
     if (els.welcomeProgressSummary) {
-      const bestValues = Object.values(state.highScores || {});
-      const topScore = bestValues.length > 0 ? Math.max(...bestValues) : 0;
-      const totalStars = Object.values(state.bestStars || {}).reduce((acc, s) => acc + (Number(s) || 0), 0);
-      const starSummary = totalStars > 0 ? ` • Stars: ${totalStars}/${TOTAL_LEVELS * 3}` : '';
-      const summaryText = topScore > 0
-        ? `Unlocked Shifts: ${state.unlockedLevel} / ${TOTAL_LEVELS}${starSummary} • Top Score: ${topScore}`
-        : `Unlocked Shifts: ${state.unlockedLevel} / ${TOTAL_LEVELS}${starSummary}`;
-      setTextIfChanged(els.welcomeProgressSummary, 'progressSummary', summaryText);
+      const summarySource = state.gamePhase === GAME_PHASES.WELCOME && els.chefNameInput
+        ? previewChefProfile(els.chefNameInput.value || '')
+        : state;
+      setTextIfChanged(els.welcomeProgressSummary, 'progressSummary', formatProfileSummaryText(summarySource));
     }
 
     const banner = resolveLiveBannerCallout(state, waitingCount);
@@ -1485,10 +1501,10 @@ export function bootstrap() {
       if (event) event.preventDefault();
       if (!els.welcomeModal || els.welcomeModal.classList.contains('is-hidden')) return;
       audio.unlock();
-      const startShift = gameState.unlockedLevel || 1;
       const name = resolveChefName(els.chefNameInput?.value);
-      const updated = saveChefProfile(name, startShift);
+      const updated = saveChefProfile(name);
       hydrateStateFromSave(updated);
+      const startShift = updated.unlockedLevel || 1;
       els.chefNameInput?.blur();
       els.welcomeModal.classList.add('is-hidden');
       loadShiftArena(startShift, GAME_PHASES.PLAYING, { onboarding: startShift === 1 });
@@ -1504,6 +1520,12 @@ export function bootstrap() {
 
     els.btnOpenLevels?.addEventListener('click', () => {
       audio.unlock();
+      if (els.welcomeModal && !els.welcomeModal.classList.contains('is-hidden')) {
+        const name = resolveChefName(els.chefNameInput?.value);
+        const updated = saveChefProfile(name);
+        hydrateStateFromSave(updated);
+        syncDesignationPreview(els.chefNameInput?.value || '');
+      }
       openLevelSelectModal();
     });
 
